@@ -1,0 +1,4 @@
+mobile/
+docs/
+tests/
+.playwright-cli/

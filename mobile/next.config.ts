@@ -17,7 +17,14 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["lucide-react", "motion"],
     serverActions: {
-      allowedOrigins: ["**.run.app", "*.run.app", "localhost:3000", "127.0.0.1:3000"],
+      allowedOrigins: [
+        "**.run.app",
+        "*.run.app",
+        "**.vercel.app",
+        "*.vercel.app",
+        "localhost:3000",
+        "127.0.0.1:3000",
+      ],
     },
   },
   async headers() {
