@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ZONE ERP</string>
+    <string name="title_activity_main">ZONE ERP</string>
+    <string name="package_name">com.zone.erp.android</string>
+    <string name="custom_url_scheme">com.zone.erp.android</string>
+</resources>

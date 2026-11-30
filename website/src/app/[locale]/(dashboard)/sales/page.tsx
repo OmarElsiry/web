@@ -1,0 +1,1101 @@
+'use client';
+
+import { useState, useEffect, useRef, useMemo, useDeferredValue } from 'react';
+import dynamic from 'next/dynamic';
+import { Loader2, Settings2, X, ChevronDown, ChevronUp, Printer, Check, Plus, AlertCircle, ShoppingBag, Lock } from 'lucide-react';
+import { getProducts, processSale } from '@/app/actions/sales';
+import { searchCustomers } from '@/app/actions/customers';
+import { getCurrentUser } from '@/app/actions/permissions';
+import clsx from 'clsx';
+import { tafqeet } from '@/lib/tafqeet';
+import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
+
+const QuickWizard = dynamic(() => import('@/components/sales/QuickWizard'), {
+    ssr: false,
+});
+
+interface Product {
+    id: string;
+    name: string;
+    sku: string;
+    baseSellingPrice: number;
+    categoryId: string;
+    stock: number;
+}
+
+interface CartItem {
+    id: string;
+    product: Product;
+    nameOverride: string;
+    unitOverride: string;
+    codeOverride: string;
+    quantity: number;
+    priceOverride: number;
+    discountPercent: number | '';
+    discountValue: number | '';
+}
+
+interface Staff {
+    id: string;
+    name: string | null;
+    username: string;
+}
+
+interface CustomerSearch {
+    id: string;
+    name: string;
+    phone: string | null;
+    address: string | null;
+    type: string;
+    balance?: number;
+    governorate?: string | null;
+}
+
+type PaymentMethodType = 'CASH' | 'CREDIT' | 'INSTAPAY';
+
+interface PrintDefaults {
+    showWarehouse: boolean;
+    showCustomerCode: boolean;
+    showCity: boolean;
+    showAddress: boolean;
+    showPhone1: boolean;
+    showItemCode: boolean;
+    showUnit: boolean;
+    sequenceId: string;
+    warehouseName: string;
+}
+
+function readSavedPrintDefaults(): PrintDefaults {
+    const base: PrintDefaults = {
+        showWarehouse: false,
+        showCustomerCode: true,
+        showCity: true,
+        showAddress: true,
+        showPhone1: true,
+        showItemCode: true,
+        showUnit: true,
+        sequenceId: '',
+        warehouseName: '',
+    };
+    if (typeof window === 'undefined') return base;
+    const raw = window.localStorage.getItem('sales_print_defaults');
+    if (!raw) return base;
+    try {
+        const d = JSON.parse(raw) as Partial<PrintDefaults>;
+        return {
+            showWarehouse: d.showWarehouse ?? base.showWarehouse,
+            showCustomerCode: d.showCustomerCode ?? base.showCustomerCode,
+            showCity: d.showCity ?? base.showCity,
+            showAddress: d.showAddress ?? base.showAddress,
+            showPhone1: d.showPhone1 ?? base.showPhone1,
+            showItemCode: d.showItemCode ?? base.showItemCode,
+            showUnit: d.showUnit ?? base.showUnit,
+            sequenceId: d.sequenceId ?? base.sequenceId,
+            warehouseName: d.warehouseName ?? base.warehouseName,
+        };
+    } catch (err) {
+        console.warn('Failed to parse sales_print_defaults', err);
+        return base;
+    }
+}
+
+function readSavedHistory(): Record<string, string[]> {
+    if (typeof window === 'undefined') return {};
+    const raw = window.localStorage.getItem('sales_autocomplete_history');
+    if (!raw) return {};
+    try {
+        return JSON.parse(raw) as Record<string, string[]>;
+    } catch (err) {
+        console.warn('Failed to parse sales_autocomplete_history', err);
+        return {};
+    }
+}
+
+function generateRandomCustomerCode(): string {
+    return typeof window !== 'undefined'
+        ? Math.floor(10000 + Math.random() * 90000).toString()
+        : '';
+}
+
+export default function SalesPage() {
+    const [initialDefaults] = useState<PrintDefaults>(() => readSavedPrintDefaults());
+
+    const [loading, setLoading] = useState(true);
+    const [processing, setProcessing] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [notice, setNotice] = useState<string | null>(null);
+    const [showSuccess, setShowSuccess] = useState(false);
+    const [showSettings, setShowSettings] = useState(
+        () => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true),
+    );
+
+    // Responsive / View Mode State
+    const [activeView, setActiveView] = useState<'auto' | 'quick' | 'full'>('auto');
+    const [isMobileScreen, setIsMobileScreen] = useState(false);
+
+    // Sidebar Toggles
+    const [showWarehouse, setShowWarehouse] = useState(initialDefaults.showWarehouse);
+    const [showCustomerCode, setShowCustomerCode] = useState(initialDefaults.showCustomerCode);
+    const [showCity, setShowCity] = useState(initialDefaults.showCity);
+    const [showAddress, setShowAddress] = useState(initialDefaults.showAddress);
+    const [showPhone1, setShowPhone1] = useState(initialDefaults.showPhone1);
+    const showPhone2 = false;
+    const [showItemCode, setShowItemCode] = useState(initialDefaults.showItemCode);
+    const [showUnit, setShowUnit] = useState(initialDefaults.showUnit);
+    const showDiscountPercent = false;
+    const showDiscountValue = false;
+
+    // Sidebar Editable Info
+    const [sequenceId, setSequenceId] = useState(initialDefaults.sequenceId);
+    const [warehouseName, setWarehouseName] = useState(initialDefaults.warehouseName);
+    
+    // Customer Info
+    const [customerName, setCustomerName] = useState("");
+    const [customerCode, setCustomerCode] = useState(() => generateRandomCustomerCode());
+
+    // Autocomplete History
+    const [history, setHistory] = useState<Record<string, string[]>>(() => readSavedHistory());
+
+    const saveDefaults = () => {
+        const defaults = {
+            showWarehouse, showCustomerCode, showCity, showAddress, showPhone1, showPhone2, showItemCode, showUnit, showDiscountPercent, showDiscountValue,
+            sequenceId, warehouseName
+        };
+        localStorage.setItem('sales_print_defaults', JSON.stringify(defaults));
+        setNotice('تم حفظ الإعدادات الافتراضية بنجاح');
+        setTimeout(() => setNotice(null), 3000);
+    };
+
+    const updateHistory = (key: string, val: string) => {
+        if (!val) return;
+        setHistory(prev => {
+            const arr = prev[key] || [];
+            if (!arr.includes(val)) {
+                const newArr = [val, ...arr].slice(0, 10);
+                const next = { ...prev, [key]: newArr };
+                localStorage.setItem('sales_autocomplete_history', JSON.stringify(next));
+                return next;
+            }
+            return prev;
+        });
+    };
+    const [city, setCity] = useState("دمياط الجديدة");
+    const [address, setAddress] = useState("");
+    const [phone1, setPhone1] = useState("");
+    const [phone2, setPhone2] = useState("");
+
+    // Customer Search State
+    const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+    const [searchResults, setSearchResults] = useState<CustomerSearch[]>([]);
+    const [showCustomerSuggestions, setShowCustomerSuggestions] = useState(false);
+    const customerSearchRef = useRef<HTMLDivElement>(null);
+    const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+    // Signed-in Seller Info (permanently locked to active user)
+    const [signedInUser, setSignedInUser] = useState<{ id: string; name: string | null; username: string; role: string } | null>(null);
+    const employeeName = signedInUser?.name || signedInUser?.username || '';
+    const employeeRole = signedInUser?.role || '';
+
+    // Cart Items & Product Search
+    const [cart, setCart] = useState<CartItem[]>([]);
+    const [searchQuery, setSearchQuery] = useState('');
+    const deferredSearchQuery = useDeferredValue(searchQuery);
+    const [products, setProducts] = useState<Product[]>([]);
+    const [showProductDropdown, setShowProductDropdown] = useState(false);
+    const productSearchRef = useRef<HTMLTableCellElement>(null);
+    
+    // Payment info
+    const [previousBalance, setPreviousBalance] = useState<number>(0);
+    const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('CASH');
+    const [amountPaid, setAmountPaid] = useState<number | ''>('');
+
+    // Date
+    const formattedDate = useMemo(
+        () =>
+            new Date().toLocaleDateString('ar-EG', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+            }),
+        [],
+    );
+
+    useEffect(() => {
+        let cancelled = false;
+        Promise.allSettled([getProducts(), getCurrentUser()]).then(([prodsRes, userRes]) => {
+            if (cancelled) return;
+            const prods = prodsRes.status === 'fulfilled' && Array.isArray(prodsRes.value) ? prodsRes.value : [];
+            const user = userRes.status === 'fulfilled' ? userRes.value : null;
+            setProducts(prods);
+            if (user) {
+                setSignedInUser({
+                    id: user.id,
+                    name: user.name,
+                    username: user.username,
+                    role: user.role,
+                });
+            }
+            setLoading(false);
+        });
+
+        const checkScreen = () => {
+            const w = window.innerWidth;
+            setIsMobileScreen(w < 768);
+        };
+        checkScreen();
+        window.addEventListener('resize', checkScreen);
+
+        const handleClickOutside = (event: MouseEvent) => {
+            const target = event.target as Node;
+            if (productSearchRef.current && !productSearchRef.current.contains(target)) {
+                setShowProductDropdown(false);
+            }
+            if (customerSearchRef.current && !customerSearchRef.current.contains(target)) {
+                setShowCustomerSuggestions(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => {
+            cancelled = true;
+            document.removeEventListener('mousedown', handleClickOutside);
+            window.removeEventListener('resize', checkScreen);
+        };
+    }, []);
+
+    // Derived values
+    const { totalQty, invoiceTotal } = useMemo(() => {
+        let qtySum = 0;
+        let totalSum = 0;
+        for (const item of cart) {
+            const qty = item.quantity || 0;
+            const price = item.priceOverride || 0;
+            const disc = Number(item.discountValue) || 0;
+            qtySum += qty;
+            totalSum += price * qty - disc;
+        }
+        return { totalQty: qtySum, invoiceTotal: totalSum };
+    }, [cart]);
+    
+    const safeAmountPaid = Number(amountPaid) || 0;
+    const currentBalance = previousBalance + invoiceTotal - safeAmountPaid;
+
+    // Handlers
+    const handleCustomerNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const val = e.target.value;
+        setCustomerName(val);
+        setSelectedCustomerId(null); // Clear selected if they type
+        if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+        
+        if (val.length < 2) { 
+            setSearchResults([]); 
+            setShowCustomerSuggestions(false); 
+            return; 
+        }
+        
+        searchTimeoutRef.current = setTimeout(async () => {
+            try {
+                const results = await searchCustomers(val);
+                setSearchResults(results as any[]);
+                setShowCustomerSuggestions(results.length > 0);
+            } catch {
+                setSearchResults([]);
+                setShowCustomerSuggestions(false);
+            }
+        }, 300);
+    };
+
+    const selectCustomer = (cust: CustomerSearch) => {
+        setCustomerName(cust.name);
+        setSelectedCustomerId(cust.id);
+        setPhone1(cust.phone || '');
+        setAddress(cust.address || '');
+        setCity(cust.governorate || '');
+        setPreviousBalance(Number(cust.balance) || 0);
+        setShowCustomerSuggestions(false);
+    };
+
+    const filteredProducts = useMemo(() => {
+        if (!deferredSearchQuery) return [];
+        const lowerQuery = deferredSearchQuery.toLowerCase();
+        return products.filter(p => p.stock > 0 && (
+            p.name.toLowerCase().includes(lowerQuery) || 
+            p.sku.toLowerCase().includes(lowerQuery)
+        )).slice(0, 10);
+    }, [products, deferredSearchQuery]);
+
+    const addToCart = (product: Product) => {
+        setCart(prev => {
+            const currentInCart = prev.filter(item => item.product.id === product.id).reduce((sum, item) => sum + item.quantity, 0);
+            if (currentInCart >= product.stock) {
+                setError(`الكمية المتاحة من ${product.name} هي ${product.stock} فقط`);
+                setTimeout(() => setError(null), 3000);
+                return prev;
+            }
+            
+            // Generate a unique ID for the row so we can have multiple rows of same product if needed, 
+            // though usually we just bump qty. Let's just bump qty if exact match, or add new if not.
+            const existingIdx = prev.findIndex(item => item.product.id === product.id);
+            if (existingIdx >= 0) {
+                const newCart = [...prev];
+                newCart[existingIdx] = { ...newCart[existingIdx], quantity: newCart[existingIdx].quantity + 1 };
+                return newCart;
+            }
+
+            return [...prev, { 
+                id: crypto.randomUUID(), 
+                product, 
+                codeOverride: product.sku,
+                nameOverride: product.name,
+                unitOverride: 'قطعة',
+                quantity: 1,
+                priceOverride: product.baseSellingPrice,
+                discountPercent: '',
+                discountValue: ''
+            }];
+        });
+        setSearchQuery('');
+        setShowProductDropdown(false);
+    };
+
+    const updateItem = (id: string, updates: Partial<CartItem>) => {
+        setCart(prev => prev.map(item => {
+            if (item.id !== id) return item;
+            
+            const newItem = { ...item, ...updates };
+            
+            // Stock check
+            if (updates.quantity !== undefined && updates.quantity > item.product.stock) {
+                setError(`الكمية المتاحة من ${item.product.name} هي ${item.product.stock} فقط`);
+                setTimeout(() => setError(null), 3000);
+                newItem.quantity = item.product.stock;
+            }
+            
+            // Auto calculate discount value if percent changed
+            if (updates.discountPercent !== undefined && updates.discountPercent !== '') {
+                newItem.discountValue = newItem.priceOverride * newItem.quantity * (Number(updates.discountPercent) / 100);
+            }
+            
+            return newItem;
+        }));
+    };
+
+    const removeFromCart = (id: string) => {
+        setCart(prev => prev.filter(item => item.id !== id));
+    };
+
+    const handleCheckoutAndPrint = async () => {
+        if (cart.length === 0) return;
+
+        setProcessing(true);
+        setError(null);
+
+        try {
+            const invalidItem = cart.find(item => !item.quantity || item.quantity <= 0);
+            if (invalidItem) {
+                setError(`يرجى إدخال كمية صحيحة للصنف: ${invalidItem.nameOverride}`);
+                setProcessing(false);
+                return;
+            }
+
+            const itemsToProcess = cart.map(item => ({
+                productId: item.product.id,
+                quantity: item.quantity,
+                unitPrice: item.quantity > 0
+                    ? item.priceOverride - (Number(item.discountValue) || 0) / item.quantity
+                    : item.priceOverride
+            }));
+
+            const buyerInfo = {
+                customerName,
+                customerPhone: phone1,
+                customerAddress: address
+            };
+
+            const finalAmountPaid = paymentMethod === 'CASH' && amountPaid === '' ? invoiceTotal : (Number(amountPaid) || 0);
+
+            const result = await processSale(
+                itemsToProcess,
+                paymentMethod,
+                buyerInfo,
+                signedInUser?.id,
+                signedInUser?.id,
+                finalAmountPaid,
+                selectedCustomerId || undefined
+            );
+
+            if (result.success && result.invoice) {
+                setShowSuccess(true);
+                mobileCache.invalidateTags([
+                    MOBILE_CACHE_TAGS.DASHBOARD,
+                    MOBILE_CACHE_TAGS.INVOICES,
+                    MOBILE_CACHE_TAGS.PRODUCTS,
+                    MOBILE_CACHE_TAGS.INVENTORY,
+                    MOBILE_CACHE_TAGS.CUSTOMERS,
+                    MOBILE_CACHE_TAGS.DEBTS,
+                    MOBILE_CACHE_TAGS.ANALYTICS,
+                    MOBILE_CACHE_TAGS.PROFITS,
+                    MOBILE_CACHE_TAGS.STAFF,
+                    MOBILE_CACHE_TAGS.LOGS,
+                ]);
+                
+                updateHistory('warehouseName', warehouseName);
+                updateHistory('city', city);
+                updateHistory('address', address);
+
+                // Set sequence ID to the actual invoice ID for the printout
+                setSequenceId(parseInt(result.invoice.id.slice(-4), 16).toString());
+                
+                // Wait for state to update, then print, then clear
+                setTimeout(() => {
+                    window.print();
+                    
+                    // Clear after print dialog closes (approximate)
+                    setTimeout(() => {
+                        setShowSuccess(false);
+                        setCart([]);
+                        setCustomerName('');
+                        setSelectedCustomerId(null);
+                        setPhone1('');
+                        setPhone2('');
+                        setAddress('');
+                        
+                        const savedDefaults = localStorage.getItem('sales_print_defaults');
+                        if (savedDefaults) {
+                            try {
+                                const d = JSON.parse(savedDefaults);
+                                setSequenceId(d.sequenceId || "");
+                            } catch { setSequenceId(""); }
+                        } else {
+                            setSequenceId("");
+                        }
+                        
+                        setCustomerCode(Math.floor(10000 + Math.random() * 90000).toString());
+                        setAmountPaid('');
+                        setPreviousBalance(0);
+                        getProducts().then(setProducts).catch(() => undefined);
+                    }, 1000);
+                }, 500);
+            } else {
+                setError(result.error || "حدث خطأ أثناء معالجة الفاتورة");
+            }
+        } catch (err) {
+            console.error(err);
+            setError("حدث خطأ في الاتصال");
+        } finally {
+            setProcessing(false);
+        }
+    };
+
+    if (loading) {
+        return (
+            <div className="flex h-[70vh] items-center justify-center bg-background">
+                <div className="flex flex-col items-center gap-3 text-primary">
+                    <Loader2 className="animate-spin" size={36} />
+                    <p className="font-bold text-foreground">جاري تحميل المحرر...</p>
+                </div>
+            </div>
+        );
+    }
+
+    const showQuickView = activeView === 'quick' || (activeView === 'auto' && isMobileScreen);
+
+    if (showQuickView) {
+        return (
+            <QuickWizard 
+                onSwitchMode={() => setActiveView('full')}
+            />
+        );
+    }
+
+    return (
+        <div className="bg-background flex flex-col lg:flex-row print:block rounded-2xl overflow-hidden border border-border max-w-full" dir="rtl" data-print-invoice-wrapper>
+            <datalist id="warehouse-history">
+                {history.warehouseName?.map(v => <option key={v} value={v} />)}
+            </datalist>
+            <datalist id="city-history">
+                {history.city?.map(v => <option key={v} value={v} />)}
+            </datalist>
+            <datalist id="address-history">
+                {history.address?.map(v => <option key={v} value={v} />)}
+            </datalist>
+            <datalist id="employeeId-history">
+                {history.employeeId?.map(v => <option key={v} value={v} />)}
+            </datalist>
+            <datalist id="employeeName-history">
+                {history.employeeName?.map(v => <option key={v} value={v} />)}
+            </datalist>
+            {/* Print Styles Injection */}
+            <style jsx global>{`
+                @media print {
+                    @page { size: A4; margin: 10mm; }
+                    body {
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
+                        background: white !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
+                    }
+                    /* Hide dashboard layout chrome */
+                    header, footer, nav, aside { display: none !important; }
+                    .print-hidden { display: none !important; }
+                    
+                    /* Reset ALL ancestor containers from root down to the invoice */
+                    body > div,
+                    #__next,
+                    #__next > div,
+                    #__next > div > div,
+                    #__next > div > div > div,
+                    main,
+                    main > div {
+                        display: block !important;
+                        width: 100% !important;
+                        height: auto !important;
+                        overflow: visible !important;
+                        padding: 0 !important;
+                        margin: 0 !important;
+                        max-width: none !important;
+                        min-height: auto !important;
+                        position: static !important;
+                        background: white !important;
+                        border: none !important;
+                        box-shadow: none !important;
+                    }
+                    
+                    /* The print page wrapper */
+                    [data-print-invoice-wrapper] {
+                        display: block !important;
+                        min-height: auto !important;
+                        background: white !important;
+                        padding: 0 !important;
+                    }
+                    
+                    /* The scrollable area around the paper */
+                    [data-print-paper-area] {
+                        padding: 0 !important;
+                        overflow: visible !important;
+                        background: white !important;
+                    }
+                    
+                    /* The A4 paper itself */
+                    [data-print-paper] {
+                        box-shadow: none !important;
+                        border: none !important;
+                        border-radius: 0 !important;
+                        margin: 0 !important;
+                        padding: 10mm !important;
+                        max-width: 100% !important;
+                        width: 100% !important;
+                        min-height: auto !important;
+                    }
+                    
+                    /* Force footer totals to display side by side */
+                    [data-print-footer] {
+                        display: flex !important;
+                        flex-direction: row !important;
+                        gap: 1.5rem !important;
+                    }
+                    
+                    /* Force financial box width */
+                    [data-print-financials] {
+                        width: 18rem !important;
+                        flex-shrink: 0 !important;
+                    }
+                    
+                    /* Force customer info grid to be multi-column */
+                    [data-print-customer-grid] {
+                        display: grid !important;
+                        grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+                    }
+                    [data-print-col-6] { grid-column: span 6 / span 6 !important; }
+                    [data-print-col-3] { grid-column: span 3 / span 3 !important; }
+                    
+                    /* Preserve background colors */
+                    [data-print-paper] * {
+                        -webkit-print-color-adjust: exact !important;
+                        print-color-adjust: exact !important;
+                    }
+                    
+                    /* Hide placeholder text and remove borders of inputs when printing */
+                    input::placeholder { color: transparent !important; }
+                    .print-appearance-none { appearance: none !important; }
+                    .print-hide-spinners::-webkit-inner-spin-button, 
+                    .print-hide-spinners::-webkit-outer-spin-button { 
+                        -webkit-appearance: none; 
+                        margin: 0; 
+                    }
+                }
+            `}</style>
+
+            {error && (
+                <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[200] p-4 bg-red-600 border border-red-500/20 rounded-2xl text-white text-sm font-bold flex items-center gap-3 zone-fade-in shadow-md print-hidden">
+                    <AlertCircle size={20} className="shrink-0" />
+                    {error}
+                </div>
+            )}
+
+            {notice && (
+                <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[200] p-4 bg-green-600 border border-green-500/20 rounded-2xl text-white text-sm font-bold flex items-center gap-3 zone-fade-in shadow-md print-hidden">
+                    <Check size={20} className="shrink-0" />
+                    {notice}
+                </div>
+            )}
+
+            {/* --- SETTINGS SIDEBAR (Hidden on Print) --- */}
+            <div className={`print-hidden bg-card border-b lg:border-b-0 lg:border-l border-border transition-[width] duration-200 flex flex-col z-10 shrink-0 ${showSettings ? 'w-full lg:w-64 xl:w-72 h-auto lg:max-h-[calc(100vh-5rem)] lg:sticky lg:top-0' : 'w-full lg:w-14 h-auto lg:sticky lg:top-0'}`}>
+                <div className="p-3 sm:p-4 border-b border-border flex items-center justify-between gap-2 bg-primary/5">
+                    {showSettings && (
+                        <div className="flex flex-col gap-1 min-w-0">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h2 className="font-bold text-sm text-foreground flex items-center gap-1.5"><Settings2 size={16} className="text-primary shrink-0" /> إعدادات الطباعة</h2>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveView('quick')}
+                                    className="px-2.5 py-1 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
+                                >
+                                    <ShoppingBag size={12} />
+                                    <span>البيع السريع</span>
+                                </button>
+                            </div>
+                            <button type="button" onClick={saveDefaults} className="text-[11px] text-primary font-semibold hover:underline self-start">حفظ كإعدادات افتراضية</button>
+                        </div>
+                    )}
+                    <button 
+                        type="button"
+                        onClick={() => setShowSettings(!showSettings)} 
+                        className="p-2 hover:bg-primary/10 rounded-lg text-primary transition-colors mx-auto lg:mx-0"
+                        title={showSettings ? "إخفاء" : "إظهار"}
+                    >
+                        {showSettings ? <X size={18} className="hidden lg:block" /> : <Settings2 size={18} className="hidden lg:block" />}
+                        <span className="lg:hidden text-xs sm:text-sm font-bold flex items-center gap-1.5">
+                            {showSettings ? <ChevronUp size={16}/> : <ChevronDown size={16}/>} 
+                            {showSettings ? 'إخفاء الإعدادات' : 'إعدادات الطباعة والفاتورة'}
+                        </span>
+                    </button>
+                </div>
+
+                {showSettings && (
+                    <div className="p-4 overflow-y-auto flex-1 space-y-3.5">
+                        <div className="space-y-3">
+                            <h3 className="text-xs font-bold text-muted-foreground">بيانات الفاتورة</h3>
+                            <div>
+                                <label className="block text-xs font-medium text-muted-foreground mb-1">الرقم المرجعي</label>
+                                <input type="text" value={sequenceId} onChange={e => setSequenceId(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
+                            </div>
+                            <div className="flex gap-2 items-center">
+                                <input type="checkbox" checked={showWarehouse} onChange={(e) => setShowWarehouse(e.target.checked)} className="rounded border-border accent-primary w-4 h-4" title="عرض" />
+                                <div className="flex-1">
+                                    <label className="block text-xs font-medium text-muted-foreground mb-1">المخزن / المستودع</label>
+                                    <input type="text" list="warehouse-history" value={warehouseName} onChange={e => setWarehouseName(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="border-t border-border pt-4 space-y-3">
+                            <h3 className="text-xs font-bold text-muted-foreground">بيانات العميل</h3>
+                            <div className="flex gap-2">
+                                <div className="flex-1">
+                                    <label className="block text-xs font-medium text-muted-foreground mb-1">اسم العميل</label>
+                                    <input type="text" value={customerName} onChange={handleCustomerNameChange} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
+                                </div>
+                            </div>
+                            <div className="flex gap-2 items-center">
+                                <input type="checkbox" checked={showCustomerCode} onChange={(e) => setShowCustomerCode(e.target.checked)} className="rounded border-border accent-primary w-4 h-4" title="عرض" />
+                                <div className="flex-1">
+                                    <label className="block text-xs font-medium text-muted-foreground mb-1">كود العميل</label>
+                                    <input type="text" value={customerCode} onChange={e => setCustomerCode(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
+                                </div>
+                            </div>
+                            <div className="flex gap-2 items-center mb-2">
+                                <input type="checkbox" checked={showCity} onChange={(e) => setShowCity(e.target.checked)} className="rounded border-border accent-primary w-4 h-4 shrink-0" title="عرض" />
+                                <div className="flex-1 min-w-0">
+                                    <label className="block text-xs font-medium text-muted-foreground mb-1 truncate">المدينة</label>
+                                    <input type="text" list="city-history" value={city} onChange={e => setCity(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
+                                </div>
+                            </div>
+                            <div className="flex gap-2 items-center">
+                                <input type="checkbox" checked={showAddress} onChange={(e) => setShowAddress(e.target.checked)} className="rounded border-border accent-primary w-4 h-4" title="عرض" />
+                                <div className="flex-1">
+                                    <label className="block text-xs font-medium text-muted-foreground mb-1">العنوان</label>
+                                    <input type="text" list="address-history" value={address} onChange={e => setAddress(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
+                                </div>
+                            </div>
+                            <div className="flex gap-2 items-center">
+                                <input type="checkbox" checked={showPhone1} onChange={(e) => setShowPhone1(e.target.checked)} className="rounded border-border accent-primary w-4 h-4 shrink-0" title="عرض" />
+                                <div className="flex-1 min-w-0">
+                                    <label className="block text-xs font-medium text-muted-foreground mb-1 truncate">الهاتف</label>
+                                    <input type="text" value={phone1} onChange={e => setPhone1(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="border-t border-border pt-4 space-y-2">
+                            <h3 className="text-xs font-bold text-muted-foreground">المندوب / البائع</h3>
+                            <div
+                                aria-readonly="true"
+                                className="w-full px-3 py-2.5 rounded-xl bg-secondary/70 border border-border flex items-center justify-between gap-2 select-none"
+                            >
+                                <span className="text-sm font-bold text-foreground truncate">
+                                    {employeeName || 'المستخدم الحالي'}
+                                </span>
+                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground shrink-0">
+                                    <Lock size={12} />
+                                    <span>{employeeRole || 'ثابت'}</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="border-t border-border pt-4 space-y-3">
+                            <h3 className="text-xs font-bold text-muted-foreground">إعدادات الجدول</h3>
+                            <div className="grid grid-cols-2 gap-2">
+                                <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer hover:bg-secondary p-1.5 rounded-lg transition-colors">
+                                    <input type="checkbox" checked={showItemCode} onChange={(e) => setShowItemCode(e.target.checked)} className="rounded border-border accent-primary w-4 h-4" />
+                                    <span>رقم الصنف</span>
+                                </label>
+                                <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer hover:bg-secondary p-1.5 rounded-lg transition-colors">
+                                    <input type="checkbox" checked={showUnit} onChange={(e) => setShowUnit(e.target.checked)} className="rounded border-border accent-primary w-4 h-4" />
+                                    <span>الوحدة</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div className="border-t border-border pt-5 pb-6">
+                            <button
+                                type="button"
+                                onClick={handleCheckoutAndPrint}
+                                disabled={processing || cart.length === 0}
+                                className={clsx(
+                                    "w-full font-bold py-3.5 px-4 rounded-xl transition-colors flex justify-center items-center gap-2 shadow-sm",
+                                    cart.length === 0 ? "bg-secondary text-muted-foreground cursor-not-allowed shadow-none" : "bg-primary hover:bg-primary/90 text-primary-foreground"
+                                )}
+                            >
+                                {processing ? (
+                                    <Loader2 className="animate-spin" size={20} />
+                                ) : (
+                                    <>
+                                        <Printer size={18} />
+                                        <span>إصدار وطباعة الفاتورة</span>
+                                    </>
+                                )}
+                            </button>
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            {/* --- INVOICE PAPER --- */}
+            <div className="flex-1 p-2 sm:p-4 lg:p-5 overflow-y-auto overflow-x-hidden min-w-0 @container" data-print-paper-area>
+                <div className="w-full max-w-[210mm] mx-auto bg-white print-shadow-none shadow-md rounded-sm p-2.5 @[480px]:p-4 @[680px]:p-[10mm] print:p-[10mm] min-h-0 @[680px]:min-h-[297mm] border border-gray-200 text-black overflow-hidden" data-print-paper>
+                    
+                    {/* Header */}
+                    <div className="grid grid-cols-1 @[640px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] print:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center @[640px]:items-start gap-3 mb-4 @[640px]:mb-6 border-b-2 border-gray-900 pb-3.5 @[640px]:pb-6">
+                        {/* Company Logo / Name Area */}
+                        <div className="flex flex-row @[640px]:flex-col items-center @[640px]:items-start justify-between @[640px]:justify-start gap-2 min-w-0">
+                            <div className="flex items-center @[640px]:flex-col @[640px]:items-start gap-2">
+                                <div className="w-10 h-10 @[640px]:w-[68px] @[640px]:h-[68px] @[640px]:mb-1 flex items-center justify-start rounded-full overflow-hidden shrink-0">
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img src="/zone-logo.png" alt="ZONE Logo" className="w-full h-full object-cover" />
+                                </div>
+                                <h1 className="text-lg @[480px]:text-xl @[640px]:text-3xl font-black text-gray-900 tracking-tight">ZONE</h1>
+                            </div>
+                            {showWarehouse && (
+                                <div className="@[640px]:mt-2 flex items-center gap-1 min-w-0">
+                                    <span className="bg-gray-100 text-gray-800 px-2 py-1 rounded font-bold text-[11px] @[480px]:text-xs border border-gray-200 flex items-center gap-1 min-w-0">
+                                        المستودع: <input value={warehouseName} onChange={e => setWarehouseName(e.target.value)} className="bg-transparent outline-none w-20 @[480px]:w-24 min-w-0" />
+                                    </span>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Title */}
+                        <div className="text-center flex flex-col items-center justify-center shrink-0">
+                            <div className="border-2 @[640px]:border-4 border-gray-900 px-3.5 @[640px]:px-5 py-1 @[640px]:py-1.5 uppercase tracking-wider text-xs @[480px]:text-sm @[640px]:text-lg font-black rounded-lg transform rotate-0 @[640px]:-rotate-2 print:-rotate-2 whitespace-nowrap">
+                                فاتورة مبيعات
+                            </div>
+                        </div>
+
+                        {/* Invoice Meta */}
+                        <div className="w-full @[640px]:w-auto flex justify-stretch @[640px]:justify-end min-w-0">
+                            {/* eslint-disable-next-line sonarjs/table-header */}
+                            <table className="w-full @[640px]:w-auto max-w-full text-[11px] @[480px]:text-xs @[640px]:text-sm border-collapse border border-gray-300 font-medium bg-gray-50">
+                                <tbody>
+                                    <tr>
+                                        <td className="border border-gray-300 px-2 @[640px]:px-3 py-1 bg-gray-100 text-gray-700 font-bold whitespace-nowrap">الرقم</td>
+                                        <td className="border border-gray-300 px-2 @[640px]:px-3 py-1 text-center font-bold text-xs @[640px]:text-base"><input value={sequenceId} onChange={e => setSequenceId(e.target.value)} className="bg-transparent outline-none w-14 text-center" /></td>
+                                    </tr>
+                                    <tr>
+                                        <td className="border border-gray-300 px-2 @[640px]:px-3 py-1 bg-gray-100 text-gray-700 font-bold whitespace-nowrap">التاريخ</td>
+                                        <td suppressHydrationWarning className="border border-gray-300 px-2 @[640px]:px-3 py-1 text-center whitespace-nowrap">{formattedDate}</td>
+                                    </tr>
+                                    <tr>
+                                        <td className="border border-gray-300 px-2 @[640px]:px-3 py-1 bg-gray-100 text-gray-700 font-bold whitespace-nowrap">المندوب / البائع</td>
+                                        <td className="border border-gray-300 px-2 @[640px]:px-3 py-1 text-center font-bold text-gray-900 truncate max-w-[140px] @[640px]:max-w-[160px]">
+                                            {employeeName || '—'}
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    {/* Customer Info Section (overflow-visible so search suggestions dropdown is never clipped) */}
+                    <div className="mb-4 @[640px]:mb-6 rounded-lg border border-gray-300 overflow-visible bg-gray-50/50 relative" ref={customerSearchRef}>
+                        <div className="bg-gray-100 border-b border-gray-300 rounded-t-lg px-3 @[640px]:px-4 py-1.5 @[640px]:py-2 font-bold text-xs @[480px]:text-sm text-gray-800 flex flex-wrap items-center justify-between gap-2">
+                            <span>بيانات العميل</span>
+                            {showCustomerCode && (
+                                <div className="text-xs font-mono bg-white px-2 py-0.5 rounded border border-gray-200 flex items-center gap-1">
+                                    كود: <input value={customerCode} onChange={e => setCustomerCode(e.target.value)} className="bg-transparent outline-none w-16 @[480px]:w-20" />
+                                </div>
+                            )}
+                        </div>
+                        <div className="p-2.5 @[480px]:p-4">
+                            <div className="grid grid-cols-12 gap-y-2.5 gap-x-3 @[480px]:gap-y-3 @[480px]:gap-x-4 text-xs @[480px]:text-sm" data-print-customer-grid>
+                                <div className="col-span-12 @[540px]:col-span-6 flex items-center gap-2 min-w-0 relative" data-print-col-6>
+                                    <span className="font-bold text-gray-600 shrink-0">اسم العميل:</span>
+                                    <input 
+                                        value={customerName} 
+                                        onChange={handleCustomerNameChange} 
+                                        onFocus={() => setShowCustomerSuggestions(true)}
+                                        className="font-bold text-gray-900 border-b border-gray-300 flex-1 min-w-0 w-full pb-1 bg-transparent outline-none placeholder:font-normal placeholder:text-gray-400" 
+                                        placeholder="اكتب اسم العميل للبحث..."
+                                    />
+                                    {showCustomerSuggestions && searchResults.length > 0 && (
+                                        <div className="absolute top-full right-0 w-full mt-1 bg-white border border-gray-200 shadow-lg rounded-lg z-[100] max-h-48 overflow-y-auto print-hidden">
+                                            {searchResults.map(cust => (
+                                                <button key={cust.id} onClick={() => selectCustomer(cust)} className="w-full text-right p-2 border-b hover:bg-gray-50 flex justify-between items-center cv-row">
+                                                    <div>
+                                                        <div className="font-bold text-sm">{cust.name}</div>
+                                                        <div className="text-xs text-gray-500">{cust.phone}</div>
+                                                    </div>
+                                                    <div className="text-xs font-bold text-blue-600" dir="ltr">{Number(cust.balance || 0).toLocaleString('ar-EG')} رصيد</div>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                                {showCity && (
+                                    <div className="col-span-12 @[540px]:col-span-6 flex items-center gap-2 min-w-0" data-print-col-6>
+                                        <span className="font-bold text-gray-600 shrink-0">المدينة:</span>
+                                        <input value={city} onChange={e => setCity(e.target.value)} className="font-bold text-gray-900 border-b border-gray-300 flex-1 min-w-0 w-full pb-1 bg-transparent outline-none" />
+                                    </div>
+                                )}
+
+                                {showAddress && (
+                                    <div className="col-span-12 @[540px]:col-span-6 flex items-center gap-2 min-w-0" data-print-col-6>
+                                        <span className="font-bold text-gray-600 shrink-0">العنوان:</span>
+                                        <input value={address} onChange={e => setAddress(e.target.value)} className="font-bold text-gray-900 border-b border-gray-300 flex-1 min-w-0 w-full pb-1 bg-transparent outline-none" />
+                                    </div>
+                                )}
+                                {showPhone1 && (
+                                    <div className="col-span-12 @[540px]:col-span-6 flex items-center gap-2 min-w-0" data-print-col-6>
+                                        <span className="font-bold text-gray-600 shrink-0">هاتف 1:</span>
+                                        <input value={phone1} onChange={e => setPhone1(e.target.value)} className="font-bold text-gray-900 border-b border-gray-300 flex-1 min-w-0 w-full pb-1 bg-transparent outline-none" />
+                                    </div>
+                                )}
+                                {showPhone2 && (
+                                    <div className="col-span-12 @[540px]:col-span-6 flex items-center gap-2 min-w-0" data-print-col-6>
+                                        <span className="font-bold text-gray-600 shrink-0">هاتف 2:</span>
+                                        <input value={phone2} onChange={e => setPhone2(e.target.value)} className="font-bold text-gray-900 border-b border-gray-300 flex-1 min-w-0 w-full pb-1 bg-transparent outline-none" />
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Line Items */}
+                    <div className="min-h-[140px] overflow-x-auto">
+                        <table className="w-full min-w-[520px] @[620px]:min-w-0 border-collapse border-2 border-gray-900 text-xs @[640px]:text-sm">
+                            <thead>
+                                <tr className="bg-gray-100 border-b-2 border-gray-900 text-gray-800">
+                                    <th className="border-l border-gray-300 py-2 w-10 text-center">م</th>
+                                    {showItemCode && <th className="border-l border-gray-300 py-2 w-24 text-center">رقم الصنف</th>}
+                                    <th className="border-l border-gray-300 py-2 px-3 text-right">اسم الصنف</th>
+                                    {showUnit && <th className="border-l border-gray-300 py-2 w-16 text-center">الوحدة</th>}
+                                    <th className="border-l border-gray-300 py-2 w-16 text-center">الكمية</th>
+                                    <th className="border-l border-gray-300 py-2 w-20 text-center">السعر</th>
+                                    {(showDiscountPercent || showDiscountValue) && <th className="border-l border-gray-300 py-2 w-20 text-center">الخصم</th>}
+                                    <th className="py-2 w-24 text-center font-bold">القيمة</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {cart.map((item, idx) => {
+                                    const rowTotal = item.priceOverride * item.quantity - (Number(item.discountValue) || 0);
+                                    return (
+                                        <tr key={item.id} className="border-b border-gray-300 even:bg-gray-50/50 group relative">
+                                            <td className="border-l border-gray-300 py-2 text-center text-gray-500 font-medium relative">
+                                                {idx + 1}
+                                                <button onClick={() => removeFromCart(item.id)} className="absolute -right-3 top-1/2 -translate-y-1/2 text-red-500 opacity-0 group-hover:opacity-100 print-hidden bg-white rounded-full p-0.5 shadow-sm border border-red-200 transition-opacity"><X size={14}/></button>
+                                            </td>
+                                            {showItemCode && <td className="border-l border-gray-300 py-2 px-1 text-center font-mono text-gray-600"><input value={item.codeOverride} onChange={(e) => updateItem(item.id, {codeOverride: e.target.value})} className="w-full bg-transparent outline-none text-center" /></td>}
+                                            <td className="border-l border-gray-300 py-2 px-3 font-bold text-gray-900 text-right"><input value={item.nameOverride} onChange={(e) => updateItem(item.id, {nameOverride: e.target.value})} className="w-full bg-transparent outline-none" /></td>
+                                            {showUnit && <td className="border-l border-gray-300 py-2 text-center text-gray-600"><input value={item.unitOverride} onChange={(e) => updateItem(item.id, {unitOverride: e.target.value})} className="w-full bg-transparent outline-none text-center" /></td>}
+                                            <td className="border-l border-gray-300 py-2 text-center font-bold"><input type="number" value={item.quantity || ''} onChange={(e) => updateItem(item.id, {quantity: Number(e.target.value)})} className="w-full bg-transparent outline-none text-center print-hide-spinners font-bold text-black" /></td>
+                                            <td className="border-l border-gray-300 py-2 text-center font-medium"><input type="number" value={item.priceOverride || ''} onChange={(e) => updateItem(item.id, {priceOverride: Number(e.target.value)})} className="w-full bg-transparent outline-none text-center print-hide-spinners" /></td>
+                                            {(showDiscountPercent || showDiscountValue) && (
+                                                <td className="border-l border-gray-300 p-1">
+                                                    <div className="flex flex-col gap-1 justify-center items-center h-full">
+                                                        {showDiscountPercent && <input type="number" value={item.discountPercent} onChange={(e) => updateItem(item.id, {discountPercent: e.target.value === '' ? '' : Number(e.target.value)})} className={clsx("w-full bg-transparent outline-none text-center print-hide-spinners text-xs font-medium text-blue-700", showDiscountValue && "border-b border-dashed border-gray-200 pb-1")} placeholder="نسبة %" title="نسبة الخصم" />}
+                                                        {showDiscountValue && <input type="number" value={item.discountValue} onChange={(e) => updateItem(item.id, {discountValue: e.target.value === '' ? '' : Number(e.target.value)})} className="w-full bg-transparent outline-none text-center print-hide-spinners text-xs font-medium text-red-600" placeholder="قيمة" title="قيمة الخصم" />}
+                                                    </div>
+                                                </td>
+                                            )}
+                                            <td className="py-2 text-center font-bold text-gray-900 bg-gray-50/80">{rowTotal.toFixed(2)}</td>
+                                        </tr>
+                                    );
+                                })}
+
+                                {/* Product Search Row */}
+                                <tr className="border-b border-gray-300 print-hidden bg-gray-50/30">
+                                    <td className="border-l border-gray-300 py-2 text-center text-gray-400"><Plus size={16} className="mx-auto" /></td>
+                                    {showItemCode && <td className="border-l border-gray-300 py-2"></td>}
+                                    <td className="border-l border-gray-300 py-2 px-3 relative" ref={productSearchRef}>
+                                        <input 
+                                            type="text" 
+                                            placeholder="ابحث عن صنف لإضافته للفاتورة..." 
+                                            value={searchQuery}
+                                            onChange={(e) => {
+                                                setSearchQuery(e.target.value);
+                                                setShowProductDropdown(true);
+                                            }}
+                                            onFocus={() => setShowProductDropdown(true)}
+                                            className="w-full bg-transparent outline-none text-xs @[480px]:text-sm text-gray-900 placeholder:text-gray-400"
+                                        />
+                                        {showProductDropdown && searchQuery && (
+                                            <div className="absolute top-full right-0 w-full min-w-[240px] max-w-[420px] mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-[100] max-h-[300px] overflow-y-auto">
+                                                {filteredProducts.map(p => (
+                                                    <button key={p.id} onClick={() => addToCart(p)} className="w-full text-right p-3 border-b hover:bg-gray-50 flex justify-between items-center group cv-row">
+                                                        <div>
+                                                            <div className="font-bold group-hover:text-blue-600 transition-colors">{p.name}</div>
+                                                            <div className="text-xs text-gray-500 mt-0.5">{p.sku} <span className="mx-1">•</span> متوفر: <span className="font-bold text-gray-800">{p.stock}</span></div>
+                                                        </div>
+                                                        <div className="font-black text-blue-600">{p.baseSellingPrice}</div>
+                                                    </button>
+                                                ))}
+                                                {filteredProducts.length === 0 && (
+                                                    <div className="p-4 text-center text-gray-500 text-sm">لا توجد نتائج مطابقة</div>
+                                                )}
+                                            </div>
+                                        )}
+                                    </td>
+                                    {showUnit && <td className="border-l border-gray-300 py-2"></td>}
+                                    <td className="border-l border-gray-300 py-2"></td>
+                                    <td className="border-l border-gray-300 py-2"></td>
+                                    {(showDiscountPercent || showDiscountValue) && <td className="border-l border-gray-300 py-2"></td>}
+                                    <td className="py-2"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* Footer Totals & Financials */}
+                    <div className="mt-5 flex flex-col @[640px]:flex-row gap-3.5 @[640px]:gap-5" data-print-footer>
+                        {/* Summary & Word Amount */}
+                        <div className="flex-1 flex flex-col justify-between space-y-3 min-w-0">
+                            <div className="flex flex-col @[440px]:flex-row gap-2 @[440px]:gap-5 items-stretch @[440px]:items-center bg-gray-50 border border-gray-300 p-2.5 @[440px]:p-3 rounded-lg">
+                                <div className="flex-1 flex items-center justify-between @[440px]:border-l border-gray-300 @[440px]:pl-4">
+                                    <span className="font-bold text-xs @[440px]:text-sm text-gray-700">إجمالي الكمية</span>
+                                    <span className="font-black text-base @[440px]:text-xl text-gray-900 bg-white px-2.5 py-0.5 @[440px]:py-1 rounded border border-gray-200">
+                                        {totalQty}
+                                    </span>
+                                </div>
+                                <div className="flex-1 flex items-center justify-between">
+                                    <span className="font-bold text-xs @[440px]:text-sm text-gray-700">الإجمالي العام</span>
+                                    <span className="font-black text-lg @[440px]:text-2xl text-gray-900 bg-white px-2.5 py-0.5 @[440px]:py-1 rounded border border-gray-200">
+                                        {invoiceTotal.toFixed(2)}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="border border-gray-800 p-2.5 @[440px]:p-3 text-center rounded bg-white relative">
+                                <span className="absolute -top-2.5 right-3 bg-white px-1.5 text-[11px] font-bold text-gray-500">المبلغ بالحروف</span>
+                                <p className="font-bold text-gray-900 text-xs @[440px]:text-sm @[640px]:text-base leading-relaxed">
+                                    فقط وقدره ( {tafqeet(invoiceTotal)} ) لا غير.
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Financial Balances */}
+                        <div className="w-full @[640px]:w-64 @[760px]:w-72 border-2 border-gray-900 rounded-lg overflow-hidden bg-white shrink-0" data-print-financials>
+                            <div className="bg-gray-900 text-white text-center py-1 font-bold text-xs @[440px]:text-sm tracking-widest">
+                                كشف الحساب
+                            </div>
+                            <div className="grid grid-cols-2 text-xs @[440px]:text-sm divide-x divide-x-reverse divide-gray-200">
+                                <div className="bg-gray-100 p-2 font-bold text-gray-700 flex items-center">الرصيد السابق</div>
+                                <div className="p-2 font-black text-center text-gray-700">
+                                    <input 
+                                        type="number" 
+                                        value={previousBalance} 
+                                        onChange={e => setPreviousBalance(Number(e.target.value))}
+                                        className="w-full bg-transparent outline-none text-center print-hide-spinners" 
+                                    />
+                                </div>
+
+                                <div className="bg-gray-100 p-2 font-bold text-gray-700 border-t border-gray-200 flex items-center">قيمة الفاتورة</div>
+                                <div className="p-2 font-black text-center border-t border-gray-200 text-blue-700 flex items-center justify-center">{invoiceTotal.toFixed(2)}</div>
+
+                                <div className="bg-gray-100 p-1.5 font-bold text-gray-700 border-t border-gray-200 flex flex-col justify-center relative group cursor-pointer print:cursor-default">
+                                    <span>المدفوع</span>
+                                    <select 
+                                        value={paymentMethod} 
+                                        onChange={e => {
+                                            const m = e.target.value as 'CASH' | 'CREDIT';
+                                            setPaymentMethod(m);
+                                            if (m === 'CASH') setAmountPaid(invoiceTotal);
+                                            else setAmountPaid('');
+                                        }}
+                                        className="text-[10px] bg-transparent text-gray-500 font-normal outline-none print-appearance-none text-right cursor-pointer"
+                                    >
+                                        <option value="CASH">نقداً</option>
+                                        <option value="CREDIT">آجل</option>
+                                        <option value="INSTAPAY">انستا باي</option>
+                                    </select>
+                                </div>
+                                <div className="p-1 border-t border-gray-200 text-green-600 flex items-center justify-center group bg-green-50/30 hover:bg-green-50 transition-colors relative">
+                                    <input 
+                                        type="number" 
+                                        value={amountPaid === '' ? '' : amountPaid} 
+                                        onChange={e => setAmountPaid(e.target.value === '' ? '' : Number(e.target.value))}
+                                        placeholder={paymentMethod === 'CASH' ? invoiceTotal.toFixed(2) : "0.00"}
+                                        className="w-full bg-transparent outline-none text-center font-black text-base @[440px]:text-lg text-green-700 placeholder:text-green-600/50 print-hide-spinners" 
+                                    />
+                                </div>
+
+                                <div className="bg-gray-200 p-2 font-black text-gray-900 border-t border-gray-300 flex items-center">الرصيد المتبقي</div>
+                                <div className="p-2 font-black text-center text-lg @[440px]:text-xl border-t border-gray-300 bg-gray-50 text-red-600 flex items-center justify-center">
+                                    {currentBalance.toLocaleString('ar-EG', { maximumFractionDigits: 2 })}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Signatures */}
+                    <div className="mt-6 @[640px]:mt-12 flex justify-between gap-4 px-2 @[480px]:px-6 @[640px]:px-12 text-xs @[480px]:text-sm @[640px]:text-lg font-bold">
+                        <div className="text-center w-24 @[480px]:w-32 @[640px]:w-40 flex flex-col items-center">
+                            <div className="h-9 @[640px]:h-12 border-b-2 border-dashed border-gray-400 w-full mb-1.5"></div>
+                            <span className="text-gray-600 text-xs @[640px]:text-sm">توقيع المستلم</span>
+                        </div>
+                        <div className="text-center w-24 @[480px]:w-32 @[640px]:w-40 flex flex-col items-center">
+                            <div className="h-9 @[640px]:h-12 border-b-2 border-dashed border-gray-400 w-full mb-1.5"></div>
+                            <span className="text-gray-600 text-xs @[640px]:text-sm">توقيع المسئول</span>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            {/* Success Animation */}
+            {showSuccess && (
+                <div className="fixed inset-0 z-[200] flex items-center justify-center bg-white/95 zone-fade-in print-hidden">
+                    <div className="flex flex-col items-center gap-4">
+                        <div className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center text-white shadow-md">
+                            <Check size={40} strokeWidth={4} />
+                        </div>
+                        <div className="text-center">
+                            <h2 className="text-3xl font-black tracking-tight mb-1">تم إصدار الفاتورة</h2>
+                            <p className="text-gray-500 font-medium">جاري تجهيز الطباعة...</p>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
