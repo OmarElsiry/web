@@ -29,13 +29,18 @@ const config = {
     backgroundColor: '#F8F9FA',
   },
   plugins: {
+    SystemBars: {
+      insetsHandling: 'disable',
+      style: 'LIGHT',
+      hidden: false,
+    },
     StatusBar: {
-      style: 'DARK',
-      backgroundColor: '#F8F9FA',
+      style: 'LIGHT',
+      backgroundColor: '#FFFFFF',
     },
     SplashScreen: {
       launchShowDuration: 1200,
-      backgroundColor: '#F8F9FA',
+      backgroundColor: '#FFFFFF',
       androidScaleType: 'CENTER_INSIDE',
       showSpinner: false,
     },

@@ -5,6 +5,7 @@ import { routing } from '@/i18n/routing';
 import { LocaleDocumentSync } from '@/components/LocaleDocumentSync';
 import { MobileThemeProvider } from '@/components/ThemeProvider';
 import { ChunkRecoveryGuard } from '@/components/ChunkRecoveryGuard';
+import { AppUpdateManager } from '@/components/AppUpdateManager';
 
 export default async function LocaleLayout({
   children,
@@ -26,6 +27,7 @@ export default async function LocaleLayout({
       <MobileThemeProvider>
         <ChunkRecoveryGuard />
         <LocaleDocumentSync locale={locale} />
+        <AppUpdateManager />
         {children}
       </MobileThemeProvider>
     </NextIntlClientProvider>

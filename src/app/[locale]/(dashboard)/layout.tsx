@@ -47,6 +47,7 @@ import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import { buildWebsiteMobileTabs } from '@/lib/mobile-erp';
 import { useViewportLock } from '@/hooks/useViewportLock';
 import { ApkDownloadButton } from '@/components/ApkDownloadButton';
+import { AppUpdateSidebarButton } from '@/components/AppUpdateManager';
 import { ReportDownloadButton } from '@/components/ui/ReportDownloadButton';
 
 const CommandPalette = dynamic(
@@ -247,12 +248,13 @@ function SidebarBrandHeader({
     : (isCollapsed ? PanelLeftOpen : PanelLeftClose);
 
   return (
-    <div
-      className={clsx(
-        'h-16 px-4 border-b border-border flex items-center gap-3 shrink-0',
-        isCollapsed && 'md:justify-center md:px-2',
-      )}
-    >
+    <div className="border-b border-border bg-card pt-safe shrink-0">
+      <div
+        className={clsx(
+          'h-16 px-4 flex items-center gap-3',
+          isCollapsed && 'md:justify-center md:px-2',
+        )}
+      >
       <Link
         href="/dashboard"
         className="flex items-center gap-2.5 min-w-0 shrink-0"
@@ -295,6 +297,7 @@ function SidebarBrandHeader({
       >
         <X size={18} />
       </button>
+      </div>
     </div>
   );
 }
@@ -393,19 +396,19 @@ function MobileBottomNavItem({
         aria-expanded={isSidebarOpen}
         aria-label={isAr ? 'فتح القائمة الكاملة' : 'Open full menu'}
         className={clsx(
-          'min-h-[52px] min-w-0 px-1 flex flex-col items-center justify-center gap-0.5 transition-colors select-none',
+          'w-full h-full min-h-[64px] min-w-0 px-1.5 py-2 flex flex-col items-center justify-center gap-1 transition-colors select-none touch-manipulation cursor-pointer active:bg-secondary/70',
           isMenuTabActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
         )}
       >
         <span
           className={clsx(
-            'w-12 h-7 rounded-full flex items-center justify-center transition-colors',
+            'w-12 h-7 rounded-full flex items-center justify-center transition-colors pointer-events-none',
             isMenuTabActive && 'bg-primary/12',
           )}
         >
           <Menu size={20} strokeWidth={isMenuTabActive ? 2.4 : 1.9} />
         </span>
-        <span className="text-[11px] font-bold leading-none whitespace-nowrap truncate max-w-full">
+        <span className="text-[11px] font-bold leading-none whitespace-nowrap truncate max-w-full pointer-events-none">
           {label}
         </span>
       </button>
@@ -423,19 +426,19 @@ function MobileBottomNavItem({
       onClick={onCloseSidebar}
       aria-current={isActive ? 'page' : undefined}
       className={clsx(
-        'min-h-[52px] min-w-0 px-1 flex flex-col items-center justify-center gap-0.5 transition-colors select-none',
+        'w-full h-full min-h-[64px] min-w-0 px-1.5 py-2 flex flex-col items-center justify-center gap-1 transition-colors select-none touch-manipulation cursor-pointer active:bg-secondary/70',
         isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
       )}
     >
       <span
         className={clsx(
-          'w-12 h-7 rounded-full flex items-center justify-center transition-colors',
+          'w-12 h-7 rounded-full flex items-center justify-center transition-colors pointer-events-none',
           isActive && 'bg-primary/12',
         )}
       >
         <Icon size={20} strokeWidth={isActive ? 2.4 : 1.9} />
       </span>
-      <span className="text-[11px] font-bold leading-none whitespace-nowrap truncate max-w-full">
+      <span className="text-[11px] font-bold leading-none whitespace-nowrap truncate max-w-full pointer-events-none">
         {label}
       </span>
     </Link>
@@ -482,6 +485,11 @@ function SidebarFooterActions({
       </Link>
 
       <ApkDownloadButton isAr={isAr} variant="sidebar" collapsed={isCollapsed} />
+      <AppUpdateSidebarButton
+        isAr={isAr}
+        collapsed={isCollapsed}
+        onAfterClick={onCloseSidebar}
+      />
 
       {switchToMobile && (
         <button
@@ -552,7 +560,8 @@ function DashboardTopHeader({
   onToggleLocale: () => void;
 }) {
   return (
-    <header className="h-16 border-b border-border bg-card px-4 lg:px-6 flex items-center justify-between gap-3 shrink-0 z-20">
+    <header className="border-b border-border bg-card pt-safe shrink-0 z-20">
+      <div className="h-16 px-4 lg:px-6 flex items-center justify-between gap-3">
       <div className="flex items-center gap-2.5 min-w-0 shrink">
         <button
           type="button"
@@ -649,6 +658,7 @@ function DashboardTopHeader({
             {userDisplayName[0].toUpperCase()}
           </div>
         </div>
+      </div>
       </div>
     </header>
   );
@@ -924,7 +934,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         aria-label={isAr ? 'التنقل السريع للموبايل' : 'Mobile quick navigation'}
         className="md:hidden print:hidden fixed bottom-0 inset-x-0 z-30 bg-card border-t border-border pb-safe shadow-sm"
       >
-        <div className={clsx('max-w-3xl mx-auto grid h-[64px] items-center', mobileTabColsClass)}>
+        <div className={clsx('max-w-3xl mx-auto grid min-h-[64px] items-stretch', mobileTabColsClass)}>
           {mobileBottomTabs.map((tab) => (
             <MobileBottomNavItem
               key={tab.id}

@@ -37,7 +37,8 @@ function TopUtilityBar({
   onToggleLocale: () => void;
 }) {
   return (
-    <header className="w-full max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
+    <header className="w-full bg-card/95 border-b border-border/60 pt-safe shrink-0">
+      <div className="w-full max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
       <div className="flex items-center gap-2.5 shrink-0">
         <div className="w-9 h-9 rounded-xl bg-card border border-border p-1 flex items-center justify-center overflow-hidden">
           <img
@@ -82,6 +83,7 @@ function TopUtilityBar({
           <Globe size={15} />
           <span>{isRtl ? 'EN' : 'عربي'}</span>
         </button>
+      </div>
       </div>
     </header>
   );
