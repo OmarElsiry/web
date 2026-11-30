@@ -1,11 +1,10 @@
 /**
  * Capacitor Android Packaging Configuration for ZONE ERP.
  *
- * Points the Android APK shell directly at the dedicated Material 3 mobile
- * experience (`/ar/m`) hosted on your production deployment URL.
+ * Points the Android APK shell directly at the live production ZONE ERP
+ * deployment over HTTPS, with a bundled offline fallback screen.
  */
-// eslint-disable-next-line sonarjs/no-clear-text-protocols -- Android emulator loopback URL for local dev
-const serverUrl = process.env.CAPACITOR_SERVER_URL || 'http://10.0.2.2:3000/ar/m';
+const serverUrl = process.env.CAPACITOR_SERVER_URL || 'https://stash-re.vercel.app/ar/dashboard';
 
 const config = {
   appId: 'com.zone.erp.android',
@@ -16,6 +15,12 @@ const config = {
     url: serverUrl,
     cleartext: serverUrl.startsWith('http://'),
     androidScheme: 'https',
+    errorPath: 'offline.html',
+    allowNavigation: [
+      'stash-re.vercel.app',
+      '*.vercel.app',
+      '*.supabase.co',
+    ],
   },
   android: {
     allowMixedContent: false,

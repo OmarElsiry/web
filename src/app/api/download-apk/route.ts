@@ -38,7 +38,7 @@ export async function HEAD() {
   return new NextResponse(null, {
     status: 200,
     headers: {
-      'Content-Type': 'application/octet-stream',
+      'Content-Type': 'application/vnd.android.package-archive',
       'Content-Disposition': `attachment; filename="${APK_FILENAME}"`,
       'Content-Length': String(stat.size),
       'Cache-Control': 'no-store',
@@ -56,7 +56,7 @@ export async function GET() {
   return new NextResponse(buffer, {
     status: 200,
     headers: {
-      'Content-Type': 'application/octet-stream',
+      'Content-Type': 'application/vnd.android.package-archive',
       'Content-Disposition': `attachment; filename="${APK_FILENAME}"`,
       'Content-Length': String(buffer.byteLength),
       'Cache-Control': 'no-store',

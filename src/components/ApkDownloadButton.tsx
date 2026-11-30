@@ -1,8 +1,19 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useSyncExternalStore } from 'react';
 import { Download, Loader2, Check, AlertCircle } from 'lucide-react';
 import clsx from 'clsx';
+
+const subscribeNoop = () => () => {};
+
+function getIsNativePlatform(): boolean {
+  const cap = (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return Boolean(cap?.isNativePlatform?.());
+}
+
+function getServerIsNativePlatform(): boolean {
+  return false;
+}
 
 interface ApkDownloadButtonProps {
   isAr: boolean;
@@ -18,6 +29,11 @@ export function ApkDownloadButton({
   onComplete,
 }: ApkDownloadButtonProps) {
   const [status, setStatus] = useState<'idle' | 'downloading' | 'done' | 'error'>('idle');
+  const isNativeApp = useSyncExternalStore(
+    subscribeNoop,
+    getIsNativePlatform,
+    getServerIsNativePlatform,
+  );
 
   const handleDownload = useCallback(async () => {
     if (status === 'downloading') return;
@@ -48,6 +64,10 @@ export function ApkDownloadButton({
       window.setTimeout(() => setStatus('idle'), 4000);
     }
   }, [onComplete, status]);
+
+  if (isNativeApp) {
+    return null;
+  }
 
   const label = (() => {
     if (status === 'downloading') return isAr ? 'جاري التحميل...' : 'Downloading...';
