@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Lock,
   ShieldCheck,
@@ -34,6 +34,10 @@ function resolveErrorMessage(
   retryAfterSeconds?: number,
 ): string {
   switch (code) {
+    case 'NOT_CONFIGURED':
+      return isAr
+        ? 'رمز أمان التصفير غير مهيأ. اطلب من مسؤول النشر إعداده.'
+        : 'Ask your deployment administrator to configure the reset security code.';
     case 'INVALID_PASSCODE':
       return isAr
         ? 'كلمة المرور غير صحيحة. يرجى التحقق والمحاولة مرة أخرى.'
@@ -101,9 +105,7 @@ function PasscodeStepForm({
             id="system-reset-passcode"
             data-testid="system-reset-passcode-input"
             type={showPasscode ? 'text' : 'password'}
-            inputMode="numeric"
             autoComplete="off"
-            autoFocus
             required
             value={passcode}
             onChange={onPasscodeChange}
@@ -300,6 +302,7 @@ export function SystemResetModal({
   const [summary, setSummary] = useState<SystemResetSummary | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   const resetLocalState = useCallback(() => {
     setStep('passcode');
@@ -314,20 +317,27 @@ export function SystemResetModal({
 
   const handleClose = useCallback(() => {
     if (submitting) return;
+    dialogRef.current?.close();
     resetLocalState();
     onClose();
   }, [submitting, resetLocalState, onClose]);
 
   useEffect(() => {
-    if (!isOpen) return undefined;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        handleClose();
-      }
+    if (!isOpen) return;
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const focusTargets = {
+      passcode: '#system-reset-passcode',
+      confirm: '#system-reset-confirm-phrase',
+      success: '[data-testid="system-reset-done-btn"]',
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, handleClose]);
+    dialogRef.current?.querySelector<HTMLElement>(focusTargets[step])?.focus();
+  }, [isOpen, step]);
 
   const handlePasscodeChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     setPasscode(e.target.value);
@@ -402,6 +412,7 @@ export function SystemResetModal({
   );
 
   const handleFinishAndClose = useCallback(() => {
+    dialogRef.current?.close();
     resetLocalState();
     onClose();
   }, [resetLocalState, onClose]);
@@ -415,82 +426,81 @@ export function SystemResetModal({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+    <dialog
+      ref={dialogRef}
       dir={isAr ? 'rtl' : 'ltr'}
+      aria-labelledby="system-reset-modal-title"
+      data-testid="system-reset-modal"
+      onCancel={(event) => {
+        event.preventDefault();
+        handleClose();
+      }}
+      className="m-auto max-h-[88dvh] w-[calc(100%-2rem)] max-w-md space-y-4 overflow-y-auto rounded-2xl border border-border bg-card p-5 text-foreground shadow-xl backdrop:bg-black/60 sm:p-6"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="system-reset-modal-title"
-        data-testid="system-reset-modal"
-        className="bg-card w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-2xl border border-border shadow-xl p-5 sm:p-6 space-y-4 zone-sheet-in"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-secondary text-foreground flex items-center justify-center shrink-0">
-              {step === 'success' ? <CheckCircle2 size={18} className="text-emerald-600" /> : <Lock size={17} />}
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                {isAr ? 'صيانة النظام' : 'System Maintenance'}
-              </p>
-              <h2 id="system-reset-modal-title" className="text-base sm:text-lg font-black text-foreground">
-                {isAr ? 'تصفير بيانات النظام' : 'Reset System Data'}
-              </h2>
-            </div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-secondary text-foreground flex items-center justify-center shrink-0">
+            {step === 'success' ? <CheckCircle2 size={18} className="text-emerald-600" /> : <Lock size={17} />}
           </div>
-          <button
-            type="button"
-            onClick={handleClose}
-            disabled={submitting}
-            aria-label={isAr ? 'إغلاق' : 'Close'}
-            className="p-1.5 rounded-lg text-muted-foreground hover:bg-secondary transition-colors disabled:opacity-40"
-          >
-            <X size={18} />
-          </button>
+          <div className="min-w-0">
+            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+              {isAr ? 'صيانة النظام' : 'System Maintenance'}
+            </p>
+            <h2 id="system-reset-modal-title" className="text-base sm:text-lg font-black text-foreground">
+              {isAr ? 'تصفير بيانات النظام' : 'Reset System Data'}
+            </h2>
+          </div>
         </div>
-
-        {errorMessage && (
-          <div
-            role="alert"
-            data-testid="system-reset-error"
-            className="px-3.5 py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-bold"
-          >
-            {errorMessage}
-          </div>
-        )}
-
-        {step === 'passcode' && (
-          <PasscodeStepForm
-            isAr={isAr}
-            passcode={passcode}
-            showPasscode={showPasscode}
-            submitting={submitting}
-            onPasscodeChange={handlePasscodeChange}
-            onToggleShow={handleToggleShowPasscode}
-            onClose={handleClose}
-            onSubmit={handleVerifyPasscode}
-          />
-        )}
-
-        {step === 'confirm' && (
-          <ConfirmResetStepForm
-            isAr={isAr}
-            preservedUsersCount={preservedUsersCount}
-            confirmationText={confirmationText}
-            isConfirmationReady={isConfirmationReady}
-            submitting={submitting}
-            onConfirmationChange={handleConfirmationChange}
-            onBack={handleBackToPasscode}
-            onSubmit={handleExecuteReset}
-          />
-        )}
-
-        {step === 'success' && summary && (
-          <SuccessStepView isAr={isAr} summary={summary} onDone={handleFinishAndClose} />
-        )}
+        <button
+          type="button"
+          onClick={handleClose}
+          disabled={submitting}
+          aria-label={isAr ? 'إغلاق' : 'Close'}
+          className="p-1.5 rounded-lg text-muted-foreground hover:bg-secondary transition-colors disabled:opacity-40"
+        >
+          <X size={18} />
+        </button>
       </div>
-    </div>
+
+      {errorMessage && (
+        <div
+          role="alert"
+          data-testid="system-reset-error"
+          className="px-3.5 py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-bold"
+        >
+          {errorMessage}
+        </div>
+      )}
+
+      {step === 'passcode' && (
+        <PasscodeStepForm
+          isAr={isAr}
+          passcode={passcode}
+          showPasscode={showPasscode}
+          submitting={submitting}
+          onPasscodeChange={handlePasscodeChange}
+          onToggleShow={handleToggleShowPasscode}
+          onClose={handleClose}
+          onSubmit={handleVerifyPasscode}
+        />
+      )}
+
+      {step === 'confirm' && (
+        <ConfirmResetStepForm
+          isAr={isAr}
+          preservedUsersCount={preservedUsersCount}
+          confirmationText={confirmationText}
+          isConfirmationReady={isConfirmationReady}
+          submitting={submitting}
+          onConfirmationChange={handleConfirmationChange}
+          onBack={handleBackToPasscode}
+          onSubmit={handleExecuteReset}
+        />
+      )}
+
+      {step === 'success' && summary && (
+        <SuccessStepView isAr={isAr} summary={summary} onDone={handleFinishAndClose} />
+      )}
+    </dialog>
   );
 }

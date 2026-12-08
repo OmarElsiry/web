@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useLocale } from 'next-intl';
 import {
   BookOpen,
@@ -22,7 +22,7 @@ import {
   type GuideFaqItem,
   type GuideScreenshot,
 } from '@/lib/guide-content';
-import { Link } from '@/i18n/routing';
+import { Link, usePathname } from '@/i18n/routing';
 
 function GuideScreenshotThumb({
   screenshot,
@@ -47,12 +47,12 @@ function GuideScreenshotThumb({
         className="group relative block w-full overflow-hidden rounded-xl border border-border bg-secondary/30 text-start transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <img
-          src={screenshot.src}
+          src={isAr ? screenshot.srcAr ?? screenshot.src : screenshot.src}
           alt={caption}
           loading="lazy"
           decoding="async"
           onError={() => setFailed(true)}
-          className="w-full aspect-video object-cover object-top transition-transform duration-200 group-hover:scale-[1.02]"
+          className="block h-auto w-full"
         />
         <span className="absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-lg bg-black/70 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
           <ZoomIn size={12} />
@@ -86,15 +86,17 @@ function GuideAccordionCard({
 
   return (
     <article
+      id={item.id}
       data-testid={`guide-item-${item.id}`}
       className={clsx(
-        'rounded-2xl border bg-card transition-colors overflow-hidden',
+        'scroll-mt-24 rounded-2xl border bg-card transition-colors overflow-hidden',
         isOpen ? 'border-primary/40 shadow-xs' : 'border-border hover:border-primary/25',
       )}
     >
       <button
         type="button"
         aria-expanded={isOpen}
+        aria-controls={`guide-steps-${item.id}`}
         onClick={() => onToggle(item.id)}
         className="w-full px-4 sm:px-5 py-3.5 sm:py-4 flex items-start justify-between gap-3 text-start cursor-pointer"
       >
@@ -114,37 +116,40 @@ function GuideAccordionCard({
         </span>
       </button>
 
-      {isOpen && (
-        <div className="px-4 sm:px-5 pb-5 pt-1 border-t border-border/70 space-y-3.5 bg-background/40">
-          {item.href && (
-            <Link href={item.href} className="inline-flex min-h-10 items-center text-sm font-semibold text-primary hover:underline">
-              {isAr ? item.linkAr ?? 'افتح الشاشة' : item.linkEn ?? 'Open this screen'}
-            </Link>
-          )}
+      <div id={`guide-steps-${item.id}`} hidden={!isOpen} className="px-4 sm:px-5 pb-5 pt-1 border-t border-border/70 space-y-3.5 bg-background/40">
+        {item.href && (
+          <Link href={item.href} className="inline-flex min-h-10 items-center text-sm font-semibold text-primary hover:underline">
+            {isAr ? item.linkAr ?? 'افتح الشاشة' : item.linkEn ?? 'Open this screen'}
+          </Link>
+        )}
 
-          <ol className="space-y-2 pt-2">
-            {steps.map((step, idx) => (
-              <li key={idx} className="flex items-start gap-2.5 text-xs sm:text-sm text-foreground/90 leading-relaxed">
-                <span className="mt-0.5 h-5 w-5 rounded-md bg-primary/12 text-primary font-extrabold text-[11px] flex items-center justify-center shrink-0 m3-num">
-                  {idx + 1}
-                </span>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
+        <ol className="space-y-2 pt-2">
+          {steps.map((step, idx) => (
+            <li key={step} className="flex items-start gap-2.5 text-xs sm:text-sm text-foreground/90 leading-relaxed">
+              <span aria-hidden="true" className="mt-0.5 h-5 w-5 rounded-md bg-primary/12 text-primary font-extrabold text-[11px] flex items-center justify-center shrink-0 m3-num">
+                {idx + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p>{step}</p>
+                {isOpen && item.screenshots?.filter((shot) => shot.step === idx + 1).map((shot) => (
+                  <GuideScreenshotThumb key={shot.src} screenshot={shot} isAr={isAr} onZoom={onZoom} />
+                ))}
+              </div>
+            </li>
+          ))}
+        </ol>
 
-          {tip && (
-            <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-foreground">
-              <Lightbulb size={15} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <span className="leading-relaxed">{tip}</span>
-            </div>
-          )}
+        {tip && (
+          <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-foreground">
+            <Lightbulb size={15} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <span className="leading-relaxed">{tip}</span>
+          </div>
+        )}
 
-          {item.screenshot && (
-            <GuideScreenshotThumb screenshot={item.screenshot} isAr={isAr} onZoom={onZoom} />
-          )}
-        </div>
-      )}
+        {isOpen && item.screenshots?.filter((shot) => shot.step === undefined).map((shot) => (
+          <GuideScreenshotThumb key={shot.src} screenshot={shot} isAr={isAr} onZoom={onZoom} />
+        ))}
+      </div>
     </article>
   );
 }
@@ -160,49 +165,48 @@ function LightboxModal({
 }) {
   const caption = isAr ? screenshot.captionAr : screenshot.captionEn;
 
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
   useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
       aria-label={caption}
       data-testid="guide-lightbox"
-      onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+      onClose={onClose}
+      onKeyDown={(event) => {
+        if (event.key === 'Tab') event.preventDefault();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) event.currentTarget.close();
+      }}
+      className="m-auto max-h-[92dvh] w-[calc(100%-2rem)] max-w-4xl overflow-y-auto rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/80"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-4xl bg-card border border-border rounded-2xl overflow-hidden shadow-2xl"
-      >
+      <div>
         <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border">
-          <p className="text-xs sm:text-sm font-bold text-foreground truncate">{caption}</p>
+          <p className="text-xs sm:text-sm font-bold text-foreground">{caption}</p>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => dialogRef.current?.close()}
             aria-label={isAr ? 'إغلاق الصورة' : 'Close image'}
-            className="h-8 w-8 rounded-lg hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0"
+            className="h-11 w-11 rounded-lg hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0"
           >
             <X size={18} />
           </button>
         </div>
         <div className="bg-black/40 p-2 sm:p-3 flex items-center justify-center">
           <img
-            src={screenshot.src}
+            src={isAr ? screenshot.srcAr ?? screenshot.src : screenshot.src}
             alt={caption}
             className="max-h-[75vh] w-auto rounded-lg object-contain"
           />
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -290,7 +294,7 @@ function GuideHeaderControls({
       </div>
 
       <div
-        role="tablist"
+        role="group"
         aria-label={isAr ? 'أقسام دليل الاستخدام' : 'Guide categories'}
         className="flex flex-wrap gap-1.5"
       >
@@ -300,8 +304,7 @@ function GuideHeaderControls({
             <button
               key={cat.id}
               type="button"
-              role="tab"
-              aria-selected={active}
+              aria-pressed={active}
               onClick={() => onCategoryChange(cat.id)}
               className={clsx(
                 'h-8 px-3 rounded-lg text-xs font-bold transition-colors border',
@@ -356,6 +359,7 @@ function GuideTopicGroup({ category, items, isAr, expanded, openIds, onToggleGro
 
 export default function SystemGuidePage() {
   const locale = useLocale();
+  const pathname = usePathname();
   const isAr = locale === 'ar';
 
   const [category, setCategory] = useState<GuideCategoryId>('all');
@@ -434,6 +438,19 @@ export default function SystemGuidePage() {
     setCategory('all');
   }, [handleQueryChange]);
   const handleCloseLightbox = useCallback(() => setLightboxShot(null), []);
+  useEffect(() => {
+    function revealLinkedTopic() {
+      const topic = GUIDE_FAQ_ITEMS.find((item) => `#${item.id}` === window.location.hash);
+      if (!topic) return;
+      setOpenIds((previous) => new Set([...previous, topic.id]));
+      requestAnimationFrame(() => document.getElementById(topic.id)?.scrollIntoView({ block: 'start' }));
+    }
+
+    revealLinkedTopic();
+    window.addEventListener('hashchange', revealLinkedTopic);
+    return () => window.removeEventListener('hashchange', revealLinkedTopic);
+  }, [pathname]);
+
 
   return (
     <div

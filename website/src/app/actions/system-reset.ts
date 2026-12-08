@@ -1,16 +1,15 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import getPrisma from '@/lib/prisma';
+import getPrisma, { getDatabaseTransportMode } from '@/lib/prisma';
+import { createAdminClient } from '@/lib/supabase/server';
 import { appCache, CACHE_TAGS } from '@/lib/cache';
 import { SlidingWindowRateLimiter } from '@/lib/security';
 import { getCurrentUser } from './permissions';
 import {
   canUserRunSystemReset,
-  executeSystemDataReset,
   isValidResetConfirmation,
   verifyResetPasscode,
-  type ResettableDatabaseClient,
   type SystemResetSummary,
 } from '@/lib/system-reset';
 
@@ -33,6 +32,7 @@ export type SystemResetErrorCode =
   | 'UNAUTHORIZED'
   | 'FORBIDDEN'
   | 'RATE_LIMITED'
+  | 'NOT_CONFIGURED'
   | 'INVALID_PASSCODE'
   | 'INVALID_CONFIRMATION'
   | 'RESET_FAILED';
@@ -75,6 +75,10 @@ export async function verifySystemResetPasscodeAction(
     return { ok: false, errorCode: 'FORBIDDEN' };
   }
 
+  if (!process.env.SYSTEM_RESET_PASSCODE?.trim()) {
+    return { ok: false, errorCode: 'NOT_CONFIGURED' };
+  }
+
   const rate = resetPasscodeLimiter.consume(`verify:${user.id}`);
   if (!rate.allowed) {
     return {
@@ -109,6 +113,10 @@ export async function executeSystemDataResetAction(payload: {
     return { ok: false, errorCode: 'FORBIDDEN' };
   }
 
+  if (!process.env.SYSTEM_RESET_PASSCODE?.trim()) {
+    return { ok: false, errorCode: 'NOT_CONFIGURED' };
+  }
+
   const rate = resetPasscodeLimiter.consume(`execute:${user.id}`);
   if (!rate.allowed) {
     return {
@@ -131,15 +139,18 @@ export async function executeSystemDataResetAction(payload: {
   }
 
   try {
-    const prisma = getPrisma();
-    const summary = await executeSystemDataReset(
-      prisma as unknown as ResettableDatabaseClient,
-      {
-        actorUserId: user.id,
-        actorUsername: user.username,
-        recordAuditTrail: true,
-      },
-    );
+    let summary: SystemResetSummary;
+    if (getDatabaseTransportMode() === 'supabase-https') {
+      const client = await createAdminClient();
+      const { data, error } = await client.rpc('reset_business_data', { p_actor_id: user.id });
+      if (error || !data) return { ok: false, errorCode: 'RESET_FAILED' };
+      summary = data as SystemResetSummary;
+    } else {
+      const [row] = await getPrisma().$queryRaw<{ summary: SystemResetSummary }[]>`
+        SELECT public.reset_business_data(${user.id}::text) AS summary
+      `;
+      summary = row.summary;
+    }
 
     appCache.invalidateTags(Object.values(CACHE_TAGS));
     appCache.clear();

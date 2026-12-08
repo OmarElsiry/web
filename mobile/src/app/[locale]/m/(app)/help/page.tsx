@@ -233,6 +233,21 @@ const topics = [
   },
 ] as const;
 
+const paymentScreenshots = {
+  2: {
+    ar: '٢ — اضغط «تسجيل دفعة» بجانب المورد اللي عليك له رصيد.',
+    en: '2 — Tap Record payment beside a supplier with an outstanding balance.',
+  },
+  3: {
+    ar: '٣ — اختَر مبلغ الدفعة أو سداد كامل الرصيد، ثم راجع الرصيد واضغط «تأكيد الدفع».',
+    en: '3 — Enter an amount or pay the full balance. Review the balance and confirm the payment.',
+  },
+  4: {
+    ar: '٤ — افتح كشف المورد للتأكد من تسجيل الدفعة والرصيد المتبقي.',
+    en: '4 — Open the supplier statement to verify the payment and remaining balance.',
+  },
+} as const;
+
 type Topic = (typeof topics)[number];
 
 function HelpTopic({ topic, language }: { topic: Topic; language: 'ar' | 'en' }) {
@@ -240,7 +255,7 @@ function HelpTopic({ topic, language }: { topic: Topic; language: 'ar' | 'en' })
   const copy = topic[language];
 
   return (
-    <details open={topic.id === 'receipts'} className="group overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#181B21]">
+    <details id={topic.id} open={topic.id === 'payables'} className="group scroll-mt-16 overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#181B21]">
       <summary className="flex min-h-[56px] cursor-pointer list-none items-center gap-3 px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-orange-700 [&::-webkit-details-marker]:hidden">
         <span className="rounded-xl bg-orange-50 p-2 text-orange-800 dark:bg-orange-950/60 dark:text-orange-200">
           <Icon aria-hidden size={18} />
@@ -250,7 +265,23 @@ function HelpTopic({ topic, language }: { topic: Topic; language: 'ar' | 'en' })
       </summary>
       <div className="space-y-3 border-t border-neutral-100 px-4 py-3 dark:border-neutral-800">
         <ol className="list-decimal space-y-2 ps-6 text-[13px] leading-relaxed text-neutral-700 dark:text-neutral-200">
-          {copy.steps.map((step) => <li key={step} className="ps-1">{step}</li>)}
+          {copy.steps.map((step, index) => {
+            const stepNumber = index + 1;
+            const screenshot = topic.id === 'payables' && paymentScreenshots[stepNumber as keyof typeof paymentScreenshots];
+            const imageUrl = `/guide/supplier-payables-${stepNumber}-${language}.webp`;
+
+            return (
+              <li key={step} className="ps-1">
+                <p>{step}</p>
+                {screenshot && (
+                  <figure className="my-3 max-w-sm">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={imageUrl} alt={screenshot[language]} loading="lazy" className="h-auto w-full rounded-lg border border-neutral-200 dark:border-neutral-700" />
+                  </figure>
+                )}
+              </li>
+            );
+          })}
         </ol>
         <MobileHelpLink href={topic.href} permission={topic.permission}>
           {copy.link}

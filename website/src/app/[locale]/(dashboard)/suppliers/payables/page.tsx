@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useLocale } from 'next-intl';
-import { CheckCircle2, ChevronLeft, ChevronRight, Wallet } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, CircleHelp, Wallet } from 'lucide-react';
 import { getSuppliersOverview, type SupplierOverviewItem } from '@/app/actions/suppliers';
 import { PaySupplierModal } from '@/components/suppliers/SupplierModals';
 import { SupplierPaymentButton } from '@/components/suppliers/SupplierPaymentActions';
@@ -16,7 +16,7 @@ export default function SupplierPayablesPage() {
   const { data: overview, loadError, refresh } = useSupplierResource(getSuppliersOverview);
   const [query, setQuery] = useState('');
   const [payTarget, setPayTarget] = useState<SupplierOverviewItem | null>(null);
-  const [paidSupplierName, setPaidSupplierName] = useState('');
+  const [paidSupplier, setPaidSupplier] = useState<SupplierOverviewItem | null>(null);
   const money = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EGP' });
 
   const search = query.trim().toLocaleLowerCase(locale);
@@ -25,13 +25,13 @@ export default function SupplierPayablesPage() {
   ) ?? [];
 
   function openPayment(supplier: SupplierOverviewItem) {
-    setPaidSupplierName('');
+    setPaidSupplier(null);
     setPayTarget(supplier);
   }
 
   function finishPayment() {
     if (!payTarget) return;
-    setPaidSupplierName(payTarget.name);
+    setPaidSupplier(payTarget);
     setPayTarget(null);
     refresh();
   }
@@ -39,16 +39,30 @@ export default function SupplierPayablesPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-4" dir={isAr ? 'rtl' : 'ltr'} data-testid="supplier-payables-page">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h1 className="text-xl font-bold sm:text-2xl">{isAr ? 'مستحقات الموردين' : 'Supplier payables'}</h1>
+        <div>
+          <h1 className="text-xl font-bold sm:text-2xl">{isAr ? 'مستحقات الموردين' : 'Supplier payables'}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {isAr ? 'ابحث عن المورد وسجّل دفعة جزئية أو سدّد كامل الرصيد.' : 'Find a supplier and record a partial payment or settle the full balance.'}
+          </p>
+        </div>
+        <Link href="/guide#supplier-payables-and-payment" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+          <CircleHelp size={16} aria-hidden="true" />
+          {isAr ? 'إزاي أدفع لمورد؟' : 'How do I pay a supplier?'}
+        </Link>
         <Link href="/suppliers" className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-primary hover:underline">
           {isAr ? 'كل الموردين' : 'All suppliers'} <Arrow size={16} />
         </Link>
       </header>
-      {paidSupplierName && (
-        <p role="status" className="flex items-center gap-2 rounded-xl border border-emerald-600/30 bg-emerald-600/8 p-3 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-          <CheckCircle2 aria-hidden="true" size={18} className="shrink-0" />
-          {isAr ? `تم تسجيل دفعة للمورد ${paidSupplierName}.` : `Payment recorded for ${paidSupplierName}.`}
-        </p>
+      {paidSupplier && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 rounded-xl border border-emerald-600/30 bg-emerald-600/8 px-3 py-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
+          <p role="status" className="flex items-center gap-2">
+            <CheckCircle2 aria-hidden="true" size={18} className="shrink-0" />
+            {isAr ? `تم تسجيل دفعة للمورد ${paidSupplier.name}.` : `Payment recorded for ${paidSupplier.name}.`}
+          </p>
+          <Link href={`/suppliers/${encodeURIComponent(paidSupplier.id)}`} className="inline-flex min-h-11 items-center underline">
+            {isAr ? 'افتح كشف الحساب' : 'Open supplier statement'}
+          </Link>
+        </div>
       )}
       {loadError && (
         <div role="alert" className="rounded-2xl border border-border bg-card p-4 text-sm">
@@ -107,9 +121,14 @@ function SupplierBalances({ suppliers, isAr, hasSearch, money, onPay }: {
     const noSuppliers = isAr ? 'لا توجد مستحقات للموردين حالياً.' : 'No outstanding supplier balances.';
     const noMatches = isAr ? 'لا توجد نتائج مطابقة.' : 'No matching suppliers.';
     return (
-      <p className="rounded-xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
-        {hasSearch ? noMatches : noSuppliers}
-      </p>
+      <div className="rounded-xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
+        <p>{hasSearch ? noMatches : noSuppliers}</p>
+        {!hasSearch && (
+          <Link href="/suppliers" className="mt-2 inline-flex min-h-11 items-center font-semibold text-primary hover:underline">
+            {isAr ? 'راجع كشوف الحساب في كل الموردين' : 'View statements in All suppliers'}
+          </Link>
+        )}
+      </div>
     );
   }
 

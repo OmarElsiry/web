@@ -10,6 +10,8 @@ export type GuideCategoryId =
 
 export interface GuideScreenshot {
   src: string;
+  srcAr?: string;
+  step?: number;
   captionAr: string;
   captionEn: string;
 }
@@ -26,7 +28,7 @@ export interface GuideFaqItem {
   tipAr?: string;
   tipEn?: string;
   keywords: string;
-  screenshot?: GuideScreenshot;
+  screenshots?: GuideScreenshot[];
   href?: string;
   linkAr?: string;
   linkEn?: string;
@@ -74,11 +76,12 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     tipAr: 'على الموبايل يمكنك التنقل بضغطة واحدة من الشريط السفلي أو فتح القائمة الجانبية الكاملة من زر «القائمة».',
     tipEn: 'On mobile, tap anywhere inside a bottom bar cell to switch tabs, or open the full drawer via the Menu tab.',
     keywords: 'login dashboard start navigation dark light theme language ctrl+k بحث لوحة التحكم دخول تنقل',
-    screenshot: {
+    screenshots: [{
+      step: 2,
       src: '/guide/dashboard.jpg',
       captionAr: 'لوحة التحكم الرئيسية وبطاقات المؤشرات السريعة',
       captionEn: 'Main Dashboard overview and live KPI cards',
-    },
+    }],
   },
   {
     id: 'pos-create-sale',
@@ -109,11 +112,12 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     href: '/sales',
     linkAr: 'افتح البيع',
     linkEn: 'Open POS',
-    screenshot: {
+    screenshots: [{
+      step: 5,
       src: '/guide/pos-sales.jpg',
-      captionAr: 'شاشة نقطة البيع (POS) وإضافة الأصناف للسلة',
-      captionEn: 'Point of Sale (POS) cart and checkout screen',
-    },
+      captionAr: 'معاينة الفاتورة بعد الحفظ وقبل الطباعة',
+      captionEn: 'Invoice preview after checkout and before printing',
+    }],
   },
   {
     id: 'invoices-and-refunds',
@@ -142,11 +146,12 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     href: '/invoices',
     linkAr: 'افتح الفواتير',
     linkEn: 'Open Invoices',
-    screenshot: {
+    screenshots: [{
+      step: 1,
       src: '/guide/invoices.jpg',
       captionAr: 'شاشة الفواتير والبحث والطباعة',
       captionEn: 'Invoices archive with search and printing',
-    },
+    }],
   },
   {
     id: 'customer-record-payment',
@@ -177,11 +182,12 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     tipEn: 'The system automatically blocks overpayments above the current balance and audits every payment with timestamp and staff user.',
     keywords:
       'تسجيل دفعة دفعة سداد مديونية عميل 1000 200 800 كاش انستا باي تحويل customer debt payment partial settlement balance',
-    screenshot: {
+    screenshots: [{
+      step: 3,
       src: '/guide/record-payment.jpg',
       captionAr: 'نافذة «تسجيل دفعة» مع حساب المديونية المتبقية تلقائياً (1,000 ← 800)',
       captionEn: 'Record Payment modal with live remaining balance calculation (1,000 -> 800)',
-    },
+    }],
   },
   {
     id: 'customers-profile-and-debts-ledger',
@@ -205,11 +211,12 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
       'Use Import CSV on the Customers page to bulk-import customer lists in seconds.',
     ],
     keywords: 'customer profile statement print debts ledger csv import ملف عميل كشف حساب مديونيات طباعة استيراد',
-    screenshot: {
+    screenshots: [{
+      step: 1,
       src: '/guide/customer-profile.jpg',
       captionAr: 'ملف العميل وسجل الدفعات المسددة وكشف الحساب',
       captionEn: 'Customer profile with Debt Payments History and printable statement',
-    },
+    }],
   },
   {
     id: 'supplier-directory',
@@ -239,7 +246,7 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     summaryAr: 'سجّل قيمة البضاعة والمدفوع عند الاستلام، واربط الكمية بالمخزون لو محتاج.',
     summaryEn: 'Record the value and amount paid at receipt, and link the quantities to stock when needed.',
     stepsAr: [
-      'من «الموردون» اضغط «استلام بضاعة من مورد»، أو افتح كشف المورد واضغط «استلام بضاعة جديدة». اختر المورد لو النموذج طلبه.',
+      'من «الموردون» اضغط «استلام بضاعة»، أو افتح كشف المورد واضغط «استلام بضاعة جديدة». اختر المورد لو النموذج طلبه.',
       'اكتب إجمالي القيمة. اختر «مدفوع بالكامل» أو «دفعة جزئية» واكتب المبلغ المدفوع، أو اختر «آجل». التاريخ والوصف والملاحظات اختيارية.',
       'لو محتاج تزود كمية المخزون، فعّل خيار إضافة الكمية وحدد الصنف والمخزن والكمية. نفّذ الخطوة مرة واحدة من نموذج التوريدة.',
       'راجع المدفوع والمتبقي وإجمالي الرصيد قبل الحفظ. راجع العملية بعد الحفظ من «توريدات الموردين» أو كشف المورد.',
@@ -251,7 +258,21 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
       'Review the paid amount and updated balance before saving. Find the record in Supplier Receipts or the supplier statement.',
     ],
     keywords: 'supplier receipt goods credit initial payment inventory توريد استلام بضاعة دفعة جزئية آجل مخزون',
-    href: '/suppliers/incoming',
+    href: '/suppliers',
+    linkAr: 'افتح الموردين لتسجيل الاستلام',
+    linkEn: 'Open Suppliers to record a receipt',
+    screenshots: [
+      {
+        step: 1, src: '/guide/supplier-receipt-1-en.webp', srcAr: '/guide/supplier-receipt-1-ar.webp',
+        captionAr: '١ — افتح شاشة الموردين واضغط «استلام بضاعة».',
+        captionEn: '1 — Open Suppliers and choose Receive goods.',
+      },
+      {
+        step: 2, src: '/guide/supplier-receipt-2-en.webp', srcAr: '/guide/supplier-receipt-2-ar.webp',
+        captionAr: '٢ — في المثال، إجمالي الاستلام ١٬٠٠٠ جنيه والمدفوع وقت الاستلام ٥٠٠ جنيه.',
+        captionEn: '2 — In this example, the receipt totals EGP 1,000 and EGP 500 is paid up front.',
+      },
+    ],
   },
   {
     id: 'supplier-payables-and-payment',
@@ -278,6 +299,28 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     href: '/suppliers/payables',
     linkAr: 'افتح مستحقات الموردين',
     linkEn: 'Open Supplier Payables',
+    screenshots: [
+      {
+        step: 1, src: '/guide/supplier-payables-1-en.webp', srcAr: '/guide/supplier-payables-1-ar.webp',
+        captionAr: '١ — افتح مستحقات الموردين، واضغط تسجيل دفعة بجانب اسم المورد.',
+        captionEn: '1 — Open Supplier Payables and choose Record payment beside the supplier.',
+      },
+      {
+        step: 2, src: '/guide/supplier-payables-2-en.webp', srcAr: '/guide/supplier-payables-2-ar.webp',
+        captionAr: '٢ — اكتب ١٠٠ جنيه كمثال للدفعة الجزئية، أو اختر دفع كامل المبلغ المستحق.',
+        captionEn: '2 — Enter EGP 100 as an example partial payment, or select Pay full balance.',
+      },
+      {
+        step: 3, src: '/guide/supplier-payables-3-en.webp', srcAr: '/guide/supplier-payables-3-ar.webp',
+        captionAr: '٣ — راجع المتبقي، ٤٠٠ جنيه في المثال، ثم اضغط تأكيد الدفع.',
+        captionEn: '3 — Review the remaining EGP 400 in this example and confirm payment.',
+      },
+      {
+        step: 4, src: '/guide/supplier-payables-4-en.webp', srcAr: '/guide/supplier-payables-4-ar.webp',
+        captionAr: '٤ — افتح كشف المورد وراجع الدفعة في سجل التوريدات والدفعات.',
+        captionEn: '4 — Open the supplier statement and find the payment in Receipts and payments.',
+      },
+    ],
   },
   {
     id: 'find-guide-and-navigation-groups',
@@ -329,23 +372,24 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     stepsAr: [
       '«المنتجات»: أضف الأصناف الجديدة (الاسم، الفئة، كود SKU، التكلفة، وسعر البيع) وتابع الكمية المتاحة.',
       '«التسعير»: حدّث أسعار البيع أو التكلفة بسرعة لعدة أصناف من شاشة واحدة.',
-      '«وارد المخزون»: سجّل كميات داخلة للمخزن. لو العملية تخص حساب مورد، سجّلها من «توريدات الموردين» واربطها بالمخزون من نفس النموذج.',
+      '«وارد المخزون»: سجّل كميات داخلة للمخزن. لو العملية تخص حساب مورد، سجّلها من «الموردون» ← «استلام بضاعة» واربطها بالمخزون من نفس النموذج.',
       '«حركات المخزون»: راجع السجل الزمني لكل زيادة أو خصم أو بيع أو مرتجع على أي صنف.',
       '«الجرد»: أدخل الكميات الفعلية الموجودة في المخزن ليحسب النظام الفروقات ويصحح الأرصدة بدقة.',
     ],
     stepsEn: [
       'Products: create items with category, SKU, cost, and selling price, and monitor live stock.',
       'Pricing: update selling prices and margins quickly from one dedicated table.',
-      'Stock Receipts: add quantities to a warehouse. For a supplier account, use Supplier Receipts and link the stock from that form.',
+      'Stock Receipts: add quantities to a warehouse. For a supplier account, choose Suppliers → Receive goods and link the stock from that form.',
       'Movements: audit every stock-in, sale deduction, transfer, or refund chronologically.',
       'Stocktake: enter physical shelf counts to spot discrepancies and reconcile inventory.',
     ],
     keywords: 'products inventory pricing incoming movements stocktake sku منتجات مخزون تسعير وارد حركات جرد',
-    screenshot: {
+    screenshots: [{
+      step: 2,
       src: '/guide/inventory.jpg',
       captionAr: 'شاشة المنتجات والمخزون والتسعير',
       captionEn: 'Products, stock levels, and inventory management',
-    },
+    }],
   },
   {
     id: 'submit-stock-count',
@@ -391,11 +435,12 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
       'In Audit Logs, review recorded activity such as sales, stock updates, and customer payments.',
     ],
     keywords: 'profits expenses analytics staff users logs pdf csv export ارباح مصروفات تحليلات مستخدمين صلاحيات سجل نشاطات تصدير',
-    screenshot: {
+    screenshots: [{
+      step: 4,
       src: '/guide/reports-logs.jpg',
       captionAr: 'التقارير وسجل النشاطات وصلاحيات المستخدمين',
       captionEn: 'Reports, exports, and system activity audit logs',
-    },
+    }],
   },
   {
     id: 'record-expenses-and-salaries',
@@ -462,6 +507,47 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     linkEn: 'Open Team',
   },
   {
+    id: 'reset-business-data',
+    category: 'reports-admin',
+    questionAr: 'إزاي أصفّر بيانات التشغيل وأحتفظ بحسابات الفريق؟',
+    questionEn: 'How do I reset operational data and keep staff accounts?',
+    summaryAr: 'التصفير متاح لمسؤولي النظام من شاشة الفريق، وبيحتفظ بالحسابات والإيميلات والأدوار والصلاحيات.',
+    summaryEn: 'Administrators can clear business records from Team while keeping staff accounts, emails, roles, and permissions.',
+    stepsAr: [
+      'من «الإدارة»، افتح «الفريق» وانزل لقسم «صيانة بيانات النظام».',
+      'اضغط «تصفير بيانات التشغيل» واكتب رمز أمان التصفير اللي أعدّه مسؤول النشر.',
+      'راجع البيانات الموضحة في شاشة التأكيد، واكتب «تصفير»، ثم اضغط «تصفير جميع البيانات الآن».',
+      'راجع نتيجة التصفير وعدد حسابات الفريق المحفوظة. بيتسجّل إجراء التصفير نفسه في سجل النشاط.',
+    ],
+    stepsEn: [
+      'In Management, open Team and scroll to System data maintenance.',
+      'Select Reset operational data and enter the reset security code configured by your deployment administrator.',
+      'Review the data listed for deletion, type RESET, and select Reset All Data Now.',
+      'Review the result and preserved staff account count. A new audit entry records the reset.',
+    ],
+    keywords: 'reset wipe operational business data accounts permissions تصفير مسح بيانات تشغيل تهيئة اعضاء اكونتات صلاحيات',
+    href: '/users#data-maintenance',
+    linkAr: 'افتح صيانة بيانات النظام',
+    linkEn: 'Open system data maintenance',
+    screenshots: [
+      {
+        step: 1, src: '/guide/reset-data-1-en.webp', srcAr: '/guide/reset-data-1-ar.webp',
+        captionAr: '١ — زر «تصفير بيانات التشغيل» في قسم صيانة بيانات النظام أسفل شاشة الفريق.',
+        captionEn: '1 — Find Reset operational data in System data maintenance at the bottom of Team.',
+      },
+      {
+        step: 2, src: '/guide/reset-data-2-en.webp', srcAr: '/guide/reset-data-2-ar.webp',
+        captionAr: '٢ — أدخل رمز الأمان ثم اضغط «تحقق ومتابعة».',
+        captionEn: '2 — Enter the security passcode and select Verify & Continue.',
+      },
+      {
+        step: 3, src: '/guide/reset-data-3-en.webp', srcAr: '/guide/reset-data-3-ar.webp',
+        captionAr: '٣ — راجع البيانات المطلوب تصفيرها، واكتب «تصفير»، ثم أكّد.',
+        captionEn: '3 — Review the data listed for deletion, type RESET, then confirm.',
+      },
+    ],
+  },
+  {
     id: 'android-apk-and-auto-update',
     category: 'android-app',
     questionAr: 'كيف أثبّت تطبيق الأندرويد وأستخدم التحديث التلقائي من داخل التطبيق؟',
@@ -487,11 +573,12 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     tipAr: 'التطبيق مزوّد بمساحة علوية آمنة تمنع تداخل الساعة وأيقونات الشبكة مع زر القائمة على كل أجهزة أندرويد.',
     tipEn: 'The app includes a clean top safe-area inset so status-bar icons never overlap the menu button.',
     keywords: 'android apk update auto-update install mobile تطبيق اندرويد تحديث تلقائي تثبيت موبايل',
-    screenshot: {
+    screenshots: [{
+      step: 1,
       src: '/guide/android-mobile.jpg',
       captionAr: 'واجهة الموبايل وتطبيق الأندرويد مع الشريط السفلي السهل',
       captionEn: 'Android mobile layout with full-cell bottom navigation bar',
-    },
+    }],
   },
 ];
 

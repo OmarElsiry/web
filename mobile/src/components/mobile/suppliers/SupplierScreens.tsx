@@ -3,7 +3,7 @@
 import { type ReactNode, useState, useTransition } from 'react';
 import { useLocale } from 'next-intl';
 import { supplierCopy } from './supplier-copy';
-import { ChevronLeft, ChevronRight, PackagePlus, Pencil, Plus, Search, Truck, Wallet } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CircleHelp, PackagePlus, Pencil, Plus, Search, Truck, Wallet } from 'lucide-react';
 import clsx from 'clsx';
 import type {
   SupplierDetailPayload,
@@ -199,10 +199,11 @@ function DirectoryActions({
 export function SupplierDirectory({ overview, payables = false }: { overview: SuppliersDashboardPayload | null; payables?: boolean }) {
   const locale = useLocale();
   const copy = supplierCopy(locale);
+  const isAr = locale === 'ar';
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [edit, setEdit] = useState<SupplierEdit | null>(null);
-  const [paymentSaved, setPaymentSaved] = useState(false);
+  const [paidSupplierId, setPaidSupplierId] = useState<string | null>(null);
   const search = query.trim().toLocaleLowerCase(locale);
   const suppliers = overview?.suppliers.filter((supplier) => (
     (!payables || supplier.balance > 0) &&
@@ -211,14 +212,14 @@ export function SupplierDirectory({ overview, payables = false }: { overview: Su
   const emptyList = payables ? copy.noOutstandingSupplierBalances : copy.emptyDirectory;
 
   function startPayment(supplier: SupplierOverviewItem) {
-    setPaymentSaved(false);
+    setPaidSupplierId(null);
     setEdit({ type: 'payment', supplier });
   }
 
   function onSaved(id: string) {
     setEdit(null);
     if (edit?.type === 'payment') {
-      setPaymentSaved(true);
+      setPaidSupplierId(id);
       router.refresh();
       return;
     }
@@ -227,9 +228,26 @@ export function SupplierDirectory({ overview, payables = false }: { overview: Su
 
   return (
     <div className="space-y-4">
-      <h1 className="sr-only">{payables ? (copy.supplierPayables) : (copy.suppliers)}</h1>
+      {payables ? (
+        <header className="flex flex-wrap items-center justify-between gap-x-3">
+          <h1 className="text-xl font-bold">{copy.supplierPayables}</h1>
+          <Link href="/m/help#payables" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-orange-800 hover:underline dark:text-orange-300">
+            <CircleHelp size={16} aria-hidden="true" />
+            {isAr ? 'إزاي أدفع لمورد؟' : 'How do I pay a supplier?'}
+          </Link>
+        </header>
+      ) : (
+        <h1 className="sr-only">{copy.suppliers}</h1>
+      )}
       <SupplierNav active={payables ? 'payables' : 'directory'} />
-      {paymentSaved && <SaveNotice text={copy.savedPayment} />}
+      {paidSupplierId && (
+        <div className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+          <p role="status">{copy.savedPayment}</p>
+          <Link href={`/m/suppliers/${encodeURIComponent(paidSupplierId)}`} className="inline-flex min-h-11 items-center underline">
+            {isAr ? 'افتح كشف الحساب' : 'Open supplier statement'}
+          </Link>
+        </div>
+      )}
       {!overview ? <LoadError /> : (
         <>
           {payables ? (
@@ -240,7 +258,9 @@ export function SupplierDirectory({ overview, payables = false }: { overview: Su
           ) : (
             <DirectoryActions hasSuppliers={overview.suppliers.length > 0} onEdit={setEdit} />
           )}
-          <SearchField value={query} onChange={setQuery} label={copy.searchByNameOrPhone} />
+          {(!payables || overview.suppliersWithDebtCount > 0) && (
+            <SearchField value={query} onChange={setQuery} label={copy.searchByNameOrPhone} />
+          )}
           <SupplierList
             suppliers={suppliers}
             emptyMessage={search ? copy.noMatchingSuppliers : emptyList}

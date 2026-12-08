@@ -19,9 +19,14 @@ test('GUIDE_FAQ_ITEMS covers all categories with bilingual instructions and vali
     assert.ok(item.questionEn.length > 5);
     assert.ok(item.stepsAr.length >= 3);
     assert.ok(item.stepsEn.length >= 3);
-    if (item.screenshot) {
-      assert.ok(item.screenshot.src.startsWith('/guide/'));
-      assert.ok(existsSync(new URL(`../../public${item.screenshot.src}`, import.meta.url)));
+    for (const shot of item.screenshots ?? []) {
+      for (const src of [shot.src, shot.srcAr].filter(Boolean)) {
+        assert.ok(src?.startsWith('/guide/'));
+        assert.ok(existsSync(new URL(`../../public${src}`, import.meta.url)));
+      }
+      if (shot.step !== undefined) {
+        assert.ok(shot.step >= 1 && shot.step <= Math.min(item.stepsAr.length, item.stepsEn.length));
+      }
     }
   }
 });
@@ -46,9 +51,9 @@ test('filterGuideItems filters by category and Arabic/English search queries', (
 });
 
 
-test('supplier help links each workflow to its own screen and finds the payment example', () => {
+test('supplier help links to the screens where workflows start and finds the payment example', () => {
   const guides = filterGuideItems(GUIDE_FAQ_ITEMS, 'suppliers', '');
-  assert.deepEqual(guides.map((item) => item.href), ['/suppliers', '/suppliers/incoming', '/suppliers/payables']);
+  assert.deepEqual(guides.map((item) => item.href), ['/suppliers', '/suppliers', '/suppliers/payables']);
   const results = filterGuideItems(GUIDE_FAQ_ITEMS, 'suppliers', '400');
   assert.deepEqual(results.map((item) => item.id), ['supplier-payables-and-payment']);
 });

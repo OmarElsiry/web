@@ -490,17 +490,25 @@ export default function UsersPage() {
             )}
 
             {canResetSystem && (
-                <div className="pt-8 mt-6 border-t border-border/40 flex justify-end">
+                <section id="data-maintenance" aria-labelledby="data-maintenance-heading" className="mt-6 scroll-mt-24 rounded-2xl border border-border bg-card p-4 sm:p-5">
+                    <h2 id="data-maintenance-heading" className="font-bold">
+                        {locale === 'ar' ? 'صيانة بيانات النظام' : 'System data maintenance'}
+                    </h2>
+                    <p className="my-2 text-sm text-muted-foreground">
+                        {locale === 'ar'
+                            ? 'تصفير بيانات التشغيل يحذف السجلات التجارية ويحتفظ بحسابات الفريق وبريدهم وأدوارهم وصلاحياتهم.'
+                            : 'Resetting operational data clears business records and keeps staff accounts, email addresses, roles, and permissions.'}
+                    </p>
                     <button
                         type="button"
                         data-testid="hidden-system-reset-trigger"
                         onClick={handleOpenResetModal}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-muted-foreground/50 hover:text-muted-foreground hover:bg-secondary/40 transition-colors"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-red-600/30 px-3 text-sm font-semibold text-red-700 hover:bg-red-600/10 focus-visible:outline-red-600 dark:text-red-300"
                     >
-                        <Lock size={12} className="opacity-75" />
-                        <span>{locale === 'ar' ? 'تهيئة بيانات النظام...' : 'System data maintenance...'}</span>
+                        <Lock size={15} aria-hidden="true" />
+                        {locale === 'ar' ? 'تصفير بيانات التشغيل' : 'Reset operational data'}
                     </button>
-                </div>
+                </section>
             )}
 
             <SystemResetModal
