@@ -165,12 +165,8 @@ const SidebarGroup = memo(function SidebarGroup({
   onNavigate: () => void;
 }) {
   const t = useTranslations('Navigation');
-  const hasActiveItem = items.some(
-    (item) => isNavItemActive(pathname, item.to),
-  );
-  const [isOpen, setIsOpen] = useState(
-    hasActiveItem || id === 'overview' || id === 'sales' || id === 'inventory',
-  );
+  const [isOpen, setIsOpen] = useState(true);
+  const panelId = `sidebar-group-${id}`;
 
   if (items.length === 0) return null;
 
@@ -181,6 +177,8 @@ const SidebarGroup = memo(function SidebarGroup({
       {!collapsed ? (
         <button
           type="button"
+          aria-expanded={showItems}
+          aria-controls={panelId}
           onClick={() => setIsOpen((prev) => !prev)}
           className="w-full flex items-center justify-between px-5 py-1.5 text-xs font-semibold text-muted-foreground/80 hover:text-foreground transition-colors"
         >
@@ -195,21 +193,19 @@ const SidebarGroup = memo(function SidebarGroup({
         <div className="mx-4 my-2 border-t border-border/70" />
       )}
 
-      {showItems && (
-        <div className="space-y-0.5">
-          {items.map((item) => (
-            <SidebarItem
-              key={item.to}
-              to={item.to}
-              icon={iconMap[item.to] || LayoutDashboard}
-              label={t(item.translationKey)}
-              active={isNavItemActive(pathname, item.to)}
-              collapsed={collapsed}
-              onNavigate={onNavigate}
-            />
-          ))}
-        </div>
-      )}
+      <div id={panelId} hidden={!showItems} className="space-y-0.5">
+        {items.map((item) => (
+          <SidebarItem
+            key={item.to}
+            to={item.to}
+            icon={iconMap[item.to] || LayoutDashboard}
+            label={t(item.translationKey)}
+            active={isNavItemActive(pathname, item.to)}
+            collapsed={collapsed}
+            onNavigate={onNavigate}
+          />
+        ))}
+      </div>
     </div>
   );
 });

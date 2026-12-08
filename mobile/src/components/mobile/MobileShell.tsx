@@ -67,6 +67,7 @@ const ROUTE_TITLES: Record<string, { ar: string; en: string; isRootTab?: boolean
   '/m/invoices': { ar: 'الفواتير والمرتجعات', en: 'Invoices & Refunds', isRootTab: true },
   '/m/inventory': { ar: 'المخزون والأصناف', en: 'Inventory Hub', isRootTab: true },
   '/m/more': { ar: 'المزيد والإدارة', en: 'More & Admin', isRootTab: true },
+  '/m/help': { ar: 'المساعدة', en: 'Help' },
   '/m/suppliers': { ar: 'الموردون', en: 'Suppliers' },
   '/m/suppliers/debts': { ar: 'مستحقات الموردين', en: 'Supplier Payables' },
   '/m/suppliers/incoming': { ar: 'البضاعة الواردة', en: 'Incoming Stock' },

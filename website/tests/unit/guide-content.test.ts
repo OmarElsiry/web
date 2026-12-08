@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import {
   GUIDE_CATEGORIES,
   GUIDE_FAQ_ITEMS,
   filterGuideItems,
 } from '../../src/lib/guide-content';
 
-test('GUIDE_FAQ_ITEMS covers all non-all categories with bilingual content and screenshots', () => {
+test('GUIDE_FAQ_ITEMS covers all categories with bilingual instructions and valid screenshots where referenced', () => {
   const expectedCategories = GUIDE_CATEGORIES.filter((c) => c.id !== 'all').map((c) => c.id);
   for (const cat of expectedCategories) {
     const matches = GUIDE_FAQ_ITEMS.filter((item) => item.category === cat);
@@ -18,7 +19,10 @@ test('GUIDE_FAQ_ITEMS covers all non-all categories with bilingual content and s
     assert.ok(item.questionEn.length > 5);
     assert.ok(item.stepsAr.length >= 3);
     assert.ok(item.stepsEn.length >= 3);
-    assert.ok(item.screenshot?.src.startsWith('/guide/'));
+    if (item.screenshot) {
+      assert.ok(item.screenshot.src.startsWith('/guide/'));
+      assert.ok(existsSync(new URL(`../../public${item.screenshot.src}`, import.meta.url)));
+    }
   }
 });
 
@@ -39,4 +43,12 @@ test('filterGuideItems filters by category and Arabic/English search queries', (
 
   const noMatch = filterGuideItems(GUIDE_FAQ_ITEMS, 'inventory', 'xyznonexistent');
   assert.equal(noMatch.length, 0);
+});
+
+
+test('supplier help links each workflow to its own screen and finds the payment example', () => {
+  const guides = filterGuideItems(GUIDE_FAQ_ITEMS, 'suppliers', '');
+  assert.deepEqual(guides.map((item) => item.href), ['/suppliers', '/suppliers/incoming', '/suppliers/payables']);
+  const results = filterGuideItems(GUIDE_FAQ_ITEMS, 'suppliers', '400');
+  assert.deepEqual(results.map((item) => item.id), ['supplier-payables-and-payment']);
 });

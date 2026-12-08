@@ -3,6 +3,7 @@ export type GuideCategoryId =
   | 'getting-started'
   | 'sales-pos'
   | 'customers-debts'
+  | 'suppliers'
   | 'inventory'
   | 'reports-admin'
   | 'android-app';
@@ -26,6 +27,7 @@ export interface GuideFaqItem {
   tipEn?: string;
   keywords: string;
   screenshot?: GuideScreenshot;
+  href?: string;
 }
 
 export interface GuideCategoryMeta {
@@ -39,6 +41,7 @@ export const GUIDE_CATEGORIES: GuideCategoryMeta[] = [
   { id: 'getting-started', labelAr: 'البداية والتنقل', labelEn: 'Getting Started' },
   { id: 'sales-pos', labelAr: 'المبيعات والفواتير', labelEn: 'Sales & Invoices' },
   { id: 'customers-debts', labelAr: 'العملاء والدفعات', labelEn: 'Customers & Payments' },
+  { id: 'suppliers', labelAr: 'الوارد والموردون', labelEn: 'Purchasing & Suppliers' },
   { id: 'inventory', labelAr: 'المخزون والمنتجات', labelEn: 'Inventory & Stock' },
   { id: 'reports-admin', labelAr: 'التقارير والإدارة', labelEn: 'Reports & Admin' },
   { id: 'android-app', labelAr: 'تطبيق الأندرويد', labelEn: 'Android App' },
@@ -201,6 +204,89 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     },
   },
   {
+    id: 'supplier-directory',
+    category: 'suppliers',
+    questionAr: 'إزاي أضيف مورد وأشوف كشف حسابه؟',
+    questionEn: 'How do I add a supplier and open their account statement?',
+    summaryAr: 'دليل الموردين يعرض الاسم والتوريدات والمدفوع والمتبقي لكل مورد.',
+    summaryEn: 'The supplier directory shows receipts, paid amounts, and the outstanding balance for each supplier.',
+    stepsAr: [
+      'من مجموعة «الوارد والموردين» في القائمة، افتح «الموردون». في تطبيق الويب للموبايل، افتح «المزيد» ثم «الموردون».',
+      'اضغط «مورد جديد» واكتب الاسم. رقم الهاتف والعنوان اختياريان.',
+      'ابحث عن المورد وافتح اسمه لمشاهدة الرصيد الحالي وسجل التوريدات والدفعات.',
+    ],
+    stepsEn: [
+      'Open Suppliers in Incoming & Suppliers. In the mobile web app, open More and then Suppliers.',
+      'Choose New Supplier and enter the name. Phone and address are optional.',
+      'Search for the supplier and open their name to see the balance, receipts, and payments.',
+    ],
+    keywords: 'supplier vendor create account statement مورد اضافة مورد كشف الحساب الوارد',
+    href: '/suppliers',
+  },
+  {
+    id: 'supplier-record-receipt',
+    category: 'suppliers',
+    questionAr: 'إزاي أسجّل استلام بضاعة من مورد وأدفع جزء منها؟',
+    questionEn: 'How do I receive goods from a supplier and log the initial payment?',
+    summaryAr: 'سجّل قيمة البضاعة والمدفوع عند الاستلام، واربط الكمية بالمخزون لو محتاج.',
+    summaryEn: 'Record the value and amount paid at receipt, and link the quantities to stock when needed.',
+    stepsAr: [
+      'من «الموردون» اضغط «استلام بضاعة من مورد»، أو افتح كشف المورد واضغط «استلام بضاعة جديدة». اختر المورد لو النموذج طلبه.',
+      'اكتب إجمالي القيمة. اختر «مدفوع بالكامل» أو «دفعة جزئية» واكتب المبلغ المدفوع، أو اختر «آجل». التاريخ والوصف والملاحظات اختيارية.',
+      'لو محتاج تزود كمية المخزون، فعّل خيار إضافة الكمية وحدد الصنف والمخزن والكمية. نفّذ الخطوة مرة واحدة من نموذج التوريدة.',
+      'راجع المدفوع والمتبقي وإجمالي الرصيد قبل الحفظ. راجع العملية بعد الحفظ من «توريدات الموردين» أو كشف المورد.',
+    ],
+    stepsEn: [
+      'On the Suppliers page or in the supplier statement, choose “Receive Goods”. Select the supplier if the form asks for one.',
+      'Enter the total value. Choose Paid in full, Partial payment and enter the paid amount, or Unpaid. Date, description, and notes are optional.',
+      'To increase stock, enable stock linkage and select the product, warehouse, and quantity in the receipt form.',
+      'Review the paid amount and updated balance before saving. Find the record in Supplier Receipts or the supplier statement.',
+    ],
+    keywords: 'supplier receipt goods credit initial payment inventory توريد استلام بضاعة دفعة جزئية آجل مخزون',
+    href: '/suppliers/incoming',
+  },
+  {
+    id: 'supplier-payables-and-payment',
+    category: 'suppliers',
+    questionAr: 'إزاي أعرف عليّ كام للموردين وأسجّل دفعة لاحقة؟',
+    questionEn: 'How do I review supplier payables and record a later payment?',
+    summaryAr: 'شاشة المستحقات تجمع الأرصدة المفتوحة. كل دفعة تظهر كحركة مستقلة في كشف المورد.',
+    summaryEn: 'Payables totals the open balances. Each later payment appears as a separate statement entry.',
+    stepsAr: [
+      'افتح «مستحقات الموردين» لمراجعة الإجمالي. اضغط على اسم المورد لفتح كشف حسابه.',
+      'اضغط «سداد دفعة للمورد»، واكتب مبلغ الدفعة أو فعّل سداد كامل الرصيد. اختَر طريقة السداد، وأضف تاريخاً أو ملاحظة لو محتاج.',
+      'راجع المتبقي قبل التأكيد. لو الرصيد اتغيّر من جهاز آخر، النموذج هيعرض المبلغ المحدّث ويطلب منك تأكيده قبل التسجيل.',
+      'مثال: بضاعة بـ١٬٠٠٠ جنيه، دفعت وقتها ٥٠٠، وبعدها دفعت ١٠٠. المتبقي في كشف الحساب ٤٠٠ جنيه.',
+    ],
+    stepsEn: [
+      'Open Supplier Payables to see the total. Select a supplier to open their statement.',
+      'Choose Pay Supplier, enter the payment or select the full remaining balance, and choose a payment method. A date and note are optional.',
+      'Review the remainder before confirming. If the balance changes on another device, review and confirm the updated amount.',
+      'For example, a 1,000 EGP receipt with 500 paid initially and 100 paid later leaves 400 EGP outstanding.',
+    ],
+    keywords: 'supplier payables balance payment account reconcile 1000 500 100 400 مستحقات الموردين سداد دفعة كشف حساب',
+    href: '/suppliers/payables',
+  },
+  {
+    id: 'find-guide-and-navigation-groups',
+    category: 'getting-started',
+    questionAr: 'إزاي أفتح مجموعات القائمة وألاقي الخطوات اللي محتاجها؟',
+    questionEn: 'How do I use the navigation groups and find a guide topic?',
+    summaryAr: 'مجموعات القائمة والدليل بتظهر محتوياتها من أول مرة، وتقدر تطوي أي مجموعة.',
+    summaryEn: 'Navigation and guide groups show their contents by default, and you can collapse any group.',
+    stepsAr: [
+      'افتح القائمة الجانبية، واضغط اسم المجموعة لطي روابطها أو فتحها تاني. على شاشة ضيقة افتح «القائمة» أولاً.',
+      'افتح «دليل الاستخدام» أسفل القائمة. اختَر القسم أو اكتب اسم العملية في البحث بالعربي أو بالإنجليزي.',
+      'اضغط عنوان السؤال لرؤية الخطوات. استخدم «فتح الكل» لو عايز تعرض خطوات كل النتائج الحالية.',
+    ],
+    stepsEn: [
+      'Open the sidebar. Select a group name to collapse or reopen its links. On narrow screens, open Menu first.',
+      'Find User Guide in the sidebar footer. Filter by category or search for the operation in Arabic or English.',
+      'Select a question to read the steps, or use Expand All to show the steps for the current results.',
+    ],
+    keywords: 'manual guide help sidebar group collapse expand filter مساعدة دليل قائمة مجموعة طي بحث',
+  },
+  {
     id: 'inventory-products-stocktake',
     category: 'inventory',
     questionAr: 'كيف أضيف منتجات وأدير الوارد وحركات المخزون والجرد والتسعير؟',
@@ -212,14 +298,14 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     stepsAr: [
       '«المنتجات»: أضف الأصناف الجديدة (الاسم، الفئة، كود SKU، التكلفة، وسعر البيع) وتابع الكمية المتاحة.',
       '«التسعير»: حدّث أسعار البيع أو التكلفة بسرعة لعدة أصناف من شاشة واحدة.',
-      '«الوارد»: سجّل البضاعة الواردة من الموردين لزيادة رصيد المخزون تلقائياً وتوثيق المورد.',
+      '«وارد المخزون»: سجّل كميات داخلة للمخزن. لو العملية تخص حساب مورد، سجّلها من «توريدات الموردين» واربطها بالمخزون من نفس النموذج.',
       '«حركات المخزون»: راجع السجل الزمني لكل زيادة أو خصم أو بيع أو مرتجع على أي صنف.',
       '«الجرد»: أدخل الكميات الفعلية الموجودة في المخزن ليحسب النظام الفروقات ويصحح الأرصدة بدقة.',
     ],
     stepsEn: [
       'Products: create items with category, SKU, cost, and selling price, and monitor live stock.',
       'Pricing: update selling prices and margins quickly from one dedicated table.',
-      'Incoming: record supplier deliveries to increase stock quantities with full supplier history.',
+      'Stock Receipts: add quantities to a warehouse. For a supplier account, use Supplier Receipts and link the stock from that form.',
       'Movements: audit every stock-in, sale deduction, transfer, or refund chronologically.',
       'Stocktake: enter physical shelf counts to spot discrepancies and reconcile inventory.',
     ],
@@ -257,6 +343,26 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
       captionAr: 'التقارير وسجل النشاطات وصلاحيات المستخدمين',
       captionEn: 'Reports, exports, and system activity audit logs',
     },
+  },
+  {
+    id: 'record-expenses-and-salaries',
+    category: 'reports-admin',
+    questionAr: 'إزاي أسجّل مصروف أو مرتب وأراجع الإجمالي؟',
+    questionEn: 'How do I record an expense or salary and check the total?',
+    summaryAr: 'صنّف كل مصروف عشان تقدر تراجع المرتبات وباقي مصروفات التشغيل.',
+    summaryEn: 'Categorize each entry to review salaries and other operating expenses separately.',
+    stepsAr: [
+      'من «المبيعات والمالية» افتح «المصروفات» واضغط «مصروف جديد».',
+      'اكتب وصف المصروف وقيمته، وحدد الموظف والفئة والتاريخ، ثم احفظ.',
+      'فلتر القائمة حسب الفترة والفئة. لتقرير المرتبات، استخدم زر «PDF المرتبات» من الشاشة.',
+    ],
+    stepsEn: [
+      'Open Expenses from Sales & Finance, then choose New Expense.',
+      'Enter the description and amount, select the staff member and category, set the date, and save.',
+      'Filter the list by period and category. Use Salary PDF to download the salary report.',
+    ],
+    keywords: 'add expenses salary report payment spent مرتب رواتب مصروف مصروفات إضافة',
+    href: '/expenses',
   },
   {
     id: 'android-apk-and-auto-update',

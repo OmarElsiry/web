@@ -16,6 +16,7 @@ import {
   Globe,
   Monitor,
   LogOut,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   FileText,
@@ -24,6 +25,7 @@ import {
   PackagePlus,
   Truck,
   Wallet,
+  BookOpen,
 } from 'lucide-react';
 import { useMobileSession } from '@/components/mobile/MobileShell';
 import { useMobileTheme } from '@/components/mobile/ThemeProvider';
@@ -82,6 +84,15 @@ export default function MobileMoreHubPage() {
         </div>
       </section>
 
+      <Link
+        href="/m/help"
+        className="flex min-h-[56px] items-center gap-3 rounded-2xl border border-neutral-200 bg-white px-4 text-sm font-bold text-neutral-900 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-orange-700 dark:border-neutral-800 dark:bg-[#181B21] dark:text-neutral-50 dark:hover:bg-neutral-800/50"
+      >
+        <BookOpen aria-hidden size={18} className="text-orange-700 dark:text-orange-300" />
+        <span className="flex-1">{isAr ? 'المساعدة ودليل الاستخدام' : 'Help & User Guide'}</span>
+        <ArrowIcon aria-hidden size={16} className="text-neutral-500" />
+      </Link>
+
       {/* PWA Install Card */}
       <PWAInstallCard />
 
@@ -91,10 +102,11 @@ export default function MobileMoreHubPage() {
         if (items.length === 0) return null;
 
         return (
-          <section key={grp.key} className="space-y-2">
-            <h2 className="text-xs font-bold text-neutral-500 dark:text-neutral-400 px-1">
-              {isAr ? grp.titleAr : grp.titleEn}
-            </h2>
+          <details key={grp.key} open className="group space-y-2">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-1 text-neutral-600 focus-visible:outline-2 focus-visible:outline-orange-700 dark:text-neutral-300 [&::-webkit-details-marker]:hidden">
+              <h2 className="text-xs font-bold">{isAr ? grp.titleAr : grp.titleEn}</h2>
+              <ChevronDown aria-hidden size={16} className="shrink-0 transition-transform group-open:rotate-180" />
+            </summary>
             <div className="rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800 overflow-hidden">
               {items.map((mod) => {
                 const Icon = MODULE_ICONS[mod.id] || BarChart3;
@@ -122,7 +134,7 @@ export default function MobileMoreHubPage() {
                 );
               })}
             </div>
-          </section>
+          </details>
         );
       })}
 

@@ -1,0 +1,22 @@
+# Supplier and Help release checklist
+
+Scope: supplier receipts, balances, payments, grouped navigation, and Help on the web and mobile PWA. The installed Android APK continues to open the responsive production website and uses its existing updater. This release does not replace the signed Android binary.
+
+## Workflow
+
+- [x] **Navigation and layout.** Browser checks opened the purchasing group, supplier directory, incoming list, payables, and an individual statement. The web Arabic view was checked at desktop and phone widths. English desktop and the 390 px Arabic and English mobile layouts also passed browser checks.
+- [x] **Receipt entry.** Positive totals and a supplier are required. Full, partial, and unpaid receipts passed. The browser tests included an omitted receipt date and a dated payment. The SQL checks verified stock linkage, duplicate submission protection, and rollback on an invalid stock reference.
+- [x] **Payments and history.** Both apps recorded the 1,000 / 500 / 100 scenario and showed 400 outstanding after navigation or reload. A cross-device browser test then verified that full settlement rejects a changed balance and requires reconfirmation on both apps. Overpayments and an already-settled balance were covered by SQL checks.
+- [x] **Ledger authorization and integrity.** The app checks the user's profile and movements permission. The server-only database ledger function locks the balance, keeps the audit entry and balance update atomic, and preserves existing ledger history. SQL tests covered permission denial, old receipt history, retries, and stale full-payment amounts. This check covers the ledger function and application routes.
+
+## Navigation and Help
+
+- [x] **Open groups by default.** Browser checks verified that website navigation, website Help groups, and Mobile More show their contents by default. The checks exercised collapse and reopen, including keyboard input on the website, and Arabic and English layouts at desktop or 360 px widths.
+- [x] **Instructions where users need them.** Website Help covers navigation, sales, invoices and refunds, customer balances, supplier receipts and payables, inventory and stocktaking, expenses, reports, team access, and Android. The mobile PWA provides its own Help entry under More with instructions and links available to the current role.
+
+## Release verification
+
+- [x] **Automated checks.** Both production builds passed. Unit suites passed 67 website tests and 27 mobile tests. Lint found zero errors and reported warnings. Local authenticated browser checks covered the guide, group toggles, supplier workflows and cross-device balance reconfirmation. Disposable PostgreSQL tests covered ledger authorization, idempotence, stale totals and rollback.
+- [x] **Production database.** Supabase production accepted migrations 004 and 005. Verified function privileges and ran the 1,000 / 500 / 100 scenario against the production schema in a transaction. A stale 500 settlement was rejected with 400 returned. The rollback check found no test supplier.
+- [ ] **Production website and mobile.** Verify the deployed code revision, both healthy database connections, and protected supplier routes. Website: `stash-re.vercel.app`. Mobile: `web-mobile-sepia-tau.vercel.app`. The mobile domain and PWA manifest were verified. Its release health currently reports invalid authentication key values. Vercel requires account verification before existing configuration values can be edited or copied.
+- [ ] **Independent audit.** Have a reviewer without implementation-chat context rerun the critical checks and compare this file to the results. The previous independent reviewer passed the supplier unit and SQL regression checks, then lost access before completing the audit.

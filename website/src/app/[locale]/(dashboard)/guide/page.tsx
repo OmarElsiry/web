@@ -18,9 +18,11 @@ import {
   GUIDE_FAQ_ITEMS,
   filterGuideItems,
   type GuideCategoryId,
+  type GuideCategoryMeta,
   type GuideFaqItem,
   type GuideScreenshot,
 } from '@/lib/guide-content';
+import { Link } from '@/i18n/routing';
 
 function GuideScreenshotThumb({
   screenshot,
@@ -97,9 +99,9 @@ function GuideAccordionCard({
         className="w-full px-4 sm:px-5 py-3.5 sm:py-4 flex items-start justify-between gap-3 text-start cursor-pointer"
       >
         <div className="min-w-0 space-y-1">
-          <h2 className="text-sm sm:text-[15px] font-bold text-foreground leading-snug">
+          <h3 className="text-sm sm:text-[15px] font-bold text-foreground leading-snug">
             {question}
-          </h2>
+          </h3>
           <p className="text-xs text-muted-foreground leading-relaxed">{summary}</p>
         </div>
         <span
@@ -130,6 +132,12 @@ function GuideAccordionCard({
               <Lightbulb size={15} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <span className="leading-relaxed">{tip}</span>
             </div>
+          )}
+
+          {item.href && (
+            <Link href={item.href} className="inline-flex min-h-10 items-center font-semibold text-primary hover:underline">
+              {isAr ? 'افتح الشاشة' : 'Open this screen'}
+            </Link>
           )}
 
           {item.screenshot && (
@@ -235,8 +243,8 @@ function GuideHeaderControls({
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1 leading-relaxed">
               {isAr
-                ? 'مرجع منظم ومصور يشرح خطوة بخطوة كيفية إدارة المبيعات، المديونيات وتسجيل الدفعات، المخزون، التقارير، وتطبيق الأندرويد.'
-                : 'An organized visual reference explaining step-by-step how to run POS sales, customer debt payments, inventory, reports, and Android updates.'}
+                ? 'خطوات استخدام المبيعات والفواتير والعملاء والوارد والموردين والمخزون والتقارير.'
+                : 'Step-by-step help for sales, invoices, customers, suppliers, inventory, and reports.'}
             </p>
           </div>
         </div>
@@ -311,6 +319,41 @@ function GuideHeaderControls({
   );
 }
 
+function GuideTopicGroup({ category, items, isAr, expanded, openIds, onToggleGroup, onToggleItem, onZoom }: {
+  category: GuideCategoryMeta;
+  items: GuideFaqItem[];
+  isAr: boolean;
+  expanded: boolean;
+  openIds: Set<string>;
+  onToggleGroup: (id: GuideCategoryId) => void;
+  onToggleItem: (id: string) => void;
+  onZoom: (shot: GuideScreenshot) => void;
+}) {
+  const panelId = `guide-group-${category.id}`;
+
+  return (
+    <section className="space-y-3 rounded-2xl border border-border bg-card/60 p-3 sm:p-4">
+      <h2>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={panelId}
+          onClick={() => onToggleGroup(category.id)}
+          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 text-start text-sm font-bold hover:bg-secondary focus-visible:outline-primary"
+        >
+          {isAr ? category.labelAr : category.labelEn}
+          <ChevronDown aria-hidden="true" size={18} className={clsx('shrink-0 transition-transform', !expanded && '-rotate-90 rtl:rotate-90')} />
+        </button>
+      </h2>
+      <div id={panelId} hidden={!expanded} className="space-y-2">
+        {items.map((item) => (
+          <GuideAccordionCard key={item.id} item={item} isAr={isAr} isOpen={openIds.has(item.id)} onToggle={onToggleItem} onZoom={onZoom} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function SystemGuidePage() {
   const locale = useLocale();
   const isAr = locale === 'ar';
@@ -318,14 +361,29 @@ export default function SystemGuidePage() {
   const [category, setCategory] = useState<GuideCategoryId>('all');
   const [query, setQuery] = useState('');
   const [openIds, setOpenIds] = useState<Set<string>>(
-    () => new Set(['customer-record-payment', 'login-and-dashboard']),
+    () => new Set(['customer-record-payment', 'login-and-dashboard', 'supplier-directory']),
   );
+  const [closedGroups, setClosedGroups] = useState<Set<GuideCategoryId>>(() => new Set());
   const [lightboxShot, setLightboxShot] = useState<GuideScreenshot | null>(null);
 
   const filteredItems = useMemo(
     () => filterGuideItems(GUIDE_FAQ_ITEMS, category, query),
     [category, query],
   );
+
+  const groups = useMemo(() => GUIDE_CATEGORIES.flatMap((section) => {
+    const items = filteredItems.filter((item) => item.category === section.id);
+    return items.length > 0 ? [{ section, items }] : [];
+  }), [filteredItems]);
+
+  const handleToggleGroup = useCallback((id: GuideCategoryId) => {
+    setClosedGroups((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
 
   const handleToggleItem = useCallback((id: string) => {
     setOpenIds((prev) => {
@@ -336,14 +394,24 @@ export default function SystemGuidePage() {
     });
   }, []);
 
-  const allExpanded =
-    filteredItems.length > 0 && filteredItems.every((item) => openIds.has(item.id));
+  const allExpanded = filteredItems.length > 0
+    && filteredItems.every((item) => openIds.has(item.id) && !closedGroups.has(item.category));
 
   const handleToggleAll = useCallback(() => {
-    if (allExpanded) {
-      setOpenIds(new Set());
-    } else {
-      setOpenIds(new Set(filteredItems.map((i) => i.id)));
+    setOpenIds((previous) => {
+      const next = new Set(previous);
+      for (const item of filteredItems) {
+        if (allExpanded) next.delete(item.id);
+        else next.add(item.id);
+      }
+      return next;
+    });
+    if (!allExpanded) {
+      setClosedGroups((previous) => {
+        const next = new Set(previous);
+        for (const item of filteredItems) next.delete(item.category);
+        return next;
+      });
     }
   }, [allExpanded, filteredItems]);
 
@@ -399,13 +467,16 @@ export default function SystemGuidePage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredItems.map((item) => (
-            <GuideAccordionCard
-              key={item.id}
-              item={item}
+          {groups.map(({ section, items }) => (
+            <GuideTopicGroup
+              key={section.id}
+              category={section}
+              items={items}
               isAr={isAr}
-              isOpen={openIds.has(item.id)}
-              onToggle={handleToggleItem}
+              expanded={!closedGroups.has(section.id)}
+              openIds={openIds}
+              onToggleGroup={handleToggleGroup}
+              onToggleItem={handleToggleItem}
               onZoom={setLightboxShot}
             />
           ))}
