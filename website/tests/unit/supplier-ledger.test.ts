@@ -154,3 +154,29 @@ test('extractSupplierLedgerFromAuditLogs and computeSupplierSummaryFromEntries a
   assert.equal(summary.suppliesCount, 1);
   assert.equal(summary.paymentsCount, 1);
 });
+
+test('a partial receipt requires a positive amount smaller than its total', () => {
+  for (const partialPaid of [undefined, 0, 100, 101, Infinity, NaN]) {
+    assert.equal(validateSupplierSupply({
+      currentBalance: 0, totalAmount: 100, settlementMode: 'PARTIAL', partialPaid,
+    }).valid, false);
+  }
+
+  const unpaid = validateSupplierSupply({
+    currentBalance: 400, totalAmount: 100, settlementMode: 'UNPAID',
+  });
+  assert.equal(unpaid.valid && unpaid.newBalance, 500);
+});
+
+test('supplier dates can be blank and reject impossible calendar dates', () => {
+  const blank = validateSupplierSupply({
+    currentBalance: 0, totalAmount: 100, settlementMode: 'FULL', supplyDate: '',
+  });
+  assert.equal(blank.valid && blank.supplyDate, null);
+  assert.equal(validateSupplierSupply({
+    currentBalance: 0, totalAmount: 100, settlementMode: 'FULL', supplyDate: '2026-02-30',
+  }).valid, false);
+  assert.equal(validateSupplierPayment({
+    currentBalance: 100, amount: 10, paymentDate: 'invalid date',
+  }).valid, false);
+});

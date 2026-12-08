@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { useLocale } from 'next-intl';
 import {
   Truck,
@@ -18,19 +18,17 @@ import {
 import clsx from 'clsx';
 import {
   getSuppliersOverview,
-  getSupplierDetail,
   type SupplierOverviewItem,
   type SuppliersDashboardPayload,
-  type SupplierDetailPayload,
 } from '@/app/actions/suppliers';
-import { getProducts } from '@/app/actions/sales';
-import { getLocations } from '@/app/actions/incoming';
 import {
   RecordSupplyModal,
   PaySupplierModal,
   NewSupplierModal,
 } from '@/components/suppliers/SupplierModals';
-import { SupplierDetailModal } from '@/components/suppliers/SupplierDetailModal';
+import { Link } from '@/i18n/routing';
+import { useSupplierResource } from '@/components/suppliers/useSupplierResource';
+import { useSupplierStockOptions } from '@/components/suppliers/useSupplierStockOptions';
 
 function formatShortDate(iso: string | null, locale: string): string {
   if (!iso) return '—';
@@ -44,7 +42,6 @@ function SupplierRowCard({
   isAr,
   locale,
   currency,
-  onSelect,
   onQuickPay,
   onQuickSupply,
 }: {
@@ -52,7 +49,6 @@ function SupplierRowCard({
   isAr: boolean;
   locale: string;
   currency: string;
-  onSelect: (s: SupplierOverviewItem) => void;
   onQuickPay: (s: SupplierOverviewItem) => void;
   onQuickSupply: (s: SupplierOverviewItem) => void;
 }) {
@@ -67,10 +63,9 @@ function SupplierRowCard({
       data-testid={`supplier-card-${supplier.id}`}
       className="group rounded-2xl border border-border bg-card hover:border-primary/40 transition-colors p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs"
     >
-      <button
-        type="button"
+      <Link
+        href={`/suppliers/${encodeURIComponent(supplier.id)}`}
         data-testid={`supplier-open-detail-${supplier.id}`}
-        onClick={() => onSelect(supplier)}
         className="flex-1 min-w-0 text-start flex items-center justify-between sm:justify-start gap-3 cursor-pointer"
       >
         <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary font-black text-sm flex items-center justify-center shrink-0">
@@ -119,7 +114,7 @@ function SupplierRowCard({
             )}
           </div>
         </div>
-      </button>
+      </Link>
 
       <div className="flex items-center justify-between sm:justify-end gap-2.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/60 shrink-0">
         <div className="text-start sm:text-end pe-1">
@@ -161,14 +156,13 @@ function SupplierRowCard({
             <Plus size={14} />
             <span className="hidden sm:inline">{isAr ? 'بضاعة' : 'Supply'}</span>
           </button>
-          <button
-            type="button"
-            onClick={() => onSelect(supplier)}
+          <Link
+            href={`/suppliers/${encodeURIComponent(supplier.id)}`}
             aria-label={isAr ? 'عرض التفاصيل' : 'View details'}
             className="h-9 w-9 rounded-xl border border-border/70 hover:bg-secondary flex items-center justify-center text-muted-foreground"
           >
             <ArrowIcon size={16} />
-          </button>
+          </Link>
         </div>
       </div>
     </div>
@@ -255,10 +249,12 @@ function SuppliersSummaryBanner({
   );
 }
 
+type SupplierFilter = 'all' | 'owed' | 'settled';
+
 function filterSuppliersList(
   suppliers: SupplierOverviewItem[],
   search: string,
-  filterMode: 'all' | 'owed' | 'settled',
+  filterMode: SupplierFilter,
 ): SupplierOverviewItem[] {
   const q = search.trim().toLowerCase();
   return suppliers.filter((s) => {
@@ -274,20 +270,20 @@ function filterSuppliersList(
 
 function SuppliersListSection({
   loading,
+  filtered,
   suppliers,
   isAr,
   locale,
   currency,
-  onSelect,
   onQuickPay,
   onQuickSupply,
 }: {
   loading: boolean;
+  filtered: boolean;
   suppliers: SupplierOverviewItem[];
   isAr: boolean;
   locale: string;
   currency: string;
-  onSelect: (supplier: SupplierOverviewItem) => void;
   onQuickPay: (supplier: SupplierOverviewItem) => void;
   onQuickSupply: (supplier: SupplierOverviewItem) => void;
 }) {
@@ -304,13 +300,13 @@ function SuppliersListSection({
       <div className="rounded-2xl border border-dashed border-border bg-card py-12 px-4 text-center space-y-2.5">
         <Truck size={32} className="mx-auto text-muted-foreground/30" />
         <p className="text-sm font-black text-foreground">
-          {isAr ? 'لا يوجد موردون حالياً' : 'No suppliers found'}
+          {filtered ? (isAr ? 'لا توجد نتائج مطابقة' : 'No matching suppliers') : (isAr ? 'لا يوجد موردون حالياً' : 'No suppliers yet')}
         </p>
-        <p className="text-xs text-muted-foreground max-w-md mx-auto">
+        {!filtered && <p className="text-xs text-muted-foreground max-w-md mx-auto">
           {isAr
             ? 'اضغط على "استلام بضاعة من مورد" لتسجيل أول توريدة وتحديد المبلغ المدفوع والمتبقي بكل سهولة.'
-            : 'Click "Receive Goods" to record your first supplier shipment and track what you paid vs. what you owe.'}
-        </p>
+            : 'Use Receive Goods to record your first supplier shipment.'}
+        </p>}
       </div>
     );
   }
@@ -324,7 +320,6 @@ function SuppliersListSection({
           isAr={isAr}
           locale={locale}
           currency={currency}
-          onSelect={onSelect}
           onQuickPay={onQuickPay}
           onQuickSupply={onQuickSupply}
         />
@@ -338,77 +333,18 @@ export default function SuppliersPage() {
   const isAr = locale === 'ar';
   const currency = isAr ? 'ج.م' : 'EGP';
 
-  const [overview, setOverview] = useState<SuppliersDashboardPayload>({
-    suppliers: [],
-    totalOwedToSuppliers: 0,
-    totalBilledAllSuppliers: 0,
-    totalPaidAllSuppliers: 0,
-    suppliersWithDebtCount: 0,
-  });
-  const [loading, setLoading] = useState(true);
+  const { data, loadError, refresh: refreshOverview } = useSupplierResource(getSuppliersOverview);
+  const overview = data ?? EMPTY_OVERVIEW;
+  const loading = !data && !loadError;
   const [search, setSearch] = useState('');
-  const [filterMode, setFilterMode] = useState<'all' | 'owed' | 'settled'>('all');
+  const [filterMode, setFilterMode] = useState<SupplierFilter>('all');
 
   const [supplyModalOpen, setSupplyModalOpen] = useState(false);
   const [supplyTargetSupplierId, setSupplyTargetSupplierId] = useState<string | null>(null);
   const [payTargetSupplier, setPayTargetSupplier] = useState<SupplierOverviewItem | null>(null);
   const [newSupplierModalOpen, setNewSupplierModalOpen] = useState(false);
 
-  const [selectedDetail, setSelectedDetail] = useState<SupplierDetailPayload | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-
-  const [products, setProducts] = useState<Array<{ id: string; name: string; sku: string }>>([]);
-  const [locations, setLocations] = useState<Array<{ id: string; name: string }>>([]);
-
-  const refreshOverview = useCallback(async (activeDetailId?: string | null) => {
-    try {
-      const data = await getSuppliersOverview();
-      setOverview(data);
-      if (activeDetailId) {
-        const updatedDetail = await getSupplierDetail(activeDetailId);
-        setSelectedDetail(updatedDetail);
-      }
-    } catch {
-      // keep existing state
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    getSuppliersOverview()
-      .then((data) => {
-        if (!cancelled) setOverview(data);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    Promise.all([getProducts(), getLocations()])
-      .then(([p, l]) => {
-        if (!cancelled) {
-          setProducts(Array.isArray(p) ? p : []);
-          setLocations(Array.isArray(l) ? l : []);
-        }
-      })
-      .catch(() => {});
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const handleSelectSupplier = useCallback(async (supplier: SupplierOverviewItem) => {
-    setDetailLoading(true);
-    try {
-      const detail = await getSupplierDetail(supplier.id);
-      setSelectedDetail(detail);
-    } finally {
-      setDetailLoading(false);
-    }
-  }, []);
+  const { products, locations } = useSupplierStockOptions(supplyModalOpen);
 
   const handleOpenNewSupply = useCallback((supplier?: SupplierOverviewItem) => {
     setSupplyTargetSupplierId(supplier?.id ?? null);
@@ -424,11 +360,7 @@ export default function SuppliersPage() {
     [overview.suppliers, search, filterMode],
   );
 
-  const filterTabs = [
-    { id: 'all' as const, label: isAr ? 'الكل' : 'All' },
-    { id: 'owed' as const, label: isAr ? 'عليّ لهم فلوس' : 'Owed' },
-    { id: 'settled' as const, label: isAr ? 'خالص' : 'Settled' },
-  ];
+
 
   return (
     <div
@@ -442,7 +374,7 @@ export default function SuppliersPage() {
             {isAr ? 'الوارد والموردين' : 'Incoming & Suppliers'}
           </p>
           <h1 className="text-lg sm:text-xl font-black text-foreground">
-            {isAr ? 'الموردين وحسابات المستحقات' : 'Suppliers & Accounts Payable'}
+            {isAr ? 'الموردون' : 'Suppliers'}
           </h1>
         </div>
 
@@ -468,57 +400,37 @@ export default function SuppliersPage() {
         </div>
       </div>
 
-      <SuppliersSummaryBanner
+      {loadError ? (
+        <div role="alert" className="rounded-2xl border border-border bg-card p-4 text-sm">
+          {isAr ? 'تعذر تحميل بيانات الموردين.' : 'Could not load supplier data.'}{' '}
+          <button type="button" onClick={refreshOverview} className="font-bold text-primary underline">
+            {isAr ? 'إعادة المحاولة' : 'Retry'}
+          </button>
+        </div>
+      ) : !loading && <SuppliersSummaryBanner
         overview={overview}
         isAr={isAr}
         locale={locale}
         currency={currency}
-      />
+      />}
 
-      <div className="flex flex-wrap items-center justify-between gap-2.5 bg-card p-2.5 rounded-2xl border border-border">
-        <div className="relative flex-1 min-w-[190px]">
-          <Search
-            size={15}
-            className="absolute top-1/2 -translate-y-1/2 start-3 text-muted-foreground pointer-events-none"
-          />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={isAr ? 'ابحث باسم المورد أو رقم الهاتف...' : 'Search supplier name or phone...'}
-            className="w-full h-9 ps-9 pe-3 rounded-xl bg-background border border-border text-xs font-semibold outline-none focus:border-primary"
-          />
-        </div>
+      <Link href="/suppliers/payables" className="inline-flex min-h-10 items-center gap-2 text-sm font-bold text-primary hover:underline">
+        <Wallet size={16} /> {isAr ? 'عرض مستحقات الموردين' : 'View supplier payables'}
+        {isAr ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
+      </Link>
 
-        <div className="flex items-center gap-1">
-          {filterTabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setFilterMode(tab.id)}
-              className={clsx(
-                'h-8 px-3 rounded-xl text-xs font-bold transition-colors',
-                filterMode === tab.id
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-secondary',
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <SupplierFilters isAr={isAr} search={search} filterMode={filterMode} setSearch={setSearch} setFilterMode={setFilterMode} />
 
-      <SuppliersListSection
+      {!loadError && <SuppliersListSection
         loading={loading}
+        filtered={Boolean(search.trim()) || filterMode !== 'all'}
         suppliers={filteredSuppliers}
         isAr={isAr}
         locale={locale}
         currency={currency}
-        onSelect={handleSelectSupplier}
         onQuickPay={handleOpenPay}
         onQuickSupply={handleOpenNewSupply}
-      />
+      />}
 
       {supplyModalOpen && (
         <RecordSupplyModal
@@ -533,7 +445,7 @@ export default function SuppliersPage() {
           onClose={() => setSupplyModalOpen(false)}
           onSuccess={() => {
             setSupplyModalOpen(false);
-            void refreshOverview(selectedDetail?.supplier.id);
+            refreshOverview();
           }}
         />
       )}
@@ -547,7 +459,7 @@ export default function SuppliersPage() {
           onClose={() => setPayTargetSupplier(null)}
           onSuccess={() => {
             setPayTargetSupplier(null);
-            void refreshOverview(selectedDetail?.supplier.id);
+            refreshOverview();
           }}
         />
       )}
@@ -559,23 +471,70 @@ export default function SuppliersPage() {
           onClose={() => setNewSupplierModalOpen(false)}
           onSuccess={() => {
             setNewSupplierModalOpen(false);
-            void refreshOverview(selectedDetail?.supplier.id);
+            refreshOverview();
           }}
         />
       )}
 
-      {(selectedDetail || detailLoading) && (
-        <SupplierDetailModal
-          detail={selectedDetail}
-          loading={detailLoading}
-          isAr={isAr}
-          locale={locale}
-          currency={currency}
-          onClose={() => setSelectedDetail(null)}
-          onOpenSupply={(sup) => handleOpenNewSupply(sup)}
-          onOpenPayment={(sup) => handleOpenPay(sup)}
-        />
-      )}
     </div>
+  );
+}
+
+const EMPTY_OVERVIEW: SuppliersDashboardPayload = {
+  suppliers: [],
+  totalOwedToSuppliers: 0,
+  totalBilledAllSuppliers: 0,
+  totalPaidAllSuppliers: 0,
+  suppliersWithDebtCount: 0,
+};
+
+function SupplierFilters({ isAr, search, filterMode, setSearch, setFilterMode }: {
+  isAr: boolean;
+  search: string;
+  filterMode: SupplierFilter;
+  setSearch: (value: string) => void;
+  setFilterMode: (value: SupplierFilter) => void;
+}) {
+  const filterTabs = [
+    { id: 'all' as const, label: isAr ? 'الكل' : 'All' },
+    { id: 'owed' as const, label: isAr ? 'عليّ لهم فلوس' : 'Owed' },
+    { id: 'settled' as const, label: isAr ? 'خالص' : 'Settled' },
+  ];
+  return (
+      <div className="flex flex-wrap items-center justify-between gap-2.5 bg-card p-2.5 rounded-2xl border border-border">
+        <div className="relative flex-1 min-w-[190px]">
+          <Search
+            size={15}
+            className="absolute top-1/2 -translate-y-1/2 start-3 text-muted-foreground pointer-events-none"
+          />
+          <input
+            type="search"
+            aria-label={isAr ? 'بحث عن مورد' : 'Search for a supplier'}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={isAr ? 'ابحث باسم المورد أو رقم الهاتف...' : 'Search supplier name or phone...'}
+            className="w-full h-9 ps-9 pe-3 rounded-xl bg-background border border-border text-xs font-semibold outline-none focus:border-primary"
+          />
+        </div>
+
+        <div className="flex items-center gap-1">
+          {filterTabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilterMode(tab.id)}
+              aria-pressed={filterMode === tab.id}
+              className={clsx(
+                'h-8 px-3 rounded-xl text-xs font-bold transition-colors',
+                filterMode === tab.id
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:bg-secondary',
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
   );
 }

@@ -6,6 +6,7 @@ import { getIncomingTransactions, getLocations, createIncomingStock } from '@/ap
 import { getProducts } from '@/app/actions/sales';
 import { useTranslations, useLocale } from 'next-intl';
 import clsx from 'clsx';
+import { Link } from '@/i18n/routing';
 import { sliceVisibleItems } from '@/lib/mobile-erp';
 
 const PAGE_SIZE = 40;
@@ -149,6 +150,11 @@ export default function IncomingStockPage() {
         <div className="space-y-4" dir={isRtl ? 'rtl' : 'ltr'}>
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className={clsx("text-[clamp(1.125rem,1.2vw+0.45rem,1.5rem)] font-black tracking-tight uppercase leading-tight", isRtl ? "text-right" : "text-left")}>{t('title')}</h2>
+                <div className="flex flex-wrap gap-2">
+                <Link href="/suppliers" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-bold hover:bg-secondary">
+                    <Truck size={15} />
+                    {isRtl ? 'استلام من مورد' : 'Receive from a supplier'}
+                </Link>
                 <button
                     onClick={handleOpenModal}
                     className="flex items-center gap-1.5 px-3.5 py-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg transition-colors shadow-xs font-bold text-xs whitespace-nowrap shrink-0"
@@ -156,6 +162,7 @@ export default function IncomingStockPage() {
                     <Plus size={15} />
                     {t('newOrder')}
                 </button>
+                </div>
             </div>
 
             <div className="flex flex-wrap gap-3">

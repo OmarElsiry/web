@@ -21,6 +21,9 @@ import {
   FileText,
   FileSpreadsheet,
   Download,
+  PackagePlus,
+  Truck,
+  Wallet,
 } from 'lucide-react';
 import { useMobileSession } from '@/components/mobile/MobileShell';
 import { useMobileTheme } from '@/components/mobile/ThemeProvider';
@@ -28,6 +31,9 @@ import { PWAInstallCard } from '@/components/mobile/PWAControls';
 
 const MODULE_ICONS: Record<string, React.ElementType> = {
   customers: Users,
+  incoming: PackagePlus,
+  suppliers: Truck,
+  'supplier-debts': Wallet,
   analytics: BarChart3,
   profits: TrendingUp,
   expenses: DollarSign,
@@ -45,10 +51,11 @@ export default function MobileMoreHubPage() {
   const { theme, toggleTheme } = useMobileTheme();
 
   const groups: Array<{
-    key: 'customers' | 'finance' | 'management';
+    key: 'customers' | 'procurement' | 'finance' | 'management';
     titleAr: string;
     titleEn: string;
   }> = [
+    { key: 'procurement', titleAr: 'الوارد والموردون', titleEn: 'Purchasing & Suppliers' },
     { key: 'customers', titleAr: 'العملاء والحسابات', titleEn: 'Customers & AR' },
     { key: 'finance', titleAr: 'المالية والتقارير', titleEn: 'Finance & Reports' },
     { key: 'management', titleAr: 'الإدارة والرقابة', titleEn: 'Administration' },

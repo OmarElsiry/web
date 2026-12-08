@@ -6,6 +6,12 @@ import {
 
 export type SupplierSettlementMode = 'FULL' | 'PARTIAL' | 'UNPAID';
 
+export function normalizeSupplierAmount(value: number): number | null {
+  if (!Number.isFinite(value)) return null;
+  const amount = roundCurrency(value);
+  return amount > 0 && amount <= 1_000_000_000_000 ? amount : null;
+}
+
 export interface SupplierSupplyMetadata {
   kind: 'SUPPLIER_SUPPLY';
   entryId: string;
@@ -74,7 +80,9 @@ export function normalizeOptionalDateIso(raw?: string | null): string | null {
   if (!trimmed) return null;
   const parsed = Date.parse(trimmed);
   if (Number.isNaN(parsed)) return null;
-  return new Date(parsed).toISOString();
+  const iso = new Date(parsed).toISOString();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed) && !iso.startsWith(trimmed)) return null;
+  return iso;
 }
 
 export function resolveSettlementModeFromAmounts(
@@ -151,8 +159,8 @@ export function validateSupplierSupply(input: {
   itemsSummary?: string | null;
   notes?: string | null;
 }): SupplyValidationResult {
-  const totalAmount = roundCurrency(input.totalAmount);
-  if (!Number.isFinite(input.totalAmount) || totalAmount <= 0) {
+  const totalAmount = normalizeSupplierAmount(input.totalAmount);
+  if (totalAmount === null) {
     return {
       valid: false,
       errorAr: 'يرجى إدخال إجمالي قيمة البضاعة (يجب أن يكون أكبر من صفر).',
@@ -170,21 +178,23 @@ export function validateSupplierSupply(input: {
   }
 
   if (mode === 'PARTIAL') {
-    const rawPaid = roundCurrency(Number(input.partialPaid));
-    if (!Number.isFinite(rawPaid) || rawPaid < 0) {
+    const rawPaid = normalizeSupplierAmount(Number(input.partialPaid));
+    if (rawPaid === null || rawPaid >= totalAmount) {
       return {
         valid: false,
-        errorAr: 'يرجى إدخال المبلغ المدفوع بشكل صحيح.',
-        errorEn: 'Please enter a valid paid amount.',
+        errorAr: 'الدفعة الجزئية يجب أن تكون أكبر من صفر وأقل من إجمالي قيمة البضاعة.',
+        errorEn: 'A partial payment must be greater than zero and less than the receipt total.',
       };
     }
-    if (rawPaid > totalAmount) {
-      return {
-        valid: false,
-        errorAr: `المبلغ المدفوع (${rawPaid}) لا يمكن أن يتجاوز إجمالي البضاعة (${totalAmount}).`,
-        errorEn: `Paid amount (${rawPaid}) cannot exceed total goods value (${totalAmount}).`,
-      };
-    }
+  }
+
+  const supplyDate = normalizeOptionalDateIso(input.supplyDate);
+  if (input.supplyDate?.trim() && !supplyDate) {
+    return {
+      valid: false,
+      errorAr: 'يرجى إدخال تاريخ استلام صحيح.',
+      errorEn: 'Please enter a valid receipt date.',
+    };
   }
 
   const calc = calculateSupplyNumbers({
@@ -205,7 +215,7 @@ export function validateSupplierSupply(input: {
     newBalance: calc.newBalance,
     settlementMode: resolvedMode,
     method: normalizePaymentMethod(input.method),
-    supplyDate: normalizeOptionalDateIso(input.supplyDate),
+    supplyDate,
     itemsSummary: (input.itemsSummary || '').trim().slice(0, 240),
     notes: (input.notes || '').trim().slice(0, 300),
   };
@@ -245,8 +255,8 @@ export function validateSupplierPayment(input: {
     };
   }
 
-  const amountPaid = input.payFullBalance ? previousBalance : roundCurrency(input.amount);
-  if (!Number.isFinite(amountPaid) || amountPaid <= 0) {
+  const amountPaid = input.payFullBalance ? previousBalance : normalizeSupplierAmount(input.amount);
+  if (amountPaid === null) {
     return {
       valid: false,
       errorAr: 'يرجى إدخال مبلغ سداد صحيح أكبر من صفر.',
@@ -262,6 +272,15 @@ export function validateSupplierPayment(input: {
     };
   }
 
+  const paymentDate = normalizeOptionalDateIso(input.paymentDate);
+  if (input.paymentDate?.trim() && !paymentDate) {
+    return {
+      valid: false,
+      errorAr: 'يرجى إدخال تاريخ دفعة صحيح.',
+      errorEn: 'Please enter a valid payment date.',
+    };
+  }
+
   const remainingBalance = Math.max(0, roundCurrency(previousBalance - amountPaid));
 
   return {
@@ -271,21 +290,13 @@ export function validateSupplierPayment(input: {
     remainingBalance,
     isFullSettlement: remainingBalance === 0,
     method: normalizePaymentMethod(input.method),
-    paymentDate: normalizeOptionalDateIso(input.paymentDate),
+    paymentDate,
     notes: (input.notes || '').trim().slice(0, 300),
   };
 }
 
 export function serializeSupplierLedgerMetadata(meta: SupplierLedgerMetadata): string {
   return JSON.stringify(meta);
-}
-
-export function buildSupplierLedgerAuditDetails(meta: SupplierLedgerMetadata): string {
-  if (meta.kind === 'SUPPLIER_SUPPLY') {
-    const itemTag = meta.itemsSummary ? ` | ${meta.itemsSummary}` : '';
-    return `توريد بضاعة من مورد: ${meta.supplierName} | الإجمالي: ${meta.totalAmount} | المدفوع: ${meta.amountPaid} | المتبقي: ${meta.unpaidAmount} | الرصيد: ${meta.previousBalance} → ${meta.newBalance}${itemTag}`;
-  }
-  return `سداد دفعة لمورد: ${meta.supplierName} | المدفوع: ${meta.amountPaid} | الرصيد: ${meta.previousBalance} → ${meta.remainingBalance} | ${meta.method}`;
 }
 
 function parseSupplyMetaObject(parsed: Partial<SupplierSupplyMetadata>): SupplierSupplyMetadata | null {

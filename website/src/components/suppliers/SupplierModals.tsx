@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   X,
   Truck,
@@ -41,6 +41,46 @@ function invalidateSupplierClientCaches() {
   ]);
 }
 
+function SupplierDialog({ children, isAr, id, submitting, onClose, className }: {
+  children: React.ReactNode;
+  isAr: boolean;
+  id: string;
+  submitting: boolean;
+  onClose: () => void;
+  className: string;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={`${id}-title`}
+      dir={isAr ? 'rtl' : 'ltr'}
+      data-testid={id}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!submitting) onClose();
+      }}
+      className={clsx('fixed inset-0 m-auto max-h-[86dvh] w-[calc(100%-1.5rem)] overflow-hidden rounded-2xl border border-border bg-card p-0 text-foreground shadow-xl backdrop:bg-black/60 open:flex open:flex-col', className)}
+    >
+      {children}
+    </dialog>
+  );
+}
+
+function useSupplierRequestId() {
+  const request = useRef<{ key: string; id: string } | null>(null);
+  return useCallback((input: object) => {
+    const key = JSON.stringify(input);
+    if (request.current?.key !== key) request.current = { key, id: window.crypto.randomUUID() };
+    return request.current.id;
+  }, []);
+}
+
 function SettlementModePicker({
   mode,
   isAr,
@@ -51,35 +91,31 @@ function SettlementModePicker({
   onSelect: (m: SupplierSettlementMode) => void;
 }) {
   const options: Array<{ id: SupplierSettlementMode; labelAr: string; labelEn: string }> = [
-    { id: 'FULL', labelAr: 'دفعت المبلغ كله', labelEn: 'Paid in Full' },
-    { id: 'PARTIAL', labelAr: 'دفعت جزء فقط', labelEn: 'Paid Part' },
-    { id: 'UNPAID', labelAr: 'لم أدفع (آجل بالكامل)', labelEn: 'Unpaid (Credit)' },
+    { id: 'FULL', labelAr: 'مدفوع بالكامل', labelEn: 'Paid in full' },
+    { id: 'PARTIAL', labelAr: 'دفعة جزئية', labelEn: 'Partial payment' },
+    { id: 'UNPAID', labelAr: 'آجل', labelEn: 'Unpaid' },
   ];
 
   return (
-    <div className="grid grid-cols-3 gap-1.5" role="radiogroup">
-      {options.map((opt) => {
-        const active = mode === opt.id;
-        return (
-          <button
-            key={opt.id}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            data-testid={`supply-mode-${opt.id.toLowerCase()}`}
-            onClick={() => onSelect(opt.id)}
-            className={clsx(
-              'min-h-[40px] px-2 py-2 rounded-xl border text-[11px] font-black leading-tight transition-colors text-center',
-              active
-                ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                : 'bg-secondary/30 text-muted-foreground border-border hover:text-foreground hover:bg-secondary/60',
-            )}
-          >
-            {isAr ? opt.labelAr : opt.labelEn}
-          </button>
-        );
-      })}
-    </div>
+    <fieldset className="grid grid-cols-3 gap-1.5">
+      <legend className="mb-2 text-xs font-bold">{isAr ? 'حالة الدفع' : 'Payment status'}</legend>
+      {options.map((option) => (
+        <label key={option.id} className="cursor-pointer">
+          <input
+            type="radio"
+            name="supply-payment-status"
+            value={option.id}
+            checked={mode === option.id}
+            onChange={() => onSelect(option.id)}
+            data-testid={`supply-mode-${option.id.toLowerCase()}`}
+            className="peer sr-only"
+          />
+          <span className="flex min-h-11 items-center justify-center rounded-xl border border-border bg-secondary/30 px-2 py-2 text-center text-xs font-bold leading-tight peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-primary">
+            {isAr ? option.labelAr : option.labelEn}
+          </span>
+        </label>
+      ))}
+    </fieldset>
   );
 }
 
@@ -96,6 +132,7 @@ function SupplyLivePreview({
 }) {
   return (
     <div
+      aria-live="polite"
       data-testid="supply-balance-preview"
       className="rounded-xl border border-border bg-secondary/25 p-3 grid grid-cols-3 gap-2 text-center"
     >
@@ -311,8 +348,10 @@ function OptionalStockLinkSection({
   );
 }
 
-function PartialPaymentFields({
+function SupplyPaymentFields({
   isAr,
+  mode,
+  total,
   currency,
   partialPaidInput,
   method,
@@ -321,6 +360,8 @@ function PartialPaymentFields({
 }: {
   isAr: boolean;
   currency: string;
+  mode: 'PARTIAL' | 'FULL';
+  total: number;
   partialPaidInput: string;
   method: PaymentMethod;
   onChangeAmount: (value: string) => void;
@@ -328,22 +369,24 @@ function PartialPaymentFields({
 }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <div className="space-y-1">
-        <label className="text-[11px] font-black text-foreground">
+      {mode === 'PARTIAL' && <div className="space-y-1">
+        <label htmlFor="supply-partial-paid-input" className="text-[11px] font-black text-foreground">
           {isAr ? `المبلغ الذي دفعته الآن (${currency}) *` : `Amount Paid Now (${currency}) *`}
         </label>
         <input
           type="number"
           step="0.01"
-          min="0"
+          min="0.01"
+          max={Math.max(0.01, roundCurrency(total - 0.01))}
           required
-          data-testid="supply-partial-paid-input"
+          id="supply-partial-paid-input"
+                data-testid="supply-partial-paid-input"
           value={partialPaidInput}
           onChange={(e) => onChangeAmount(e.target.value)}
           placeholder="500"
           className="w-full h-10 px-3 rounded-xl border border-border bg-background text-sm font-black tabular-nums outline-none focus:border-primary"
         />
-      </div>
+      </div>}
 
       <div className="space-y-1">
         <label className="text-[11px] font-bold text-muted-foreground">
@@ -436,7 +479,7 @@ export function RecordSupplyModal({
   const [newSupplierName, setNewSupplierName] = useState('');
   const [newSupplierPhone, setNewSupplierPhone] = useState('');
   const [totalAmountInput, setTotalAmountInput] = useState('');
-  const [settlementMode, setSettlementMode] = useState<SupplierSettlementMode>('PARTIAL');
+  const [settlementMode, setSettlementMode] = useState<SupplierSettlementMode>('UNPAID');
   const [partialPaidInput, setPartialPaidInput] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('CASH');
   const [supplyDate, setSupplyDate] = useState('');
@@ -448,6 +491,7 @@ export function RecordSupplyModal({
   const [quantity, setQuantity] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const getRequestId = useSupplierRequestId();
 
   const activeSupplier = useMemo(
     () => suppliers.find((s) => s.id === (initialSupplierId || selectedSupplierId)),
@@ -475,7 +519,7 @@ export function RecordSupplyModal({
       setError(null);
 
       try {
-        const res = await recordSupplierSupplyAction({
+        const input = {
           supplierId: isNewSupplier ? undefined : initialSupplierId || selectedSupplierId,
           newSupplierName: isNewSupplier ? newSupplierName : undefined,
           newSupplierPhone: isNewSupplier ? newSupplierPhone : undefined,
@@ -489,10 +533,11 @@ export function RecordSupplyModal({
           productId: linkStock ? productId : null,
           locationId: linkStock ? locationId : null,
           quantity: linkStock ? quantity : null,
-        });
+        };
+        const res = await recordSupplierSupplyAction({ ...input, requestId: getRequestId(input) });
 
         if (!res.success) {
-          setError(res.error);
+          setError(isAr ? res.error : res.errorEn);
           return;
         }
 
@@ -524,29 +569,21 @@ export function RecordSupplyModal({
       quantity,
       isAr,
       onSuccess,
+      getRequestId,
     ],
   );
 
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs"
-      dir={isAr ? 'rtl' : 'ltr'}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        data-testid="record-supply-modal"
-        className="bg-card w-full max-w-lg max-h-[86dvh] flex flex-col rounded-2xl border border-border shadow-xl overflow-hidden zone-sheet-in"
-      >
+    <SupplierDialog id="record-supply-modal" isAr={isAr} submitting={submitting} onClose={onClose} className="max-w-lg">
         <div className="px-4 py-3.5 border-b border-border flex items-center justify-between bg-secondary/20 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="h-9 w-9 rounded-xl bg-primary/12 text-primary flex items-center justify-center shrink-0">
               <Truck size={18} />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-black truncate">
+              <h3 id="record-supply-modal-title" className="text-sm sm:text-base font-black truncate">
                 {isAr ? 'استلام بضاعة من مورد' : 'Receive Goods from Supplier'}
               </h3>
               <p className="text-[11px] text-muted-foreground truncate">
@@ -559,6 +596,8 @@ export function RecordSupplyModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label={isAr ? 'إغلاق' : 'Close'}
+            disabled={submitting}
             className="p-1.5 rounded-lg text-muted-foreground hover:bg-secondary"
           >
             <X size={18} />
@@ -599,7 +638,7 @@ export function RecordSupplyModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[11px] font-black text-foreground">
+              <label htmlFor="supply-total-amount-input" className="text-[11px] font-black text-foreground">
                 {isAr ? `إجمالي قيمة البضاعة (${currency}) *` : `Total Goods Value (${currency}) *`}
               </label>
               <input
@@ -607,6 +646,7 @@ export function RecordSupplyModal({
                 step="0.01"
                 min="0.01"
                 required
+                id="supply-total-amount-input"
                 data-testid="supply-total-amount-input"
                 value={totalAmountInput}
                 onChange={(e) => setTotalAmountInput(e.target.value)}
@@ -616,13 +656,13 @@ export function RecordSupplyModal({
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-muted-foreground flex items-center gap-1">
+              <label htmlFor="supply-date-input" className="text-[11px] font-bold text-muted-foreground flex items-center gap-1">
                 <Calendar size={12} />
                 <span>{isAr ? 'تاريخ الاستلام (اختياري)' : 'Receipt Date (Optional)'}</span>
               </label>
               <input
                 type="date"
-                data-testid="supply-date-input"
+                data-testid="supply-date-input" id="supply-date-input"
                 value={supplyDate}
                 onChange={(e) => setSupplyDate(e.target.value)}
                 className="w-full h-10 px-3 rounded-xl border border-border bg-background text-xs sm:text-sm font-semibold outline-none focus:border-primary"
@@ -630,20 +670,13 @@ export function RecordSupplyModal({
             </div>
           </div>
 
-          <div className="space-y-2">
-            <label className="text-[11px] font-black text-foreground">
-              {isAr ? 'حالة الدفع (إجباري)' : 'Payment Status (Required)'}
-            </label>
-            <SettlementModePicker
-              mode={settlementMode}
-              isAr={isAr}
-              onSelect={setSettlementMode}
-            />
-          </div>
+          <SettlementModePicker mode={settlementMode} isAr={isAr} onSelect={setSettlementMode} />
 
-          {settlementMode === 'PARTIAL' && (
-            <PartialPaymentFields
+          {settlementMode !== 'UNPAID' && (
+            <SupplyPaymentFields
               isAr={isAr}
+              mode={settlementMode}
+              total={Number(totalAmountInput)}
               currency={currency}
               partialPaidInput={partialPaidInput}
               method={method}
@@ -661,12 +694,12 @@ export function RecordSupplyModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-muted-foreground">
+              <label htmlFor="supply-items-summary-input" className="text-[11px] font-bold text-muted-foreground">
                 {isAr ? 'بيان البضاعة المستلمة (اختياري)' : 'Goods Description (Optional)'}
               </label>
               <input
                 type="text"
-                data-testid="supply-items-summary-input"
+                data-testid="supply-items-summary-input" id="supply-items-summary-input"
                 value={itemsSummary}
                 onChange={(e) => setItemsSummary(e.target.value)}
                 placeholder={isAr ? 'مثال: 20 كرتونة بن برازيلي' : 'e.g. 20 cartons coffee'}
@@ -674,12 +707,12 @@ export function RecordSupplyModal({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-muted-foreground">
+              <label htmlFor="supply-notes-input" className="text-[11px] font-bold text-muted-foreground">
                 {isAr ? 'ملاحظات إضافية (اختياري)' : 'Extra Notes (Optional)'}
               </label>
               <input
                 type="text"
-                data-testid="supply-notes-input"
+                data-testid="supply-notes-input" id="supply-notes-input"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={isAr ? 'أي تفاصيل أخرى...' : 'Any extra notes...'}
@@ -711,8 +744,7 @@ export function RecordSupplyModal({
             onCancel={onClose}
           />
         </form>
-      </div>
-    </div>
+    </SupplierDialog>
   );
 }
 
@@ -738,6 +770,7 @@ export function PaySupplierModal({
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const getRequestId = useSupplierRequestId();
 
   const currentBalance = supplier?.balance ?? 0;
   const effectiveAmount = payFullBalance
@@ -764,17 +797,18 @@ export function PaySupplierModal({
       setError(null);
 
       try {
-        const res = await recordSupplierPaymentAction({
+        const input = {
           supplierId: supplier.id,
           amount: Number(amountInput) || 0,
           payFullBalance,
           method,
           paymentDate: paymentDate || null,
           notes,
-        });
+        };
+        const res = await recordSupplierPaymentAction({ ...input, requestId: getRequestId(input) });
 
         if (!res.success) {
-          setError(res.error);
+          setError(isAr ? res.error : res.errorEn);
           return;
         }
 
@@ -786,29 +820,20 @@ export function PaySupplierModal({
         setSubmitting(false);
       }
     },
-    [supplier, submitting, amountInput, payFullBalance, method, paymentDate, notes, isAr, onSuccess],
+    [supplier, submitting, amountInput, payFullBalance, method, paymentDate, notes, isAr, onSuccess, getRequestId],
   );
 
   if (!supplier) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs"
-      dir={isAr ? 'rtl' : 'ltr'}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        data-testid="pay-supplier-modal"
-        className="bg-card w-full max-w-md max-h-[86dvh] flex flex-col rounded-2xl border border-border shadow-xl overflow-hidden zone-sheet-in"
-      >
+    <SupplierDialog id="pay-supplier-modal" isAr={isAr} submitting={submitting} onClose={onClose} className="max-w-md">
         <div className="px-4 py-3.5 border-b border-border flex items-center justify-between bg-secondary/20 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="h-9 w-9 rounded-xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center shrink-0">
               <Banknote size={18} />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-black truncate">
+              <h3 id="pay-supplier-modal-title" className="text-sm sm:text-base font-black truncate">
                 {isAr ? `سداد دفعة: ${supplier.name}` : `Pay Supplier: ${supplier.name}`}
               </h3>
               <p className="text-[11px] text-muted-foreground truncate">
@@ -821,6 +846,8 @@ export function PaySupplierModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label={isAr ? 'إغلاق' : 'Close'}
+            disabled={submitting}
             className="p-1.5 rounded-lg text-muted-foreground hover:bg-secondary"
           >
             <X size={18} />
@@ -862,7 +889,7 @@ export function PaySupplierModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[11px] font-black text-foreground">
+              <label htmlFor="pay-supplier-amount-input" className="text-[11px] font-black text-foreground">
                 {isAr ? `المبلغ المدفوع (${currency}) *` : `Payment Amount (${currency}) *`}
               </label>
               <input
@@ -872,6 +899,7 @@ export function PaySupplierModal({
                 max={currentBalance}
                 required
                 disabled={payFullBalance}
+                id="pay-supplier-amount-input"
                 data-testid="pay-supplier-amount-input"
                 value={payFullBalance ? String(currentBalance) : amountInput}
                 onChange={(e) => setAmountInput(e.target.value)}
@@ -900,13 +928,13 @@ export function PaySupplierModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-muted-foreground flex items-center gap-1">
+              <label htmlFor="pay-supplier-date-input" className="text-[11px] font-bold text-muted-foreground flex items-center gap-1">
                 <Calendar size={12} />
                 <span>{isAr ? 'تاريخ الدفعة (اختياري)' : 'Payment Date (Optional)'}</span>
               </label>
               <input
                 type="date"
-                data-testid="pay-supplier-date-input"
+                data-testid="pay-supplier-date-input" id="pay-supplier-date-input"
                 value={paymentDate}
                 onChange={(e) => setPaymentDate(e.target.value)}
                 className="w-full h-9 px-3 rounded-xl border border-border bg-background text-xs font-semibold outline-none focus:border-primary"
@@ -914,12 +942,12 @@ export function PaySupplierModal({
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-muted-foreground">
+              <label htmlFor="pay-supplier-notes-input" className="text-[11px] font-bold text-muted-foreground">
                 {isAr ? 'ملاحظة (اختياري)' : 'Note (Optional)'}
               </label>
               <input
                 type="text"
-                data-testid="pay-supplier-notes-input"
+                data-testid="pay-supplier-notes-input" id="pay-supplier-notes-input"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={isAr ? 'مثال: دفعة نقدية...' : 'e.g. Cash installment...'}
@@ -929,6 +957,7 @@ export function PaySupplierModal({
           </div>
 
           <div
+            aria-live="polite"
             data-testid="pay-supplier-preview"
             className="rounded-xl border border-border bg-secondary/25 p-3 flex items-center justify-between text-xs"
           >
@@ -951,15 +980,14 @@ export function PaySupplierModal({
           <ModalActionFooter
             isAr={isAr}
             submitting={submitting}
-            disabled={effectiveAmount <= 0}
+            disabled={effectiveAmount <= 0 || effectiveAmount > currentBalance}
             submitTestId="pay-supplier-submit-btn"
             submitLabel={isAr ? 'تأكيد السداد' : 'Confirm Payment'}
             submitColorClass="bg-emerald-600 text-white hover:bg-emerald-700"
             onCancel={onClose}
           />
         </form>
-      </div>
-    </div>
+    </SupplierDialog>
   );
 }
 
@@ -989,7 +1017,7 @@ export function NewSupplierModal({
       try {
         const res = await createOrUpdateSupplier({ name, phone, address });
         if (!res.success) {
-          setError(res.error);
+          setError(isAr ? res.error : res.errorEn);
           return;
         }
         invalidateSupplierClientCaches();
@@ -1006,26 +1034,19 @@ export function NewSupplierModal({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-      dir={isAr ? 'rtl' : 'ltr'}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        data-testid="new-supplier-modal"
-        className="bg-card w-full max-w-md rounded-2xl border border-border shadow-xl overflow-hidden zone-sheet-in"
-      >
+    <SupplierDialog id="new-supplier-modal" isAr={isAr} submitting={submitting} onClose={onClose} className="max-w-md">
         <div className="px-4 py-3.5 border-b border-border flex items-center justify-between bg-secondary/20">
           <div className="flex items-center gap-2">
             <UserPlus size={18} className="text-primary" />
-            <h3 className="text-sm sm:text-base font-black">
+            <h3 id="new-supplier-modal-title" className="text-sm sm:text-base font-black">
               {isAr ? 'إضافة مورد جديد' : 'Add New Supplier'}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={isAr ? 'إغلاق' : 'Close'}
+            disabled={submitting}
             className="p-1.5 rounded-lg text-muted-foreground hover:bg-secondary"
           >
             <X size={18} />
@@ -1040,13 +1061,13 @@ export function NewSupplierModal({
           )}
 
           <div className="space-y-1">
-            <label className="text-[11px] font-black text-foreground">
+            <label htmlFor="new-supplier-name-input" className="text-[11px] font-black text-foreground">
               {isAr ? 'اسم المورد *' : 'Supplier Name *'}
             </label>
             <input
               type="text"
               required
-              data-testid="new-supplier-name-input"
+              data-testid="new-supplier-name-input" id="new-supplier-name-input"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={isAr ? 'مثال: شركة البن البرازيلي' : 'e.g. Brazilian Coffee Co.'}
@@ -1056,12 +1077,12 @@ export function NewSupplierModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-muted-foreground">
+              <label htmlFor="new-supplier-phone-input" className="text-[11px] font-bold text-muted-foreground">
                 {isAr ? 'رقم الهاتف (اختياري)' : 'Phone (Optional)'}
               </label>
               <input
                 type="tel"
-                data-testid="new-supplier-phone-input"
+                data-testid="new-supplier-phone-input" id="new-supplier-phone-input"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="01xxxxxxxxx"
@@ -1069,12 +1090,12 @@ export function NewSupplierModal({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-muted-foreground">
+              <label htmlFor="new-supplier-address-input" className="text-[11px] font-bold text-muted-foreground">
                 {isAr ? 'العنوان (اختياري)' : 'Address (Optional)'}
               </label>
               <input
                 type="text"
-                data-testid="new-supplier-address-input"
+                data-testid="new-supplier-address-input" id="new-supplier-address-input"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder={isAr ? 'القاهرة...' : 'Cairo...'}
@@ -1101,7 +1122,6 @@ export function NewSupplierModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </SupplierDialog>
   );
 }

@@ -1,19 +1,22 @@
 'use server';
 
-import crypto from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
-import getPrisma from '@/lib/prisma';
-import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
-import { getCurrentUser } from './permissions';
-import { roundCurrency } from '@/lib/customer-payments';
+import getPrisma, { getDatabaseTransportMode } from '@/lib/prisma';
+import { appCache, CACHE_TAGS } from '@/lib/cache';
+import { normalizePaymentMethod, roundCurrency } from '@/lib/customer-payments';
+import { getDefaultPermissions } from '@/lib/permissions';
+import { createAdminClient, createClient } from '@/lib/supabase/server';
 import {
-  buildSupplierLedgerAuditDetails,
   computeSupplierSummaryFromEntries,
   extractSupplierLedgerFromAuditLogs,
-  serializeSupplierLedgerMetadata,
-  validateSupplierPayment,
+  normalizeOptionalDateIso,
+  normalizeSupplierAmount,
+  parseSupplierLedgerMetadata,
   validateSupplierSupply,
+  type AuditLogSupplierRow,
   type SupplierLedgerEntry,
+  type SupplierLedgerMetadata,
   type SupplierSettlementMode,
   type SupplierSummaryTotals,
 } from '@/lib/supplier-ledger';
@@ -46,150 +49,184 @@ export interface SupplierDetailPayload {
   totals: SupplierSummaryTotals;
 }
 
-async function resolveAuditActorId(prisma: ReturnType<typeof getPrisma>): Promise<string | null> {
-  try {
-    const current = await getCurrentUser();
-    if (current?.id) {
-      const existing = await prisma.user.findUnique({
-        where: { id: current.id },
-        select: { id: true },
-      });
-      if (existing?.id) return existing.id;
-    }
-    const fallback = await prisma.user.findFirst({ select: { id: true } });
-    return fallback?.id ?? null;
-  } catch {
-    return null;
+type SupplierError = { success: false; error: string; errorEn: string };
+
+const errors = {
+  forbidden: ['ليست لديك صلاحية إدارة الموردين.', 'You do not have permission to manage suppliers.'],
+  missingName: ['يرجى إدخال اسم المورد.', 'Enter a supplier name.'],
+  supplier_not_found: ['يرجى اختيار مورد مسجل.', 'Choose an existing supplier.'],
+  invalid_entry: ['يرجى مراجعة بيانات الحركة.', 'Review the entry details.'],
+  invalidStock: ['يرجى اختيار الصنف والمخزن وإدخال كمية صحيحة.', 'Choose the product and location, and enter a positive whole quantity.'],
+  invalidAmount: ['يرجى إدخال مبلغ سداد صحيح أكبر من صفر.', 'Enter a valid payment amount greater than zero.'],
+  invalidDate: ['يرجى إدخال تاريخ دفعة صحيح.', 'Enter a valid payment date.'],
+  balance_limit: ['رصيد المورد يتجاوز الحد المسموح به.', 'The supplier balance exceeds the supported limit.'],
+  no_balance: ['لا يوجد رصيد مستحق لهذا المورد.', 'This supplier has no outstanding balance.'],
+  exceeds_balance: ['مبلغ الدفعة أكبر من الرصيد المستحق.', 'The payment exceeds the outstanding balance.'],
+  save: ['تعذر الحفظ. حاول مرة أخرى.', 'Unable to save. Try again.'],
+} as const;
+
+function failure([error, errorEn]: readonly [string, string]): SupplierError {
+  return { success: false, error, errorEn };
+}
+
+async function getSupplierActor(): Promise<string | null> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const profile = await getPrisma().user.findUnique({
+    where: { id: user.id },
+    select: { id: true, role: true, permissions: true },
+  });
+  if (!profile) return null;
+
+  const permissions = profile.permissions?.length ? profile.permissions : getDefaultPermissions(profile.role);
+  return profile.role === 'ROOT' || permissions.includes('movements') ? profile.id : null;
+}
+
+async function requireSupplierActor() {
+  if (!(await getSupplierActor())) throw new Error(errors.forbidden[1]);
+}
+
+async function readSupabasePages<T>(
+  queryPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  const result: T[] = [];
+  const pageSize = 250;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await queryPage(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+    const page = data ?? [];
+    result.push(...page);
+    if (page.length < pageSize) return result;
   }
 }
 
-export async function getSuppliersOverview(): Promise<SuppliersDashboardPayload> {
-  const key = buildCacheKey({ namespace: 'actions:suppliers:overview' });
-  const { value } = await appCache.getOrSet(
-    key,
-    async () => {
-      const prisma = getPrisma();
-      const [rawSuppliers, rawLogs] = await Promise.all([
-        prisma.supplier.findMany({
-          orderBy: { updatedAt: 'desc' },
-        }),
-        prisma.auditLog.findMany({
-          where: {
-            action: { in: ['SUPPLIER_SUPPLY', 'SUPPLIER_PAYMENT'] },
-          },
-          orderBy: { timestamp: 'desc' },
-          include: {
-            user: {
-              select: { name: true, username: true },
-            },
-          },
-        }),
-      ]);
+async function readSupplierEntries(kind?: SupplierLedgerEntry['kind'], supplierId?: string) {
+  const kinds = kind ? [kind] : ['SUPPLIER_SUPPLY', 'SUPPLIER_PAYMENT'];
+  let logs: AuditLogSupplierRow[];
+  if (getDatabaseTransportMode() === 'supabase-https') {
+    const client = await createAdminClient();
+    const query = client.from('AuditLog')
+      .select('id, reason, timestamp, user:User!AuditLog_userId_fkey(name, username)')
+      .in('action', kinds)
+      .eq('status', true)
+      .order('timestamp', { ascending: false })
+      .order('id', { ascending: false });
+    if (supplierId) query.like('reason', `%${supplierId}%`);
+    logs = await readSupabasePages((from, to) =>
+      query.range(from, to).overrideTypes<AuditLogSupplierRow[], { merge: false }>(),
+    );
+  } else {
+    logs = await getPrisma().auditLog.findMany({
+      where: {
+        action: { in: kinds },
+        status: true,
+        ...(supplierId ? { reason: { contains: supplierId } } : {}),
+      },
+      orderBy: [{ timestamp: 'desc' }, { id: 'desc' }],
+      include: { user: { select: { name: true, username: true } } },
+    });
+  }
 
-      const allEntries = extractSupplierLedgerFromAuditLogs(rawLogs);
-      const entriesBySupplier = new Map<string, SupplierLedgerEntry[]>();
-      for (const entry of allEntries) {
-        const list = entriesBySupplier.get(entry.supplierId) ?? [];
-        list.push(entry);
-        entriesBySupplier.set(entry.supplierId, list);
-      }
+  return extractSupplierLedgerFromAuditLogs(logs, supplierId);
+}
 
-      let totalOwedToSuppliers = 0;
-      let totalBilledAllSuppliers = 0;
-      let totalPaidAllSuppliers = 0;
-      let suppliersWithDebtCount = 0;
+interface SupplierRecord {
+  id: string;
+  name: string;
+  phone: string | null;
+  address: string | null;
+  balance: unknown;
+  createdAt: string | Date;
+}
 
-      const suppliers: SupplierOverviewItem[] = rawSuppliers.map((sup) => {
-        const balance = Math.max(0, roundCurrency(Number(sup.balance ?? 0)));
-        const supplierEntries = entriesBySupplier.get(sup.id) ?? [];
-        const summary = computeSupplierSummaryFromEntries(supplierEntries, balance);
-        const latestEntry = supplierEntries[0];
-
-        // If supplier had an opening balance without audit entries, reflect it in totalBilled
-        const effectiveTotalBilled = Math.max(
-          summary.totalBilled,
-          roundCurrency(summary.totalPaid + balance),
-        );
-
-        totalOwedToSuppliers = roundCurrency(totalOwedToSuppliers + balance);
-        totalBilledAllSuppliers = roundCurrency(totalBilledAllSuppliers + effectiveTotalBilled);
-        totalPaidAllSuppliers = roundCurrency(totalPaidAllSuppliers + summary.totalPaid);
-        if (balance > 0) suppliersWithDebtCount += 1;
-
-        return {
-          id: sup.id,
-          name: sup.name,
-          phone: sup.phone ?? null,
-          address: sup.address ?? null,
-          balance,
-          totalBilled: effectiveTotalBilled,
-          totalPaid: summary.totalPaid,
-          suppliesCount: summary.suppliesCount,
-          paymentsCount: summary.paymentsCount,
-          lastActivityAt:
-            latestEntry?.eventDate ||
-            latestEntry?.recordedAt ||
-            (sup.updatedAt instanceof Date ? sup.updatedAt.toISOString() : String(sup.updatedAt)),
-          createdAt:
-            sup.createdAt instanceof Date ? sup.createdAt.toISOString() : String(sup.createdAt),
-        };
-      });
-
-      // Sort suppliers who are owed money first (highest balance first), then by name
-      suppliers.sort((a, b) => {
-        if (b.balance !== a.balance) return b.balance - a.balance;
-        return a.name.localeCompare(b.name, 'ar');
-      });
-
-      return {
-        suppliers,
-        totalOwedToSuppliers,
-        totalBilledAllSuppliers,
-        totalPaidAllSuppliers,
-        suppliersWithDebtCount,
-      };
-    },
-    {
-      ttlMs: 25_000,
-      tags: [CACHE_TAGS.SUPPLIERS, CACHE_TAGS.AUDIT, CACHE_TAGS.TRANSACTIONS],
-    },
+async function readSuppliers(): Promise<SupplierRecord[]> {
+  if (getDatabaseTransportMode() === 'postgres-pg') return getPrisma().supplier.findMany();
+  const client = await createAdminClient();
+  return readSupabasePages((from, to) =>
+    client.from('Supplier').select('id, name, phone, address, balance, createdAt')
+      .order('id')
+      .range(from, to)
+      .overrideTypes<SupplierRecord[], { merge: false }>(),
   );
+}
 
-  return value;
+function summarizeSupplier(supplier: SupplierRecord, entries: SupplierLedgerEntry[]): SupplierOverviewItem {
+  const balance = Math.max(0, roundCurrency(Number(supplier.balance ?? 0)));
+  const summary = computeSupplierSummaryFromEntries(entries, balance);
+  return {
+    id: supplier.id,
+    name: supplier.name,
+    phone: supplier.phone,
+    address: supplier.address,
+    balance,
+    totalBilled: Math.max(summary.totalBilled, roundCurrency(summary.totalPaid + balance)),
+    totalPaid: summary.totalPaid,
+    suppliesCount: summary.suppliesCount,
+    paymentsCount: summary.paymentsCount,
+    lastActivityAt: entries[0]?.recordedAt ?? null,
+    createdAt: new Date(supplier.createdAt).toISOString(),
+  };
+}
+
+export async function getSuppliersOverview(): Promise<SuppliersDashboardPayload> {
+  await requireSupplierActor();
+  const [rows, entries] = await Promise.all([
+    readSuppliers(),
+    readSupplierEntries(),
+  ]);
+
+  const entriesBySupplier = new Map<string, SupplierLedgerEntry[]>();
+  for (const entry of entries) {
+    const existing = entriesBySupplier.get(entry.supplierId);
+    if (existing) existing.push(entry);
+    else entriesBySupplier.set(entry.supplierId, [entry]);
+  }
+
+  const suppliers = rows.map((row) => summarizeSupplier(row, entriesBySupplier.get(row.id) ?? []));
+  suppliers.sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name, 'ar'));
+
+  return {
+    suppliers,
+    totalOwedToSuppliers: roundCurrency(suppliers.reduce((total, row) => total + row.balance, 0)),
+    totalBilledAllSuppliers: roundCurrency(suppliers.reduce((total, row) => total + row.totalBilled, 0)),
+    totalPaidAllSuppliers: roundCurrency(suppliers.reduce((total, row) => total + row.totalPaid, 0)),
+    suppliersWithDebtCount: suppliers.filter(({ balance }) => balance > 0).length,
+  };
 }
 
 export async function getSupplierDetail(supplierId: string): Promise<SupplierDetailPayload | null> {
-  const cleanId = (supplierId || '').trim();
+  await requireSupplierActor();
+  const cleanId = supplierId.trim();
   if (!cleanId) return null;
 
-  const overview = await getSuppliersOverview();
-  const supplier = overview.suppliers.find((s) => s.id === cleanId);
-  if (!supplier) return null;
-
-  const prisma = getPrisma();
-  const rawLogs = await prisma.auditLog.findMany({
-    where: {
-      action: { in: ['SUPPLIER_SUPPLY', 'SUPPLIER_PAYMENT'] },
-    },
-    orderBy: { timestamp: 'desc' },
-    include: {
-      user: {
-        select: { name: true, username: true },
-      },
-    },
-  });
-
-  const entries = extractSupplierLedgerFromAuditLogs(rawLogs, cleanId);
-  const summary = computeSupplierSummaryFromEntries(entries, supplier.balance);
+  const row = await getPrisma().supplier.findUnique({ where: { id: cleanId } });
+  if (!row) return null;
+  const entries = await readSupplierEntries(undefined, cleanId);
+  const supplier = summarizeSupplier(row, entries);
 
   return {
     supplier,
     entries,
     totals: {
-      ...summary,
       totalBilled: supplier.totalBilled,
+      totalPaid: supplier.totalPaid,
+      currentBalance: supplier.balance,
+      suppliesCount: supplier.suppliesCount,
+      paymentsCount: supplier.paymentsCount,
     },
   };
+}
+
+export async function getSupplierReceiptHistory(): Promise<SupplierLedgerEntry[]> {
+  await requireSupplierActor();
+  return readSupplierEntries('SUPPLIER_SUPPLY');
+}
+
+function invalidateSupplierViews() {
+  revalidatePath('/[locale]/(dashboard)/suppliers', 'layout');
+  revalidatePath('/[locale]/m/(app)/suppliers', 'layout');
 }
 
 export async function createOrUpdateSupplier(input: {
@@ -197,44 +234,87 @@ export async function createOrUpdateSupplier(input: {
   name: string;
   phone?: string | null;
   address?: string | null;
-}): Promise<{ success: true; supplierId: string } | { success: false; error: string }> {
-  const name = (input.name || '').trim();
-  if (!name) {
-    return { success: false, error: 'يرجى إدخال اسم المورد.' };
-  }
-
-  const phone = (input.phone || '').trim() || null;
-  const address = (input.address || '').trim() || null;
-  const prisma = getPrisma();
+}): Promise<{ success: true; supplierId: string } | SupplierError> {
+  const name = (input.name || '').trim().slice(0, 140);
+  if (!name) return failure(errors.missingName);
 
   try {
-    if (input.id) {
-      const updated = await prisma.supplier.update({
-        where: { id: input.id },
-        data: { name, phone, address },
-      });
-      appCache.invalidateTags([CACHE_TAGS.SUPPLIERS]);
-      revalidatePath('/suppliers');
-      return { success: true, supplierId: updated.id };
-    }
+    if (!(await getSupplierActor())) return failure(errors.forbidden);
 
-    const created = await prisma.supplier.create({
-      data: {
-        name,
-        phone,
-        address,
-        balance: 0,
-      },
-    });
-    appCache.invalidateTags([CACHE_TAGS.SUPPLIERS]);
-    revalidatePath('/suppliers');
-    return { success: true, supplierId: created.id };
-  } catch (err) {
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : 'تعذر حفظ بيانات المورد.',
+    const data = {
+      name,
+      phone: input.phone?.trim().slice(0, 60) || null,
+      address: input.address?.trim().slice(0, 300) || null,
     };
+    const prisma = getPrisma();
+    const supplier = input.id
+      ? await prisma.supplier.update({ where: { id: input.id }, data })
+      : await prisma.supplier.create({ data });
+
+    invalidateSupplierViews();
+    return { success: true, supplierId: supplier.id };
+  } catch (error) {
+    console.error('Could not save supplier', error);
+    return failure(errors.save);
   }
+}
+
+async function writeSupplierEntry(
+  actor: string,
+  kind: SupplierLedgerMetadata['kind'],
+  payload: object,
+  requestId?: string,
+): Promise<SupplierLedgerMetadata | SupplierError> {
+  if (requestId && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(requestId)) {
+    return failure(errors.invalid_entry);
+  }
+  const entryId = requestId?.toLowerCase() ?? randomUUID();
+  let result: unknown;
+
+  if (getDatabaseTransportMode() === 'supabase-https') {
+    const client = await createAdminClient();
+    const { data, error } = await client.rpc('record_supplier_ledger_entry', {
+      p_actor_id: actor,
+      p_entry_id: entryId,
+      p_kind: kind,
+      p_payload: payload,
+    });
+    if (error) throw new Error(error.message);
+    result = data;
+  } else {
+    const [row] = await getPrisma().$queryRaw<{ entry: unknown }[]>`
+      SELECT public.record_supplier_ledger_entry(
+        ${actor}::text, ${entryId}::text, ${kind}::text, ${JSON.stringify(payload)}::jsonb
+      ) AS entry
+    `;
+    result = row?.entry;
+  }
+
+  if (result && typeof result === 'object' && 'error' in result) {
+    switch (result.error) {
+      case 'forbidden': return failure(errors.forbidden);
+      case 'supplier_not_found': return failure(errors.supplier_not_found);
+      case 'invalid_entry': return failure(errors.invalid_entry);
+      case 'balance_limit': return failure(errors.balance_limit);
+      case 'no_balance': return failure(errors.no_balance);
+      case 'exceeds_balance': return failure(errors.exceeds_balance);
+      default: return failure(errors.save);
+    }
+  }
+
+  const entry = parseSupplierLedgerMetadata(JSON.stringify(result));
+  if (!entry || entry.kind !== kind) return failure(errors.save);
+
+  const tags: string[] = [CACHE_TAGS.AUDIT, CACHE_TAGS.DASHBOARD];
+  if (entry.kind === 'SUPPLIER_SUPPLY' && entry.transactionId) {
+    tags.push(CACHE_TAGS.TRANSACTIONS, CACHE_TAGS.INVENTORY, CACHE_TAGS.PRODUCTS);
+    revalidatePath('/[locale]/(dashboard)/incoming', 'page');
+    revalidatePath('/[locale]/reports/inventory', 'page');
+    revalidatePath('/[locale]/m/(app)/inventory', 'page');
+  }
+  appCache.invalidateTags(tags);
+  invalidateSupplierViews();
+  return entry;
 }
 
 export async function recordSupplierSupplyAction(input: {
@@ -251,174 +331,62 @@ export async function recordSupplierSupplyAction(input: {
   productId?: string | null;
   quantity?: number | null;
   locationId?: string | null;
+  requestId?: string;
 }): Promise<
-  | {
-      success: true;
-      supplierId: string;
-      supplierName: string;
-      totalAmount: number;
-      amountPaid: number;
-      unpaidAmount: number;
-      previousBalance: number;
-      newBalance: number;
-    }
-  | {
-      success: false;
-      error: string;
-    }
+  | { success: true; supplierId: string; supplierName: string; totalAmount: number; amountPaid: number; unpaidAmount: number; previousBalance: number; newBalance: number }
+  | SupplierError
 > {
-  const prisma = getPrisma();
-
   try {
-    let supplierId = (input.supplierId || '').trim();
-    let supplierRecord = supplierId
-      ? await prisma.supplier.findUnique({ where: { id: supplierId } })
-      : null;
+    const actor = await getSupplierActor();
+    if (!actor) return failure(errors.forbidden);
+    const supplierId = input.supplierId?.trim() || null;
+    const newSupplierName = input.newSupplierName?.trim().slice(0, 140) || null;
+    if (!supplierId && !newSupplierName) return failure(errors.supplier_not_found);
 
-    if (!supplierRecord) {
-      const newName = (input.newSupplierName || '').trim();
-      if (!newName) {
-        return { success: false, error: 'يرجى اختيار المورد أو كتابة اسم مورد جديد.' };
-      }
-      supplierRecord = await prisma.supplier.create({
-        data: {
-          name: newName,
-          phone: (input.newSupplierPhone || '').trim() || null,
-          balance: 0,
-        },
-      });
-      supplierId = supplierRecord.id;
+    // This validation normalizes the input. The locked database row supplies the real balance.
+    const supply = validateSupplierSupply({ ...input, currentBalance: 0 });
+    if (!supply.valid) return failure([supply.errorAr, supply.errorEn]);
+
+    const productId = input.productId?.trim() || null;
+    const locationId = input.locationId?.trim() || null;
+    const quantity = input.quantity ?? null;
+    if ((productId || locationId || quantity !== null)
+      && (!productId || !locationId || quantity === null
+        || !Number.isInteger(quantity) || quantity <= 0 || quantity > 2_147_483_647)) {
+      return failure(errors.invalidStock);
     }
 
-    const currentBalance = Math.max(0, roundCurrency(Number(supplierRecord.balance ?? 0)));
-    const validation = validateSupplierSupply({
-      currentBalance,
-      totalAmount: input.totalAmount,
-      settlementMode: input.settlementMode,
-      partialPaid: input.partialPaid,
-      method: input.method,
-      supplyDate: input.supplyDate,
-      itemsSummary: input.itemsSummary,
-      notes: input.notes,
-    });
-
-    if (!validation.valid) {
-      return { success: false, error: validation.errorAr };
-    }
-
-    const actorId = await resolveAuditActorId(prisma);
-    let createdTxId: string | null = null;
-
-    // Optional physical inventory stock-in if product + location + quantity are provided
-    const hasStockIn =
-      Boolean(input.productId && input.locationId) &&
-      typeof input.quantity === 'number' &&
-      input.quantity > 0;
-
-    if (hasStockIn && input.productId && input.locationId && input.quantity) {
-      const txRecord = await prisma.transaction.create({
-        data: {
-          type: 'IN',
-          supplierId,
-          toLocationId: input.locationId,
-          date: validation.supplyDate ? new Date(validation.supplyDate) : new Date(),
-          notes:
-            validation.itemsSummary ||
-            validation.notes ||
-            `توريد بضاعة من ${supplierRecord.name}`,
-          createdById: actorId,
-          items: {
-            create: {
-              productId: input.productId,
-              quantity: Math.floor(input.quantity),
-            },
-          },
-        },
-      });
-      createdTxId = txRecord.id;
-
-      await prisma.inventory.upsert({
-        where: {
-          productId_locationId: {
-            productId: input.productId,
-            locationId: input.locationId,
-          },
-        },
-        update: {
-          quantity: { increment: Math.floor(input.quantity) },
-        },
-        create: {
-          productId: input.productId,
-          locationId: input.locationId,
-          quantity: Math.floor(input.quantity),
-        },
-      });
-    }
-
-    await prisma.supplier.update({
-      where: { id: supplierId },
-      data: {
-        balance: validation.newBalance,
-      },
-    });
-
-    if (actorId) {
-      const meta = {
-        kind: 'SUPPLIER_SUPPLY' as const,
-        entryId: crypto.randomUUID(),
-        supplierId,
-        supplierName: supplierRecord.name,
-        totalAmount: validation.totalAmount,
-        amountPaid: validation.amountPaid,
-        unpaidAmount: validation.unpaidAmount,
-        previousBalance: validation.previousBalance,
-        newBalance: validation.newBalance,
-        settlementMode: validation.settlementMode,
-        method: validation.method,
-        supplyDate: validation.supplyDate,
-        itemsSummary: validation.itemsSummary,
-        notes: validation.notes,
-        transactionId: createdTxId,
-      };
-
-      await prisma.auditLog.create({
-        data: {
-          userId: actorId,
-          action: 'SUPPLIER_SUPPLY',
-          details: buildSupplierLedgerAuditDetails(meta),
-          reason: serializeSupplierLedgerMetadata(meta),
-          status: true,
-        },
-      });
-    }
-
-    appCache.invalidateTags([
-      CACHE_TAGS.SUPPLIERS,
-      CACHE_TAGS.AUDIT,
-      CACHE_TAGS.TRANSACTIONS,
-      CACHE_TAGS.INVENTORY,
-      CACHE_TAGS.PRODUCTS,
-      CACHE_TAGS.DASHBOARD,
-    ]);
-    revalidatePath('/suppliers');
-    revalidatePath('/incoming');
-    revalidatePath('/dashboard');
-
-    return {
-      success: true,
+    const result = await writeSupplierEntry(actor, 'SUPPLIER_SUPPLY', {
       supplierId,
-      supplierName: supplierRecord.name,
-      totalAmount: validation.totalAmount,
-      amountPaid: validation.amountPaid,
-      unpaidAmount: validation.unpaidAmount,
-      previousBalance: validation.previousBalance,
-      newBalance: validation.newBalance,
-    };
-  } catch (err) {
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : 'تعذر تسجيل عملية التوريد.',
-    };
+      newSupplierName,
+      newSupplierPhone: input.newSupplierPhone?.trim().slice(0, 60) || null,
+      amount: supply.totalAmount,
+      paid: supply.amountPaid,
+      settlementMode: supply.settlementMode,
+      method: supply.method,
+      eventDate: supply.supplyDate,
+      itemsSummary: supply.itemsSummary,
+      notes: supply.notes,
+      productId,
+      locationId,
+      quantity,
+    }, input.requestId);
+    if ('success' in result) return result;
+    return result.kind === 'SUPPLIER_SUPPLY'
+      ? {
+          success: true,
+          supplierId: result.supplierId,
+          supplierName: result.supplierName,
+          totalAmount: result.totalAmount,
+          amountPaid: result.amountPaid,
+          unpaidAmount: result.unpaidAmount,
+          previousBalance: result.previousBalance,
+          newBalance: result.newBalance,
+        }
+      : failure(errors.save);
+  } catch (error) {
+    console.error('Could not record supplier receipt', error);
+    return failure(errors.save);
   }
 }
 
@@ -429,99 +397,43 @@ export async function recordSupplierPaymentAction(input: {
   method?: string;
   paymentDate?: string | null;
   notes?: string | null;
+  requestId?: string;
 }): Promise<
-  | {
-      success: true;
-      supplierId: string;
-      supplierName: string;
-      amountPaid: number;
-      previousBalance: number;
-      remainingBalance: number;
-    }
-  | {
-      success: false;
-      error: string;
-    }
+  | { success: true; supplierId: string; supplierName: string; amountPaid: number; previousBalance: number; remainingBalance: number }
+  | SupplierError
 > {
-  const prisma = getPrisma();
-  const cleanId = (input.supplierId || '').trim();
-  if (!cleanId) {
-    return { success: false, error: 'يرجى اختيار المورد.' };
-  }
-
   try {
-    const supplier = await prisma.supplier.findUnique({ where: { id: cleanId } });
-    if (!supplier) {
-      return { success: false, error: 'لم يتم العثور على المورد.' };
-    }
+    const actor = await getSupplierActor();
+    if (!actor) return failure(errors.forbidden);
+    const supplierId = input.supplierId?.trim();
+    if (!supplierId) return failure(errors.supplier_not_found);
+    const payFullBalance = input.payFullBalance === true;
+    const amount = payFullBalance ? null : normalizeSupplierAmount(input.amount);
+    if (!payFullBalance && amount === null) return failure(errors.invalidAmount);
+    const eventDate = normalizeOptionalDateIso(input.paymentDate);
+    if (input.paymentDate?.trim() && !eventDate) return failure(errors.invalidDate);
 
-    const currentBalance = Math.max(0, roundCurrency(Number(supplier.balance ?? 0)));
-    const validation = validateSupplierPayment({
-      currentBalance,
-      amount: input.amount,
-      payFullBalance: input.payFullBalance,
-      method: input.method,
-      paymentDate: input.paymentDate,
-      notes: input.notes,
-    });
-
-    if (!validation.valid) {
-      return { success: false, error: validation.errorAr };
-    }
-
-    await prisma.supplier.update({
-      where: { id: cleanId },
-      data: {
-        balance: validation.remainingBalance,
-      },
-    });
-
-    const actorId = await resolveAuditActorId(prisma);
-    if (actorId) {
-      const meta = {
-        kind: 'SUPPLIER_PAYMENT' as const,
-        entryId: crypto.randomUUID(),
-        supplierId: cleanId,
-        supplierName: supplier.name,
-        amountPaid: validation.amountPaid,
-        previousBalance: validation.previousBalance,
-        remainingBalance: validation.remainingBalance,
-        method: validation.method,
-        paymentDate: validation.paymentDate,
-        notes: validation.notes,
-      };
-
-      await prisma.auditLog.create({
-        data: {
-          userId: actorId,
-          action: 'SUPPLIER_PAYMENT',
-          details: buildSupplierLedgerAuditDetails(meta),
-          reason: serializeSupplierLedgerMetadata(meta),
-          status: true,
-        },
-      });
-    }
-
-    appCache.invalidateTags([
-      CACHE_TAGS.SUPPLIERS,
-      CACHE_TAGS.AUDIT,
-      CACHE_TAGS.DASHBOARD,
-    ]);
-    revalidatePath('/suppliers');
-    revalidatePath('/dashboard');
-
-    return {
-      success: true,
-      supplierId: cleanId,
-      supplierName: supplier.name,
-      amountPaid: validation.amountPaid,
-      previousBalance: validation.previousBalance,
-      remainingBalance: validation.remainingBalance,
-    };
-  } catch (err) {
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : 'تعذر تسجيل الدفعة للمورد.',
-    };
+    const result = await writeSupplierEntry(actor, 'SUPPLIER_PAYMENT', {
+      supplierId,
+      amount,
+      payFullBalance,
+      method: normalizePaymentMethod(input.method),
+      eventDate,
+      notes: input.notes?.trim().slice(0, 300) || '',
+    }, input.requestId);
+    if ('success' in result) return result;
+    return result.kind === 'SUPPLIER_PAYMENT'
+      ? {
+          success: true,
+          supplierId: result.supplierId,
+          supplierName: result.supplierName,
+          amountPaid: result.amountPaid,
+          previousBalance: result.previousBalance,
+          remainingBalance: result.remainingBalance,
+        }
+      : failure(errors.save);
+  } catch (error) {
+    console.error('Could not record supplier payment', error);
+    return failure(errors.save);
   }
 }

@@ -14,8 +14,10 @@
     "logs": "سجل النظام",
     "users": "الفريق",
     "expenses": "المصروفات",
-    "suppliers": "الموردين والمستحقات",
-    "incoming": "سجل التوريدات والوارد",
+    "suppliers": "الموردون",
+    "supplier_receipts": "توريدات الموردين",
+    "supplier_payables": "مستحقات الموردين",
+    "incoming": "وارد المخزون",
     "pricing": "التسعير",
     "logout": "تسجيل الخروج",
     "groups": {

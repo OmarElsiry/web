@@ -38,6 +38,8 @@ import {
   FileSpreadsheet,
   Plus,
   HelpCircle,
+  Truck,
+  Wallet,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { getMenuItemsForUser, getCurrentUser } from '@/app/actions/permissions';
@@ -62,6 +64,9 @@ const iconMap: Record<string, React.ElementType> = {
   '/stocktake': ClipboardCheck,
   '/movements': ArrowLeftRight,
   '/incoming': Download,
+  '/suppliers': Truck,
+  '/suppliers/incoming': Download,
+  '/suppliers/payables': Wallet,
   '/pricing': Tags,
   '/products': Package,
   '/invoices': FileText,
@@ -103,10 +108,14 @@ const INVENTORY_ROUTES = new Set([
   '/pricing',
   '/stocktake',
   '/movements',
-  '/incoming',
-  '/suppliers',
 ]);
+const SUPPLIER_ROUTES = new Set(['/incoming', '/suppliers', '/suppliers/incoming', '/suppliers/payables']);
 const MANAGEMENT_ROUTES = new Set(['/logs', '/users']);
+
+function isNavItemActive(pathname: string, route: string) {
+  if (route === '/suppliers' && (pathname === '/suppliers/payables' || pathname === '/suppliers/incoming')) return false;
+  return pathname === route || pathname.startsWith(`${route}/`);
+}
 
 const SidebarItem = memo(function SidebarItem({
   to,
@@ -157,7 +166,7 @@ const SidebarGroup = memo(function SidebarGroup({
 }) {
   const t = useTranslations('Navigation');
   const hasActiveItem = items.some(
-    (item) => pathname === item.to || pathname.startsWith(item.to + '/'),
+    (item) => isNavItemActive(pathname, item.to),
   );
   const [isOpen, setIsOpen] = useState(
     hasActiveItem || id === 'overview' || id === 'sales' || id === 'inventory',
@@ -194,7 +203,7 @@ const SidebarGroup = memo(function SidebarGroup({
               to={item.to}
               icon={iconMap[item.to] || LayoutDashboard}
               label={t(item.translationKey)}
-              active={pathname === item.to || pathname.startsWith(item.to + '/')}
+              active={isNavItemActive(pathname, item.to)}
               collapsed={collapsed}
               onNavigate={onNavigate}
             />
@@ -812,18 +821,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
   }, [locale, mobileAppUrl]);
 
-  const { overviewItems, salesItems, inventoryItems, managementItems } = useMemo(
+  const { overviewItems, salesItems, inventoryItems, supplierItems, managementItems } = useMemo(
     () => ({
       overviewItems: menuItems.filter((i) => OVERVIEW_ROUTES.has(i.to)),
       salesItems: menuItems.filter((i) => SALES_ROUTES.has(i.to)),
       inventoryItems: menuItems.filter((i) => INVENTORY_ROUTES.has(i.to)),
+      supplierItems: menuItems.filter((i) => SUPPLIER_ROUTES.has(i.to)),
       managementItems: menuItems.filter((i) => MANAGEMENT_ROUTES.has(i.to)),
     }),
     [menuItems],
   );
 
   const activeNavItem = useMemo(
-    () => menuItems.find((item) => pathname === item.to || pathname.startsWith(item.to + '/')),
+    () => menuItems.find((item) => isNavItemActive(pathname, item.to)),
     [menuItems, pathname],
   );
 
@@ -900,6 +910,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             collapsed={isCollapsed}
             onNavigate={handleCloseSidebar}
             items={overviewItems}
+          />
+          <SidebarGroup
+            id="suppliers"
+            pathname={pathname}
+            collapsed={isCollapsed}
+            onNavigate={handleCloseSidebar}
+            items={supplierItems}
           />
           <SidebarGroup
             id="sales"

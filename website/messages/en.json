@@ -14,8 +14,10 @@
     "logs": "Audit Logs",
     "users": "Team",
     "expenses": "Expenses",
-    "suppliers": "Suppliers & Payables",
-    "incoming": "Incoming Shipments",
+    "suppliers": "Suppliers",
+    "supplier_receipts": "Supplier Receipts",
+    "supplier_payables": "Supplier Payables",
+    "incoming": "Stock Receipts",
     "pricing": "Pricing",
     "logout": "Logout",
     "groups": {

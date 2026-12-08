@@ -178,7 +178,7 @@ export interface MobileNavTab {
 export interface MobileMoreModule {
   id: string;
   href: string;
-  group: 'customers' | 'finance' | 'management';
+  group: 'customers' | 'procurement' | 'finance' | 'management';
   labelAr: string;
   labelEn: string;
   subtitleAr: string;
@@ -225,6 +225,36 @@ const ALL_BOTTOM_TABS: MobileNavTab[] = [
 ];
 
 const ALL_MORE_MODULES: MobileMoreModule[] = [
+  {
+    id: 'incoming',
+    href: '/m/suppliers/incoming',
+    group: 'procurement',
+    labelAr: 'البضاعة الواردة',
+    labelEn: 'Incoming Stock',
+    subtitleAr: 'سجل الاستلام وتسجيل توريد جديد',
+    subtitleEn: 'Receipt history and new deliveries',
+    requiredPermission: 'movements',
+  },
+  {
+    id: 'suppliers',
+    href: '/m/suppliers',
+    group: 'procurement',
+    labelAr: 'الموردون',
+    labelEn: 'Suppliers',
+    subtitleAr: 'بيانات الموردين وكشوف حساباتهم',
+    subtitleEn: 'Supplier contacts and statements',
+    requiredPermission: 'movements',
+  },
+  {
+    id: 'supplier-debts',
+    href: '/m/suppliers/debts',
+    group: 'procurement',
+    labelAr: 'مستحقات الموردين',
+    labelEn: 'Supplier Payables',
+    subtitleAr: 'الأرصدة المستحقة وتسجيل الدفعات',
+    subtitleEn: 'Outstanding balances and payments',
+    requiredPermission: 'movements',
+  },
   {
     id: 'customers',
     href: '/m/customers',

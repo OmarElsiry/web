@@ -84,7 +84,10 @@ test('validateRefundDraft enforces refundable quantity bounds and splits NEW vs 
 test('buildMobileNavModel filters bottom tabs and More hub by RBAC role', () => {
   const rootNav = buildMobileNavModel(DEFAULT_PERMISSIONS.ROOT, 'ROOT');
   assert.equal(rootNav.bottomTabs.length, 5);
-  assert.equal(rootNav.moreModules.length, 7);
+  assert.deepEqual(
+    rootNav.moreModules.filter(({ group }) => group === 'procurement').map(({ href }) => href),
+    ['/m/suppliers/incoming', '/m/suppliers', '/m/suppliers/debts'],
+  );
   assert.equal(rootNav.inventoryTabs.stocktake, true);
 
   const salesNav = buildMobileNavModel(DEFAULT_PERMISSIONS.SALESPERSON, 'SALESPERSON');
