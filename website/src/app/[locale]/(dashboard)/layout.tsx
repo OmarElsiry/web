@@ -38,7 +38,6 @@ import {
   FileSpreadsheet,
   Plus,
   HelpCircle,
-  Truck,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { getMenuItemsForUser, getCurrentUser } from '@/app/actions/permissions';
@@ -62,7 +61,6 @@ const iconMap: Record<string, React.ElementType> = {
   '/sales': ShoppingCart,
   '/stocktake': ClipboardCheck,
   '/movements': ArrowLeftRight,
-  '/suppliers': Truck,
   '/incoming': Download,
   '/pricing': Tags,
   '/products': Package,
@@ -100,12 +98,12 @@ const SALES_ROUTES = new Set([
   '/expenses',
   '/staff-sales',
 ]);
-const SUPPLIERS_ROUTES = new Set(['/suppliers', '/incoming']);
 const INVENTORY_ROUTES = new Set([
   '/products',
   '/pricing',
   '/stocktake',
   '/movements',
+  '/incoming',
 ]);
 const MANAGEMENT_ROUTES = new Set(['/logs', '/users']);
 
@@ -161,7 +159,7 @@ const SidebarGroup = memo(function SidebarGroup({
     (item) => pathname === item.to || pathname.startsWith(item.to + '/'),
   );
   const [isOpen, setIsOpen] = useState(
-    hasActiveItem || id === 'overview' || id === 'sales' || id === 'suppliers' || id === 'inventory',
+    hasActiveItem || id === 'overview' || id === 'sales' || id === 'inventory',
   );
 
   if (items.length === 0) return null;
@@ -813,11 +811,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
   }, [locale, mobileAppUrl]);
 
-  const { overviewItems, salesItems, suppliersItems, inventoryItems, managementItems } = useMemo(
+  const { overviewItems, salesItems, inventoryItems, managementItems } = useMemo(
     () => ({
       overviewItems: menuItems.filter((i) => OVERVIEW_ROUTES.has(i.to)),
       salesItems: menuItems.filter((i) => SALES_ROUTES.has(i.to)),
-      suppliersItems: menuItems.filter((i) => SUPPLIERS_ROUTES.has(i.to)),
       inventoryItems: menuItems.filter((i) => INVENTORY_ROUTES.has(i.to)),
       managementItems: menuItems.filter((i) => MANAGEMENT_ROUTES.has(i.to)),
     }),
@@ -909,13 +906,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             collapsed={isCollapsed}
             onNavigate={handleCloseSidebar}
             items={salesItems}
-          />
-          <SidebarGroup
-            id="suppliers"
-            pathname={pathname}
-            collapsed={isCollapsed}
-            onNavigate={handleCloseSidebar}
-            items={suppliersItems}
           />
           <SidebarGroup
             id="inventory"
