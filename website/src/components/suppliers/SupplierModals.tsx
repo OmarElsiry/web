@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Loader2,
   Calendar,
-  Package,
   UserPlus,
 } from 'lucide-react';
 import clsx from 'clsx';
@@ -30,11 +29,16 @@ import {
   type SupplierSettlementMode,
 } from '@/lib/supplier-ledger';
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
+import { readSupplierReceiptStock } from '@/lib/supplier-receipt-stock';
+import { SupplierReceiptStockFields } from './SupplierReceiptStockFields';
 
 function invalidateSupplierClientCaches() {
   mobileCache.invalidateTags([
     MOBILE_CACHE_TAGS.SUPPLIERS,
     MOBILE_CACHE_TAGS.INVENTORY,
+    MOBILE_CACHE_TAGS.PRODUCTS,
+    MOBILE_CACHE_TAGS.CATEGORIES,
+    MOBILE_CACHE_TAGS.LOCATIONS,
     MOBILE_CACHE_TAGS.INCOMING,
     MOBILE_CACHE_TAGS.DASHBOARD,
     MOBILE_CACHE_TAGS.LOGS,
@@ -268,93 +272,6 @@ function SupplierSelectorField({
   );
 }
 
-function OptionalStockLinkSection({
-  isAr,
-  linkStock,
-  productId,
-  locationId,
-  quantity,
-  products,
-  locations,
-  onToggleLink,
-  onProductChange,
-  onLocationChange,
-  onQuantityChange,
-}: {
-  isAr: boolean;
-  linkStock: boolean;
-  productId: string;
-  locationId: string;
-  quantity: number;
-  products: Array<{ id: string; name: string; sku: string }>;
-  locations: Array<{ id: string; name: string }>;
-  onToggleLink: (v: boolean) => void;
-  onProductChange: (v: string) => void;
-  onLocationChange: (v: string) => void;
-  onQuantityChange: (v: number) => void;
-}) {
-  if (products.length === 0 || locations.length === 0) return null;
-
-  return (
-    <div className="rounded-xl border border-border/80 bg-secondary/15 p-3 space-y-2.5">
-      <label className="flex items-center gap-2 cursor-pointer text-xs font-bold">
-        <input
-          type="checkbox"
-          checked={linkStock}
-          onChange={(e) => onToggleLink(e.target.checked)}
-          className="h-4 w-4 rounded border-border text-primary"
-        />
-        <Package size={14} className="text-primary" />
-        <span>
-          {isAr
-            ? 'إضافة الكمية تلقائياً إلى رصيد المخزن (اختياري)'
-            : 'Also add quantity to warehouse stock (Optional)'}
-        </span>
-      </label>
-
-      {linkStock && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-          <select
-            required={linkStock}
-            value={productId}
-            onChange={(e) => onProductChange(e.target.value)}
-            className="h-9 px-2.5 rounded-lg border border-border bg-background text-xs font-bold"
-          >
-            <option value="">{isAr ? 'الصنف...' : 'Product...'}</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-          <select
-            required={linkStock}
-            value={locationId}
-            onChange={(e) => onLocationChange(e.target.value)}
-            className="h-9 px-2.5 rounded-lg border border-border bg-background text-xs font-bold"
-          >
-            <option value="">{isAr ? 'المخزن...' : 'Location...'}</option>
-            {locations.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-          <input
-            type="number"
-            min="1"
-            required={linkStock}
-            value={quantity}
-            onChange={(e) => onQuantityChange(parseInt(e.target.value, 10) || 1)}
-            placeholder={isAr ? 'الكمية' : 'Qty'}
-            className="h-9 px-2.5 rounded-lg border border-border bg-background text-xs font-black"
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
 function SupplyPaymentFields({
   isAr,
   mode,
@@ -465,8 +382,6 @@ export function RecordSupplyModal({
   currency,
   suppliers,
   initialSupplierId,
-  products,
-  locations,
   onClose,
   onSuccess,
 }: {
@@ -476,8 +391,6 @@ export function RecordSupplyModal({
   currency: string;
   suppliers: SupplierOverviewItem[];
   initialSupplierId?: string | null;
-  products: Array<{ id: string; name: string; sku: string }>;
-  locations: Array<{ id: string; name: string }>;
   onClose: () => void;
   onSuccess: (supplierId: string) => void;
 }) {
@@ -492,10 +405,7 @@ export function RecordSupplyModal({
   const [supplyDate, setSupplyDate] = useState('');
   const [itemsSummary, setItemsSummary] = useState('');
   const [notes, setNotes] = useState('');
-  const [linkStock, setLinkStock] = useState(false);
-  const [productId, setProductId] = useState('');
-  const [locationId, setLocationId] = useState('');
-  const [quantity, setQuantity] = useState(1);
+  const [stockReady, setStockReady] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const getRequestId = useSupplierRequestId();
@@ -521,7 +431,8 @@ export function RecordSupplyModal({
   const handleSubmit = useCallback(
     async (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
-      if (submitting) return;
+      if (submitting || !stockReady) return;
+      const stock = readSupplierReceiptStock(new FormData(e.currentTarget));
       setSubmitting(true);
       setError(null);
 
@@ -537,9 +448,7 @@ export function RecordSupplyModal({
           supplyDate: supplyDate || null,
           itemsSummary,
           notes,
-          productId: linkStock ? productId : null,
-          locationId: linkStock ? locationId : null,
-          quantity: linkStock ? quantity : null,
+          stock,
         };
         const res = await recordSupplierSupplyAction({ ...input, requestId: getRequestId(input) });
 
@@ -570,10 +479,7 @@ export function RecordSupplyModal({
       supplyDate,
       itemsSummary,
       notes,
-      linkStock,
-      productId,
-      locationId,
-      quantity,
+      stockReady,
       isAr,
       onSuccess,
       getRequestId,
@@ -642,6 +548,12 @@ export function RecordSupplyModal({
               onChangePhone={setNewSupplierPhone}
             />
           )}
+
+          <SupplierReceiptStockFields
+            isAr={isAr}
+            inputClass="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm focus-visible:outline-primary"
+            onReady={setStockReady}
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
@@ -728,23 +640,10 @@ export function RecordSupplyModal({
             </div>
           </div>
 
-          <OptionalStockLinkSection
-            isAr={isAr}
-            linkStock={linkStock}
-            productId={productId}
-            locationId={locationId}
-            quantity={quantity}
-            products={products}
-            locations={locations}
-            onToggleLink={setLinkStock}
-            onProductChange={setProductId}
-            onLocationChange={setLocationId}
-            onQuantityChange={setQuantity}
-          />
-
           <ModalActionFooter
             isAr={isAr}
             submitting={submitting}
+            disabled={!stockReady}
             submitTestId="supply-submit-btn"
             submitLabel={isAr ? 'حفظ التوريدة والحساب' : 'Save Supply'}
             submitColorClass="bg-primary text-primary-foreground hover:bg-primary/90"

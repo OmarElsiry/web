@@ -7,6 +7,7 @@ import { appCache, CACHE_TAGS } from '@/lib/cache';
 import { normalizePaymentMethod, roundCurrency } from '@/lib/customer-payments';
 import { getDefaultPermissions } from '@/lib/permissions';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
+import { supplierReceiptStockSchema, type SupplierReceiptStock } from '@/lib/supplier-receipt-stock';
 import {
   computeSupplierSummaryFromEntries,
   extractSupplierLedgerFromAuditLogs,
@@ -60,6 +61,9 @@ const errors = {
   supplier_not_found: ['يرجى اختيار مورد مسجل.', 'Choose an existing supplier.'],
   invalid_entry: ['يرجى مراجعة بيانات الحركة.', 'Review the entry details.'],
   invalidStock: ['يرجى اختيار الصنف والمخزن وإدخال كمية صحيحة.', 'Choose the product and location, and enter a positive whole quantity.'],
+  invalidReceiptStock: ['راجع الأصناف والكميات والمخزن وبيانات المنتجات الجديدة.', 'Check the products, quantities, location, and new product details.'],
+  catalogForbidden: ['إضافة منتج جديد تتطلب صلاحية المنتجات والأسعار.', 'Adding a new product requires Products & Pricing permission.'],
+  duplicateSku: ['كود أحد الأصناف مستخدم بالفعل. اختر الصنف الموجود أو اكتب كودًا مختلفًا.', 'A product SKU already exists. Select the existing product or enter a different SKU.'],
   invalidAmount: ['يرجى إدخال مبلغ سداد صحيح أكبر من صفر.', 'Enter a valid payment amount greater than zero.'],
   invalidDate: ['يرجى إدخال تاريخ دفعة صحيح.', 'Enter a valid payment date.'],
   balance_limit: ['رصيد المورد يتجاوز الحد المسموح به.', 'The supplier balance exceeds the supported limit.'],
@@ -73,7 +77,7 @@ function failure([error, errorEn]: readonly [string, string]): SupplierError {
   return { success: false, error, errorEn };
 }
 
-async function getSupplierActor(): Promise<string | null> {
+async function getSupplierProfile() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
@@ -85,7 +89,13 @@ async function getSupplierActor(): Promise<string | null> {
   if (!profile) return null;
 
   const permissions = profile.permissions?.length ? profile.permissions : getDefaultPermissions(profile.role);
-  return profile.role === 'ROOT' || permissions.includes('movements') ? profile.id : null;
+  if (profile.role !== 'ROOT' && !permissions.includes('movements')) return null;
+  return { id: profile.id, canCreateProducts: profile.role === 'ROOT' || permissions.includes('products') };
+}
+
+async function getSupplierActor(): Promise<string | null> {
+  const profile = await getSupplierProfile();
+  return profile?.id ?? null;
 }
 
 async function requireSupplierActor() {
@@ -233,6 +243,21 @@ function invalidateSupplierViews() {
   revalidatePath('/[locale]/m/(app)/suppliers', 'layout');
 }
 
+export async function getSupplierReceiptStockOptions() {
+  const profile = await getSupplierProfile();
+  if (!profile) throw new Error(errors.forbidden[1]);
+
+  const prisma = getPrisma();
+  const [products, locations, categories] = await Promise.all([
+    prisma.product.findMany({ select: { id: true, name: true, sku: true }, orderBy: { name: 'asc' } }),
+    prisma.location.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+    profile.canCreateProducts
+      ? prisma.category.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } })
+      : [],
+  ]);
+  return { products, locations, categories, canCreateProducts: profile.canCreateProducts };
+}
+
 export async function createOrUpdateSupplier(input: {
   id?: string;
   name: string;
@@ -268,6 +293,9 @@ function supplierEntryError(result: { error: unknown }): SupplierError {
     case 'forbidden': return failure(errors.forbidden);
     case 'supplier_not_found': return failure(errors.supplier_not_found);
     case 'invalid_entry': return failure(errors.invalid_entry);
+    case 'invalid_stock': return failure(errors.invalidReceiptStock);
+    case 'catalog_forbidden': return failure(errors.catalogForbidden);
+    case 'duplicate_sku': return failure(errors.duplicateSku);
     case 'balance_limit': return failure(errors.balance_limit);
     case 'balance_changed':
       if ('currentBalance' in result && typeof result.currentBalance === 'number') {
@@ -283,7 +311,7 @@ function supplierEntryError(result: { error: unknown }): SupplierError {
 async function writeSupplierEntry(
   actor: string,
   kind: SupplierLedgerMetadata['kind'],
-  payload: object,
+  payload: Record<string, unknown> & { stock?: SupplierReceiptStock },
   requestId?: string,
 ): Promise<SupplierLedgerMetadata | SupplierError> {
   if (requestId && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(requestId)) {
@@ -294,7 +322,8 @@ async function writeSupplierEntry(
 
   if (getDatabaseTransportMode() === 'supabase-https') {
     const client = await createAdminClient();
-    const { data, error } = await client.rpc('record_supplier_ledger_entry', {
+    const functionName = payload.stock ? 'record_supplier_stock_receipt' : 'record_supplier_ledger_entry';
+    const { data, error } = await client.rpc(functionName, {
       p_actor_id: actor,
       p_entry_id: entryId,
       p_kind: kind,
@@ -303,11 +332,17 @@ async function writeSupplierEntry(
     if (error) throw new Error(error.message);
     result = data;
   } else {
-    const [row] = await getPrisma().$queryRaw<{ entry: unknown }[]>`
-      SELECT public.record_supplier_ledger_entry(
-        ${actor}::text, ${entryId}::text, ${kind}::text, ${JSON.stringify(payload)}::jsonb
-      ) AS entry
-    `;
+    const prisma = getPrisma();
+    const json = JSON.stringify(payload);
+    const [row] = payload.stock
+      ? await prisma.$queryRaw<{ entry: unknown }[]>`
+          SELECT public.record_supplier_stock_receipt(
+            ${actor}::text, ${entryId}::text, ${kind}::text, ${json}::jsonb
+          ) AS entry`
+      : await prisma.$queryRaw<{ entry: unknown }[]>`
+          SELECT public.record_supplier_ledger_entry(
+            ${actor}::text, ${entryId}::text, ${kind}::text, ${json}::jsonb
+          ) AS entry`;
     result = row?.entry;
   }
 
@@ -319,6 +354,10 @@ async function writeSupplierEntry(
   const tags: string[] = [CACHE_TAGS.AUDIT, CACHE_TAGS.DASHBOARD];
   if (entry.kind === 'SUPPLIER_SUPPLY' && entry.transactionId) {
     tags.push(CACHE_TAGS.TRANSACTIONS, CACHE_TAGS.INVENTORY, CACHE_TAGS.PRODUCTS);
+    if (payload.stock) {
+      tags.push(CACHE_TAGS.CATEGORIES, CACHE_TAGS.LOCATIONS);
+      revalidatePath('/[locale]/(dashboard)/products', 'page');
+    }
     revalidatePath('/[locale]/(dashboard)/incoming', 'page');
     revalidatePath('/[locale]/reports/inventory', 'page');
     revalidatePath('/[locale]/m/(app)/inventory', 'page');
@@ -342,13 +381,14 @@ export async function recordSupplierSupplyAction(input: {
   productId?: string | null;
   quantity?: number | null;
   locationId?: string | null;
+  stock?: SupplierReceiptStock;
   requestId?: string;
 }): Promise<
   | { success: true; supplierId: string; supplierName: string; totalAmount: number; amountPaid: number; unpaidAmount: number; previousBalance: number; newBalance: number }
   | SupplierError
 > {
   try {
-    const actor = await getSupplierActor();
+    const actor = await getSupplierProfile();
     if (!actor) return failure(errors.forbidden);
     const supplierId = input.supplierId?.trim() || null;
     const newSupplierName = input.newSupplierName?.trim().slice(0, 140) || null;
@@ -367,7 +407,19 @@ export async function recordSupplierSupplyAction(input: {
       return failure(errors.invalidStock);
     }
 
-    const result = await writeSupplierEntry(actor, 'SUPPLIER_SUPPLY', {
+    let stock: SupplierReceiptStock | undefined;
+    if (input.stock !== undefined) {
+      const parsed = supplierReceiptStockSchema.safeParse(input.stock);
+      if (!parsed.success || productId || locationId || quantity !== null) {
+        return failure(errors.invalidReceiptStock);
+      }
+      if (!actor.canCreateProducts && parsed.data.items.some((item) => 'newProduct' in item)) {
+        return failure(errors.catalogForbidden);
+      }
+      stock = parsed.data;
+    }
+
+    const result = await writeSupplierEntry(actor.id, 'SUPPLIER_SUPPLY', {
       supplierId,
       newSupplierName,
       newSupplierPhone: input.newSupplierPhone?.trim().slice(0, 60) || null,
@@ -381,6 +433,7 @@ export async function recordSupplierSupplyAction(input: {
       productId,
       locationId,
       quantity,
+      ...(stock ? { stock } : {}),
     }, input.requestId);
     if ('success' in result) return result;
     return result.kind === 'SUPPLIER_SUPPLY'

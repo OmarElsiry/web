@@ -1,9 +1,11 @@
 'use client';
 
 import { useLocale } from 'next-intl';
+import { useState } from 'react';
 import { Truck } from 'lucide-react';
-import { getSupplierReceiptHistory } from '@/app/actions/suppliers';
+import { getSupplierReceiptHistory, getSuppliersOverview, type SupplierOverviewItem } from '@/app/actions/suppliers';
 import { SupplierPayablesLink } from '@/components/suppliers/SupplierPaymentActions';
+import { RecordSupplyModal } from '@/components/suppliers/SupplierModals';
 import { useSupplierResource } from '@/components/suppliers/useSupplierResource';
 import { Link } from '@/i18n/routing';
 
@@ -11,20 +13,54 @@ export default function SupplierReceiptsPage() {
   const locale = useLocale();
   const isAr = locale === 'ar';
   const { data: receipts, loadError, refresh } = useSupplierResource(getSupplierReceiptHistory);
+  const [receiptSuppliers, setReceiptSuppliers] = useState<SupplierOverviewItem[] | null>(null);
+  const [openingReceipt, setOpeningReceipt] = useState(false);
+  const [openError, setOpenError] = useState(false);
   const money = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EGP' });
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+
+  async function openReceipt() {
+    setOpenError(false);
+    setOpeningReceipt(true);
+    try {
+      const overview = await getSuppliersOverview();
+      setReceiptSuppliers(overview.suppliers);
+    } catch {
+      setOpenError(true);
+    } finally {
+      setOpeningReceipt(false);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-4" dir={isAr ? 'rtl' : 'ltr'}>
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-bold sm:text-2xl">{isAr ? 'توريدات الموردين' : 'Supplier receipts'}</h1>
         <div className="flex flex-wrap items-center gap-2">
+          <button type="button" disabled={openingReceipt} onClick={openReceipt} className="min-h-11 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-60">
+            {isAr ? 'استلام بضاعة' : 'Receive goods'}
+          </button>
           <SupplierPayablesLink isAr={isAr} />
           <Link href="/suppliers" className="inline-flex min-h-11 items-center gap-2 px-2 text-sm font-bold text-primary hover:underline">
             <Truck aria-hidden="true" size={16} /> {isAr ? 'الموردون' : 'Suppliers'}
           </Link>
         </div>
       </header>
+      {openError && <p role="alert">{isAr ? 'تعذر تحميل الموردين. حاول مرة أخرى.' : 'Could not load suppliers. Try again.'}</p>}
+      {receiptSuppliers && (
+        <RecordSupplyModal
+          isOpen
+          isAr={isAr}
+          locale={locale}
+          currency={isAr ? 'ج.م' : 'EGP'}
+          suppliers={receiptSuppliers}
+          onClose={() => setReceiptSuppliers(null)}
+          onSuccess={() => {
+            setReceiptSuppliers(null);
+            refresh();
+          }}
+        />
+      )}
       {loadError && (
         <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm">
           {isAr ? 'تعذر تحميل التوريدات.' : 'Could not load supplier receipts.'}{' '}

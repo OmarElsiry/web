@@ -4,8 +4,8 @@ import { type FormEvent, type ReactNode, useId, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { supplierCopy } from './supplier-copy';
 import { BottomSheet } from '@/components/mobile/BottomSheet';
-import { getLocations } from '@/app/actions/incoming';
-import { getProducts } from '@/app/actions/sales';
+import { readSupplierReceiptStock } from '@/lib/supplier-receipt-stock';
+import { SupplierReceiptStockFields } from './SupplierReceiptStockFields';
 import {
   createOrUpdateSupplier,
   recordSupplierPaymentAction,
@@ -54,7 +54,7 @@ function keepOpen() {}
 
 function validateEditor(
   type: SupplierEdit['type'],
-  supplier: SupplierOverviewItem | undefined,
+  hasSupplier: boolean,
   previousBalance: number,
   total: number,
   amountPaid: number,
@@ -63,7 +63,7 @@ function validateEditor(
   copy: ReturnType<typeof supplierCopy>,
 ) {
   if (type === 'supplier') return name ? '' : copy.missingName;
-  if (!supplier) return copy.missingSupplier;
+  if (!hasSupplier) return copy.missingSupplier;
   if (type === 'payment') {
     return amountPaid > 0 && amountPaid <= previousBalance ? '' : copy.paymentOutsideBalance;
   }
@@ -167,67 +167,6 @@ function PaymentAmountFields({
   );
 }
 
-function InventoryFields({ onReady }: { onReady: (ready: boolean) => void }) {
-  const copy = supplierCopy(useLocale());
-  const [stockEnabled, setStockEnabled] = useState(false);
-  const [stockOptions, setStockOptions] = useState<{
-    products: { id: string; name: string; sku: string }[];
-    locations: { id: string; name: string }[];
-  } | null>(null);
-  const [stockStatus, setStockStatus] = useState<'idle' | 'loading' | 'error'>('idle');
-
-  async function loadStockOptions() {
-    setStockStatus('loading');
-    try {
-      const [products, locations] = await Promise.all([getProducts(), getLocations()]);
-      setStockOptions({ products, locations });
-      onReady(true);
-      setStockStatus('idle');
-    } catch {
-      setStockStatus('error');
-    }
-  }
-
-  return (
-    <div className="space-y-3">
-      <label className="flex min-h-[44px] items-center gap-2 text-sm font-medium">
-        <input
-          type="checkbox" name="linkStock"
-          className="size-4 accent-orange-700"
-          checked={stockEnabled}
-          onChange={(event) => {
-            setStockEnabled(event.target.checked);
-            onReady(!event.target.checked || Boolean(stockOptions));
-            if (event.target.checked && !stockOptions && stockStatus !== 'loading') void loadStockOptions();
-          }}
-        />
-        {copy.addAProductToInventory}
-      </label>
-      {stockEnabled && stockOptions && (
-        <>
-          <Field label={copy.product}>
-            <select name="productId" required className={inputClass}>
-              <option value="">{copy.chooseAProduct}</option>
-              {stockOptions.products.map((product) => <option key={product.id} value={product.id}>{product.name} ({product.sku})</option>)}
-            </select>
-          </Field>
-          <Field label={copy.warehouse}>
-            <select name="locationId" required className={inputClass}>
-              <option value="">{copy.chooseAWarehouse}</option>
-              {stockOptions.locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
-            </select>
-          </Field>
-          <Field label={copy.quantity}>
-            <input name="quantity" type="number" min={1} step={1} required className={inputClass} />
-          </Field>
-        </>
-      )}
-      {stockEnabled && stockStatus === 'loading' && <p role="status" className="text-sm">{copy.loadingProductsAndWarehouses}</p>}
-      {stockEnabled && stockStatus === 'error' && <button type="button" className="min-h-[44px] font-semibold text-orange-800 dark:text-orange-300" onClick={() => void loadStockOptions()}>{copy.retryLoadingProductsAndWarehouses}</button>}
-    </div>
-  );
-}
-
 function SupplierFields({ supplier }: { supplier?: SupplierOverviewItem }) {
   const copy = supplierCopy(useLocale());
   return (
@@ -315,10 +254,11 @@ export function SupplierEditor({
   const [settlement, setSettlement] = useState<SupplierSettlementMode>('UNPAID');
   const [payFullBalance, setPayFullBalance] = useState(false);
   const [selectedId, setSelectedId] = useState('');
+  const [newSupplier, setNewSupplier] = useState(!edit.supplier && !suppliers?.length);
   const [stockReady, setStockReady] = useState(true);
 
   const isReceipt = edit.type === 'receipt';
-  const supplier = edit.supplier ?? suppliers?.find((row) => row.id === selectedId);
+  const supplier = edit.supplier ?? (newSupplier ? undefined : suppliers?.find((row) => row.id === selectedId));
   const previousBalance = latestBalance ?? supplier?.balance ?? 0;
   const enteredAmount = readAmount(amount);
   const paymentAmount = payFullBalance ? previousBalance : enteredAmount;
@@ -337,9 +277,12 @@ export function SupplierEditor({
     setError('');
     const fields = new FormData(event.currentTarget);
     const field = (name: string) => String(fields.get(name) ?? '').trim();
-    const stockEnabled = isReceipt && fields.has('linkStock');
-    const validationError = validateEditor(edit.type, supplier, previousBalance, enteredAmount, amountPaid, settlement, field('name'), copy);
-    if (validationError || (stockEnabled && !stockReady)) {
+    const stock = isReceipt ? readSupplierReceiptStock(fields) : undefined;
+    const newSupplierName = isReceipt && newSupplier ? field('newSupplierName') : undefined;
+    const validationError = validateEditor(
+      edit.type, Boolean(supplier || newSupplierName), previousBalance, enteredAmount, amountPaid, settlement, field('name'), copy,
+    );
+    if (validationError || !stockReady) {
       setError(validationError || copy.loadingProductsAndWarehouses);
       return;
     }
@@ -349,6 +292,8 @@ export function SupplierEditor({
     try {
       const receipt = {
         supplierId: supplier?.id,
+        newSupplierName,
+        newSupplierPhone: newSupplierName ? field('newSupplierPhone') : undefined,
         totalAmount: enteredAmount,
         settlementMode: settlement,
         partialPaid: settlement === 'PARTIAL' ? amountPaid : undefined,
@@ -356,9 +301,7 @@ export function SupplierEditor({
         supplyDate: field('date') || null,
         itemsSummary: field('itemsSummary'),
         notes: field('notes'),
-        productId: stockEnabled ? field('productId') : undefined,
-        locationId: stockEnabled ? field('locationId') : undefined,
-        quantity: stockEnabled ? Number(field('quantity')) : undefined,
+        stock,
       };
       const payment = {
         supplierId: supplier?.id ?? '',
@@ -374,11 +317,13 @@ export function SupplierEditor({
         setError(isAr ? result.error : result.errorEn);
         return;
       }
-      if (isReceipt && stockEnabled) {
+      if (stock) {
         mobileCache.invalidateTags([
           MOBILE_CACHE_TAGS.DASHBOARD,
           MOBILE_CACHE_TAGS.INVENTORY,
           MOBILE_CACHE_TAGS.PRODUCTS,
+          MOBILE_CACHE_TAGS.CATEGORIES,
+          MOBILE_CACHE_TAGS.LOCATIONS,
           MOBILE_CACHE_TAGS.INCOMING,
           MOBILE_CACHE_TAGS.MOVEMENTS,
         ]);
@@ -429,13 +374,38 @@ export function SupplierEditor({
         {edit.type !== 'supplier' && (
           <>
             {isReceipt && !edit.supplier && (
-              <Field label={copy.supplier}>
-                <select required name="supplierId" className={inputClass} value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
-                  <option value="">{copy.supplierPlaceholder}</option>
-                  {suppliers?.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-                </select>
-              </Field>
+              <div className="space-y-2">
+                {newSupplier ? (
+                  <>
+                    <Field label={copy.supplierName}>
+                      <input name="newSupplierName" required maxLength={140} className={inputClass} />
+                    </Field>
+                    <Field label={copy.phoneOptional}>
+                      <input name="newSupplierPhone" type="tel" maxLength={60} dir="auto" className={inputClass} />
+                    </Field>
+                  </>
+                ) : (
+                  <Field label={copy.supplier}>
+                    <select required name="supplierId" className={inputClass} value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
+                      <option value="">{copy.supplierPlaceholder}</option>
+                      {suppliers?.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+                    </select>
+                  </Field>
+                )}
+                {Boolean(suppliers?.length) && (
+                  <button
+                    type="button"
+                    className="min-h-11 text-sm font-semibold text-orange-700 hover:underline dark:text-orange-300"
+                    onClick={() => setNewSupplier((value) => !value)}
+                  >
+                    {newSupplier
+                      ? (isAr ? 'اختيار مورد موجود' : 'Choose existing supplier')
+                      : (isAr ? '+ مورد جديد' : '+ New supplier')}
+                  </button>
+                )}
+              </div>
             )}
+            {isReceipt && <SupplierReceiptStockFields isAr={isAr} inputClass={inputClass} onReady={setStockReady} />}
             {isReceipt ? (
               <>
                 <Field label={copy.receiptTotalEgp}>
@@ -481,7 +451,6 @@ export function SupplierEditor({
             <Field label={copy.notesOptional}>
               <textarea name="notes" className={inputClass} rows={2} maxLength={500} />
             </Field>
-            {isReceipt && <InventoryFields onReady={setStockReady} />}
             <BalancePreview
               previousBalance={previousBalance}
               amountPaid={amountPaid}

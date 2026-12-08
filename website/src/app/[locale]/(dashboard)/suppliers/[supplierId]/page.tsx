@@ -8,7 +8,6 @@ import { SupplierDetail } from '@/components/suppliers/SupplierDetail';
 import { PaySupplierModal, RecordSupplyModal } from '@/components/suppliers/SupplierModals';
 import { Link } from '@/i18n/routing';
 import { useSupplierResource } from '@/components/suppliers/useSupplierResource';
-import { useSupplierStockOptions } from '@/components/suppliers/useSupplierStockOptions';
 
 export default function SupplierPage() {
   const { supplierId } = useParams<{ supplierId: string }>();
@@ -19,7 +18,6 @@ export default function SupplierPage() {
   const { data: detail, loadError, refresh } = useSupplierResource(load);
   const [activeForm, setActiveForm] = useState<'supply' | 'payment' | null>(null);
   const suppliers = useMemo(() => detail ? [detail.supplier] : [], [detail]);
-  const { products, locations } = useSupplierStockOptions(activeForm === 'supply');
 
   function finish() {
     setActiveForm(null);
@@ -63,8 +61,6 @@ export default function SupplierPage() {
               currency={currency}
               suppliers={suppliers}
               initialSupplierId={supplierId}
-              products={products}
-              locations={locations}
               onClose={() => setActiveForm(null)}
               onSuccess={finish}
             />

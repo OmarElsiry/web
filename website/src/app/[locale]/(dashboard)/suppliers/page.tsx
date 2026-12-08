@@ -27,7 +27,6 @@ import {
 } from '@/components/suppliers/SupplierModals';
 import { Link } from '@/i18n/routing';
 import { useSupplierResource } from '@/components/suppliers/useSupplierResource';
-import { useSupplierStockOptions } from '@/components/suppliers/useSupplierStockOptions';
 import { SupplierPayablesLink, SupplierPaymentButton } from '@/components/suppliers/SupplierPaymentActions';
 
 function formatShortDate(iso: string | null, locale: string): string {
@@ -341,7 +340,6 @@ export default function SuppliersPage() {
   const [payTargetSupplier, setPayTargetSupplier] = useState<SupplierOverviewItem | null>(null);
   const [newSupplierModalOpen, setNewSupplierModalOpen] = useState(false);
 
-  const { products, locations } = useSupplierStockOptions(supplyModalOpen);
 
   const handleOpenNewSupply = useCallback((supplier?: SupplierOverviewItem) => {
     setSupplyTargetSupplierId(supplier?.id ?? null);
@@ -433,8 +431,6 @@ export default function SuppliersPage() {
           currency={currency}
           suppliers={overview.suppliers}
           initialSupplierId={supplyTargetSupplierId}
-          products={products}
-          locations={locations}
           onClose={() => setSupplyModalOpen(false)}
           onSuccess={() => {
             setSupplyModalOpen(false);

@@ -174,10 +174,8 @@ function SupplierList({
 }
 
 function DirectoryActions({
-  hasSuppliers,
   onEdit,
 }: {
-  hasSuppliers: boolean;
   onEdit: (edit: SupplierEdit) => void;
 }) {
   const copy = supplierCopy(useLocale());
@@ -187,11 +185,9 @@ function DirectoryActions({
       <button className={primaryClass} type="button" onClick={() => onEdit({ type: 'supplier' })}>
         <Plus aria-hidden size={16} /> {copy.addSupplier}
       </button>
-      {hasSuppliers && (
-        <button className={secondaryClass} type="button" onClick={() => onEdit({ type: 'receipt' })}>
-          <PackagePlus aria-hidden size={16} /> {copy.recordReceipt}
-        </button>
-      )}
+      <button className={secondaryClass} type="button" onClick={() => onEdit({ type: 'receipt' })}>
+        <PackagePlus aria-hidden size={16} /> {copy.recordReceipt}
+      </button>
     </div>
   );
 }
@@ -256,7 +252,7 @@ export function SupplierDirectory({ overview, payables = false }: { overview: Su
               amount={overview.totalOwedToSuppliers}
             />
           ) : (
-            <DirectoryActions hasSuppliers={overview.suppliers.length > 0} onEdit={setEdit} />
+            <DirectoryActions onEdit={setEdit} />
           )}
           {(!payables || overview.suppliersWithDebtCount > 0) && (
             <SearchField value={query} onChange={setQuery} label={copy.searchByNameOrPhone} />
@@ -353,13 +349,9 @@ export function SupplierReceipts({
       {saved && <SaveNotice text={copy.savedReceipt} />}
       {!overview || !receipts ? <LoadError /> : (
         <>
-          {overview.suppliers.length ? (
-            <button className={primaryClass} type="button" onClick={() => setEdit({ type: 'receipt' })}>
-              <PackagePlus aria-hidden size={16} /> {copy.recordReceipt}
-            </button>
-          ) : (
-            <Link href="/m/suppliers" className={primaryClass}><Plus aria-hidden size={16} />{copy.addSupplier}</Link>
-          )}
+          <button className={primaryClass} type="button" onClick={() => setEdit({ type: 'receipt' })}>
+            <PackagePlus aria-hidden size={16} /> {copy.recordReceipt}
+          </button>
           <SearchField value={query} onChange={setQuery} label={copy.searchSuppliersOrGoods} />
           {filtered?.length ? (
             <div className="grid gap-2 sm:grid-cols-2">
