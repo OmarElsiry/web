@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 
+export { isValidResetConfirmation } from './reset-confirmation';
+
 export const ALLOWED_RESET_ROLES = new Set(['ROOT', 'ADMIN']);
 
 const PASSCODE_SALT = 'zone-erp-reset-v1:';
@@ -31,16 +33,6 @@ export function verifyResetPasscode(
  */
 export function canUserRunSystemReset(role: string | null | undefined): boolean {
   return typeof role === 'string' && ALLOWED_RESET_ROLES.has(role.toUpperCase());
-}
-
-/**
- * Validates the explicit confirmation word typed by the user in Step 2.
- * Accepts Arabic "تصفير" or English "RESET" (case-insensitive).
- */
-export function isValidResetConfirmation(input: unknown): boolean {
-  if (typeof input !== 'string') return false;
-  const normalized = input.trim();
-  return normalized === 'تصفير' || normalized.toUpperCase() === 'RESET';
 }
 
 export interface SystemResetSummary {

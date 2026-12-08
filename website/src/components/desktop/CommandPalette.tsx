@@ -18,11 +18,13 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { downloadFileFromApi } from '@/components/ui/PrintExport';
+import { filterGuideItems, GUIDE_CATEGORIES, GUIDE_FAQ_ITEMS } from '@/lib/guide-content';
 
 export interface CommandPaletteItem {
   id: string;
   label: string;
   subtitle?: string;
+  context?: string;
   group: string;
   icon: React.ElementType;
   keywords?: string;
@@ -257,13 +259,31 @@ export const CommandPalette = memo(function CommandPalette({
   const filtered = useMemo(() => {
     const q = deferredQuery.trim().toLowerCase();
     if (!q) return allItems;
-    return allItems.filter(
+    const matches = allItems.filter(
       (item) =>
         item.label.toLowerCase().includes(q) ||
         (item.keywords && item.keywords.toLowerCase().includes(q)) ||
         (item.subtitle && item.subtitle.toLowerCase().includes(q)),
     );
-  }, [allItems, deferredQuery]);
+    const helpGroup = isAr ? 'دليل الاستخدام' : 'Help';
+    const helpTopics = filterGuideItems(GUIDE_FAQ_ITEMS, 'all', q).map((topic): CommandPaletteItem => {
+      const category = GUIDE_CATEGORIES.find(({ id }) => id === topic.category);
+      const categoryLabel = isAr ? category?.labelAr : category?.labelEn;
+
+      return {
+        id: `help:${topic.id}`,
+        label: isAr ? topic.questionAr : topic.questionEn,
+        context: categoryLabel ? `${helpGroup} › ${categoryLabel}` : helpGroup,
+        group: helpGroup,
+        icon: HelpCircle,
+        onSelect: () => {
+          onClose();
+          onNavigate(`/guide?topic=${topic.id}`);
+        },
+      };
+    });
+    return [...matches, ...helpTopics];
+  }, [allItems, deferredQuery, isAr, onClose, onNavigate]);
 
   const clampedIdx = filtered.length === 0 ? 0 : Math.min(activeIdx, filtered.length - 1);
 
@@ -313,15 +333,15 @@ export const CommandPalette = memo(function CommandPalette({
             ref={inputRef}
             type="text"
             value={query}
-            aria-label={isAr ? 'ابحث عن شاشة أو إجراء' : 'Search screens and actions'}
+            aria-label={isAr ? 'ابحث عن شاشة أو إجراء أو موضوع مساعدة' : 'Search screens, actions, and help topics'}
             onChange={(e) => {
               setQuery(e.target.value);
               setActiveIdx(0);
             }}
             placeholder={
               isAr
-                ? 'ابحث عن شاشة، تقرير، أو إجراء سريع...'
-                : 'Jump to a screen, report, or action...'
+                ? 'ابحث عن شاشة أو إجراء أو موضوع مساعدة…'
+                : 'Search screens, actions, and help topics…'
             }
             className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
           />
@@ -338,7 +358,7 @@ export const CommandPalette = memo(function CommandPalette({
         <div className="max-h-[55vh] overflow-y-auto p-2 space-y-1">
           {filtered.length === 0 ? (
             <div className="py-10 text-center text-sm text-muted-foreground">
-              {isAr ? 'لا توجد نتائج مطابقة.' : 'No matching screens or actions.'}
+              {isAr ? 'لا توجد نتائج مطابقة.' : 'No matching results.'}
             </div>
           ) : (
             filtered.map((item, idx) => {
@@ -376,6 +396,9 @@ export const CommandPalette = memo(function CommandPalette({
                       </span>
                       <div className="min-w-0">
                         <p className="text-sm font-semibold truncate">{item.label}</p>
+                        {item.context && (
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.context}</p>
+                        )}
                       </div>
                     </div>
                     <ActionArrow

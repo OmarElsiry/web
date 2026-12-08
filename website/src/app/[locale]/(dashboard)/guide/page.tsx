@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useLocale } from 'next-intl';
+import { useSearchParams } from 'next/navigation';
 import {
   BookOpen,
   ChevronDown,
@@ -98,7 +99,7 @@ function GuideAccordionCard({
         aria-expanded={isOpen}
         aria-controls={`guide-steps-${item.id}`}
         onClick={() => onToggle(item.id)}
-        className="w-full px-4 sm:px-5 py-3.5 sm:py-4 flex items-start justify-between gap-3 text-start cursor-pointer"
+        className="w-full px-4 sm:px-5 py-3.5 sm:py-4 flex items-start justify-between gap-3 text-start cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
       >
         <div className="min-w-0 space-y-1">
           <h3 className="text-sm sm:text-[15px] font-bold text-foreground leading-snug">
@@ -360,6 +361,7 @@ function GuideTopicGroup({ category, items, isAr, expanded, openIds, onToggleGro
 export default function SystemGuidePage() {
   const locale = useLocale();
   const pathname = usePathname();
+  const requestedTopicId = useSearchParams().get('topic');
   const isAr = locale === 'ar';
 
   const [category, setCategory] = useState<GuideCategoryId>('all');
@@ -373,6 +375,7 @@ export default function SystemGuidePage() {
   const visibleClosedGroups = searching ? closedSearchGroups : closedGroups;
   const setVisibleClosedGroups = searching ? setClosedSearchGroups : setClosedGroups;
   const [lightboxShot, setLightboxShot] = useState<GuideScreenshot | null>(null);
+  const [linkedTopic, setLinkedTopic] = useState<{ id: string } | null>(null);
 
   const filteredItems = useMemo(
     () => filterGuideItems(GUIDE_FAQ_ITEMS, category, query),
@@ -440,16 +443,35 @@ export default function SystemGuidePage() {
   const handleCloseLightbox = useCallback(() => setLightboxShot(null), []);
   useEffect(() => {
     function revealLinkedTopic() {
-      const topic = GUIDE_FAQ_ITEMS.find((item) => `#${item.id}` === window.location.hash);
-      if (!topic) return;
+      const topicId = window.location.hash.slice(1) || requestedTopicId;
+      const topic = GUIDE_FAQ_ITEMS.find((item) => item.id === topicId);
+      if (!topic) {
+        setLinkedTopic(null);
+        return;
+      }
+      setQuery('');
+      setCategory('all');
+      setClosedGroups((previous) => {
+        if (!previous.has(topic.category)) return previous;
+        const next = new Set(previous);
+        next.delete(topic.category);
+        return next;
+      });
       setOpenIds((previous) => new Set([...previous, topic.id]));
-      requestAnimationFrame(() => document.getElementById(topic.id)?.scrollIntoView({ block: 'start' }));
+      setLinkedTopic({ id: topic.id });
     }
 
     revealLinkedTopic();
     window.addEventListener('hashchange', revealLinkedTopic);
     return () => window.removeEventListener('hashchange', revealLinkedTopic);
-  }, [pathname]);
+  }, [pathname, requestedTopicId]);
+
+  useEffect(() => {
+    if (!linkedTopic) return;
+    const article = document.getElementById(linkedTopic.id);
+    article?.querySelector('button')?.focus({ preventScroll: true });
+    article?.scrollIntoView({ block: 'start' });
+  }, [linkedTopic]);
 
 
   return (

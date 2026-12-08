@@ -48,6 +48,10 @@ test('filterGuideItems filters by category and Arabic/English search queries', (
 
   const noMatch = filterGuideItems(GUIDE_FAQ_ITEMS, 'inventory', 'xyznonexistent');
   assert.equal(noMatch.length, 0);
+
+  for (const query of ['استايل', 'style']) {
+    assert.equal(filterGuideItems(GUIDE_FAQ_ITEMS, 'all', query)[0]?.id, 'appearance');
+  }
 });
 
 

@@ -1,3 +1,5 @@
+import { RESET_CONFIRMATION_WORD } from './reset-confirmation';
+
 export type GuideCategoryId =
   | 'all'
   | 'getting-started'
@@ -52,6 +54,25 @@ export const GUIDE_CATEGORIES: GuideCategoryMeta[] = [
 ];
 
 export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
+  {
+    id: 'appearance',
+    category: 'getting-started',
+    questionAr: 'إزاي أغيّر المظهر أو الاستايل؟',
+    questionEn: 'How do I change the appearance or theme?',
+    summaryAr: 'بدّل بين الوضع الفاتح والليلي من أيقونة الشمس أو القمر.',
+    summaryEn: 'Switch between light and dark mode using the sun or moon icon.',
+    stepsAr: [
+      'دور على أيقونة الشمس أو القمر في الشريط العلوي.',
+      'اضغط عليها للتبديل بين الوضع الفاتح والليلي.',
+      'تقدر كمان تفتح البحث السريع بـ Ctrl + K وتبحث عن «الوضع الليلي» أو «الوضع الفاتح».',
+    ],
+    stepsEn: [
+      'Find the sun or moon icon in the top bar.',
+      'Select it to switch between light and dark mode.',
+      'You can also open Quick Search with Ctrl + K and search for Light or Dark Theme.',
+    ],
+    keywords: 'appearance style styles theme dark mode light mode color scheme مظهر شكل ستايل استايل ثيم الوان',
+  },
   {
     id: 'login-and-dashboard',
     category: 'getting-started',
@@ -516,13 +537,13 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     stepsAr: [
       'من «الإدارة»، افتح «الفريق» وانزل لقسم «صيانة بيانات النظام».',
       'اضغط «تصفير بيانات التشغيل» واكتب رمز أمان التصفير اللي أعدّه مسؤول النشر.',
-      'راجع البيانات الموضحة في شاشة التأكيد، واكتب «تصفير»، ثم اضغط «تصفير جميع البيانات الآن».',
+      `راجع البيانات الموضحة في شاشة التأكيد، واكتب ${RESET_CONFIRMATION_WORD}، ثم اضغط «تصفير جميع البيانات الآن».`,
       'راجع نتيجة التصفير وعدد حسابات الفريق المحفوظة. بيتسجّل إجراء التصفير نفسه في سجل النشاط.',
     ],
     stepsEn: [
       'In Management, open Team and scroll to System data maintenance.',
       'Select Reset operational data and enter the reset security code configured by your deployment administrator.',
-      'Review the data listed for deletion, type RESET, and select Reset All Data Now.',
+      `Review the data listed for deletion, type ${RESET_CONFIRMATION_WORD}, and select Reset All Data Now.`,
       'Review the result and preserved staff account count. A new audit entry records the reset.',
     ],
     keywords: 'reset wipe operational business data accounts permissions تصفير مسح بيانات تشغيل تهيئة اعضاء اكونتات صلاحيات',
@@ -542,8 +563,8 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
       },
       {
         step: 3, src: '/guide/reset-data-3-en.webp', srcAr: '/guide/reset-data-3-ar.webp',
-        captionAr: '٣ — راجع البيانات المطلوب تصفيرها، واكتب «تصفير»، ثم أكّد.',
-        captionEn: '3 — Review the data listed for deletion, type RESET, then confirm.',
+        captionAr: `٣ — راجع البيانات المطلوب تصفيرها، واكتب ${RESET_CONFIRMATION_WORD}، ثم أكّد.`,
+        captionEn: `3 — Review the data listed for deletion, type ${RESET_CONFIRMATION_WORD}, then confirm.`,
       },
     ],
   },
@@ -553,22 +574,22 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     questionAr: 'كيف أثبّت تطبيق الأندرويد وأستخدم التحديث التلقائي من داخل التطبيق؟',
     questionEn: 'How do I install the Android APK and use built-in in-app Auto-Updates?',
     summaryAr:
-      'حمّل التطبيق من الموقع وثبّته مرة واحدة، وبعدها سيخبرك التطبيق تلقائياً بأي إصدار جديد ويحمّله ويثبّته من داخله.',
+      'تحديثات واجهة الموبايل بتظهر عند فتح التطبيق أو إعادة تحميله. تحديث ملف APK نفسه يحتاج إصدار جديد بنفس توقيع النسخة المثبّتة.',
     summaryEn:
-      'Download the APK once from the website; afterwards, the app automatically checks for new releases and installs updates directly inside the app.',
+      'Mobile interface changes load when you open or refresh the app. Updating the APK itself requires a new build signed with the same key as the installed copy.',
     stepsAr: [
       'للتثبيت لأول مرة: افتح الموقع من هاتف الأندرويد واضغط زر «تحميل Android APK» من القائمة الجانبية أو صفحة الدخول ثم ثبّت الملف.',
-      'عند صدور إصدار جديد ستظهر لك نافذة «تحديث جديد متاح» تلقائياً داخل التطبيق مع تفاصيل التحديث.',
-      'يمكنك أيضاً الفحص اليدوي في أي وقت من زر «التحقق من التحديثات» أسفل القائمة الجانبية.',
+      'الـAPK اللي بيفتح الموقع فيه تنبيه تلقائي لما يتوفر إصدار جديد. تقدر تفحص يدويًا من «التحقق من التحديثات» أسفل القائمة الجانبية.',
+      'لو الـAPK بيفتح واجهة الموبايل المخصّصة، تغييرات الواجهة بتنزل مع إعادة فتح التطبيق. تثبيت إصدار APK جديد يتم من ملف التثبيت.',
       'اضغط «تحديث الآن»؛ إذا طلب أندرويد السماح بتثبيت التطبيقات من هذا المصدر ففعّل الإذن مرة واحدة ثم عُد واضغط «تحديث الآن».',
-      'سيقوم التطبيق بتحميل التحديث والتحقق من سلامته وفتح شاشة التثبيت مباشرة دون فقدان بياناتك أو تسجيل خروجك.',
+      'في شاشة تثبيت أندرويد، اضغط «تحديث». أندرويد يسمح بالتحديث فوق النسخة الحالية لما يكون توقيع الإصدار الجديد مطابق.',
     ],
     stepsEn: [
       'First-time install: open the website on Android, tap Download Android APK from the sidebar or login screen, and install.',
-      'Whenever a new release is published, an Update Available dialog appears automatically inside the app with release notes.',
-      'You can also check manually anytime via Check for Updates in the sidebar footer.',
+      'The APK that opens the website checks for new builds automatically. You can also choose Check for Updates in the sidebar footer.',
+      'If the APK opens the dedicated mobile interface, your web changes load on reopening the app. Use the APK installer for new Android builds.',
       'Tap Update Now; if Android prompts for "Install unknown apps" permission, grant it once and return to complete installation.',
-      'The app downloads, verifies SHA-256 integrity, and launches the Android installer seamlessly without wiping your session.',
+      'Choose Update in the Android installer. Android accepts an in-place update when the new build matches the installed copy’s signing key.',
     ],
     tipAr: 'التطبيق مزوّد بمساحة علوية آمنة تمنع تداخل الساعة وأيقونات الشبكة مع زر القائمة على كل أجهزة أندرويد.',
     tipEn: 'The app includes a clean top safe-area inset so status-bar icons never overlap the menu button.',

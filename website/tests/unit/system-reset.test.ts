@@ -30,11 +30,12 @@ test('canUserRunSystemReset restricts execution to ROOT and ADMIN only', () => {
   assert.equal(canUserRunSystemReset(undefined), false);
 });
 
-test('isValidResetConfirmation accepts Arabic and English reset phrases only', () => {
-  assert.equal(isValidResetConfirmation('تصفير'), true);
-  assert.equal(isValidResetConfirmation('  تصفير  '), true);
+test('isValidResetConfirmation accepts the same RESET word in every locale', () => {
+  assert.equal(isValidResetConfirmation('تصفير'), false);
+  assert.equal(isValidResetConfirmation('ريسيت'), false);
   assert.equal(isValidResetConfirmation('RESET'), true);
   assert.equal(isValidResetConfirmation('reset'), true);
+  assert.equal(isValidResetConfirmation('  RESET  '), true);
 
   assert.equal(isValidResetConfirmation('delete'), false);
   assert.equal(isValidResetConfirmation('100100'), false);

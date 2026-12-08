@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Lock,
   ShieldCheck,
@@ -17,6 +17,7 @@ import {
   type SystemResetErrorCode,
 } from '@/app/actions/system-reset';
 import { mobileCache } from '@/lib/mobile-cache';
+import { isValidResetConfirmation, RESET_CONFIRMATION_WORD } from '@/lib/reset-confirmation';
 import type { SystemResetSummary } from '@/lib/system-reset';
 
 interface SystemResetModalProps {
@@ -48,8 +49,8 @@ function resolveErrorMessage(
         : `Too many failed attempts. Please wait ${retryAfterSeconds ?? 60}s.`;
     case 'INVALID_CONFIRMATION':
       return isAr
-        ? 'يرجى كتابة كلمة "تصفير" أو "RESET" بشكل صحيح للتأكيد.'
-        : 'Please type "RESET" or "تصفير" exactly to confirm.';
+        ? `يرجى كتابة ${RESET_CONFIRMATION_WORD} للتأكيد.`
+        : `Type ${RESET_CONFIRMATION_WORD} to confirm.`;
     case 'UNAUTHORIZED':
     case 'FORBIDDEN':
       return isAr
@@ -209,15 +210,9 @@ function ConfirmResetStepForm({
           htmlFor="system-reset-confirm-phrase"
           className="block text-[11px] font-bold text-foreground"
         >
-          {isAr ? (
-            <>
-              اكتب كلمة <span className="font-black text-red-600">تصفير</span> للتأكيد:
-            </>
-          ) : (
-            <>
-              Type <span className="font-black text-red-600">RESET</span> to confirm:
-            </>
-          )}
+          {isAr ? 'اكتب ' : 'Type '}
+          <bdi className="font-black text-red-600">{RESET_CONFIRMATION_WORD}</bdi>
+          {isAr ? ' للتأكيد' : ' to confirm'}
         </label>
         <input
           id="system-reset-confirm-phrase"
@@ -226,7 +221,9 @@ function ConfirmResetStepForm({
           autoComplete="off"
           value={confirmationText}
           onChange={onConfirmationChange}
-          placeholder={isAr ? 'تصفير' : 'RESET'}
+          placeholder={RESET_CONFIRMATION_WORD}
+          dir="ltr"
+          spellCheck={false}
           className="w-full h-10 px-3.5 rounded-xl bg-secondary/40 border border-border text-sm font-bold outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/20"
         />
       </div>
@@ -377,10 +374,7 @@ export function SystemResetModal({
     [passcode, submitting, isAr],
   );
 
-  const isConfirmationReady = useMemo(() => {
-    const clean = confirmationText.trim();
-    return clean === 'تصفير' || clean.toUpperCase() === 'RESET';
-  }, [confirmationText]);
+  const isConfirmationReady = isValidResetConfirmation(confirmationText);
 
   const handleExecuteReset = useCallback(
     async (e: React.FormEvent<HTMLFormElement>) => {
