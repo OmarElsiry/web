@@ -51,6 +51,13 @@ BEGIN
 END $$;
 DROP TABLE auth.memberships;
 
+CREATE TABLE public."CustomerPayment" (
+  id text PRIMARY KEY,
+  "customerId" text REFERENCES public."Customer"(id),
+  "userId" text REFERENCES public."User"(id)
+);
+INSERT INTO public."CustomerPayment" VALUES ('legacy-payment', 'reset-parent', 'reset-admin');
+
 -- A failure after TRUNCATE must roll back even the tables already cleared.
 ALTER TABLE public."AuditLog" ADD CONSTRAINT reject_reset_entry CHECK (action <> 'SYSTEM_DATA_RESET');
 DO $$
@@ -72,10 +79,11 @@ DO $$
 DECLARE result jsonb;
 BEGIN
   result := public.reset_business_data('reset-admin');
-  IF (result->>'totalDeleted')::int <> 4 OR (result->>'preservedUsersCount')::int <> 2 THEN
+  IF (result->>'totalDeleted')::int <> 5 OR (result->>'preservedUsersCount')::int <> 2 THEN
     RAISE EXCEPTION 'Unexpected reset summary: %', result;
   END IF;
   IF EXISTS (TABLE public."Supplier") OR EXISTS (TABLE public."Customer")
+     OR EXISTS (TABLE public."CustomerPayment")
      OR (SELECT array_agg(action) FROM public."AuditLog") IS DISTINCT FROM ARRAY['SYSTEM_DATA_RESET'] THEN
     RAISE EXCEPTION 'Operational records remained after reset';
   END IF;

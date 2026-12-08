@@ -9,7 +9,7 @@ SET lock_timeout = '5s'
 AS $$
 DECLARE
   -- This allowlist is shared by the count and truncate statements.
-  business_tables constant text[] := ARRAY[
+  business_tables text[] := ARRAY[
     'AuditLog', 'Category', 'Customer', 'CustomerGroup', 'Expense', 'Inventory',
     'Invoice', 'InvoiceItem', 'Location', 'Product', 'Refund', 'RefundItem',
     'Supplier', 'Transaction', 'TransactionItem'
@@ -28,7 +28,12 @@ BEGIN
     RAISE EXCEPTION 'Reset requires an administrator' USING ERRCODE = '42501';
   END IF;
 
-  SELECT string_agg(format('public.%I', name), ', ')
+  -- Some installations retain the legacy customer payments table.
+  IF to_regclass('public."CustomerPayment"') IS NOT NULL THEN
+    business_tables := array_append(business_tables, 'CustomerPayment');
+  END IF;
+
+  SELECT string_agg(format('public.%I', name), ', ' ORDER BY name)
     INTO tables_sql FROM unnest(business_tables) AS name;
   EXECUTE 'LOCK TABLE ' || tables_sql || ' IN ACCESS EXCLUSIVE MODE';
 
