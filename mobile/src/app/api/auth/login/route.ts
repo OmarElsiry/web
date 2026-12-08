@@ -5,6 +5,8 @@ import {
   type AuthCookieOptionsInput,
   isHttpsRequest,
   resolveAuthCookieOptions,
+  resolveSessionCookieOptions,
+  TEMPORARY_SESSION_COOKIE,
   verifySameOriginRequest,
 } from '@/lib/supabase/cookie-options';
 import { checkAuthRateLimit, loginPayloadSchema } from '@/lib/security';
@@ -103,9 +105,15 @@ export async function POST(request: NextRequest) {
     );
 
     const isHttps = isHttpsRequest(request);
+    const { rememberDevice } = parsed.data;
     cookiesToApply.forEach(({ name, value, options }) => {
-      response.cookies.set(name, value, resolveAuthCookieOptions(isHttps, options));
+      response.cookies.set(name, value, resolveSessionCookieOptions(isHttps, options, rememberDevice));
     });
+    response.cookies.set(
+      TEMPORARY_SESSION_COOKIE,
+      rememberDevice ? '' : '1',
+      resolveAuthCookieOptions(isHttps, { path: '/', maxAge: rememberDevice ? 0 : undefined }),
+    );
 
     return response;
   } catch {

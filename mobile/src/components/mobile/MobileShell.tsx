@@ -22,6 +22,7 @@ import { DEFAULT_PERMISSIONS } from '@/lib/permissions';
 import { buildMobileNavModel, type MobileNavTab } from '@/lib/mobile-erp';
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import { useMobileTheme } from './ThemeProvider';
+import { useMobileToast } from './ToastProvider';
 import { OfflineIndicator } from './PWAControls';
 import { useViewportLock } from '@/hooks/useViewportLock';
 
@@ -127,6 +128,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggleTheme } = useMobileTheme();
+  const { showToast } = useMobileToast();
 
   const cachedUser = mobileCache.peek<MobileUser>('shell:user');
   const [user, setUser] = useState<MobileUser | null>(cachedUser ?? null);
@@ -186,17 +188,23 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
   }, [user, permissions]);
 
   const signOut = useCallback(async () => {
-    mobileCache.clear();
     try {
-      await fetch('/api/auth/logout', {
+      const response = await fetch('/api/auth/logout', {
         method: 'POST',
         headers: { 'X-Requested-With': 'XMLHttpRequest' },
         credentials: 'same-origin',
       });
-    } finally {
+      if (!response.ok) throw new Error('Sign out failed');
+
+      mobileCache.clear();
       window.location.assign(`/${locale}/m/login`);
+    } catch {
+      showToast(
+        isAr ? 'تعذّر تسجيل الخروج. حاول مرة أخرى.' : 'Unable to sign out. Please try again.',
+        'error',
+      );
     }
-  }, [locale]);
+  }, [isAr, locale, showToast]);
 
   const handleToggleLocale = useCallback(() => {
     const nextLocale = locale === 'ar' ? 'en' : 'ar';

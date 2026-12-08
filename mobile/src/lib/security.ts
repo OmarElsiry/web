@@ -123,6 +123,7 @@ export function checkAuthRateLimit(request: Request) {
 export const loginPayloadSchema = z.object({
   email: z.string().trim().email('Please enter a valid email address.').max(254),
   password: z.string().min(1, 'Password is required.').max(256),
+  rememberDevice: z.boolean().default(true),
 });
 
 /**

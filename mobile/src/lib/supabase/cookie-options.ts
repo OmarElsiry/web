@@ -10,6 +10,9 @@ export interface AuthCookieOptionsInput {
   priority?: 'low' | 'medium' | 'high';
 }
 
+export const TEMPORARY_SESSION_COOKIE = 'zone_mobile_temporary_session';
+const REMEMBERED_SESSION_MAX_AGE = 30 * 24 * 60 * 60;
+
 function parseForwardedProto(headers: Headers): string | null {
   const xProto = headers.get('x-forwarded-proto');
   if (xProto) {
@@ -130,6 +133,25 @@ export function resolveAuthCookieOptions<T extends AuthCookieOptionsInput>(
     sameSite: 'lax',
     secure: false,
   };
+}
+
+export function resolveSessionCookieOptions(
+  isHttps: boolean,
+  options: AuthCookieOptionsInput | undefined,
+  rememberDevice: boolean,
+) {
+  const resolved = resolveAuthCookieOptions(isHttps, options);
+
+  // Supabase uses Max-Age=0 to delete obsolete chunks and clear the session.
+  if (resolved.maxAge === 0) return resolved;
+
+  delete resolved.expires;
+  if (rememberDevice) {
+    resolved.maxAge = REMEMBERED_SESSION_MAX_AGE;
+  } else {
+    delete resolved.maxAge;
+  }
+  return resolved;
 }
 
 /**

@@ -9,6 +9,7 @@ import { MobileThemeProvider, useMobileTheme } from '@/components/mobile/ThemePr
 async function authenticateMobileLogin(
   email: string,
   password: string,
+  rememberDevice: boolean,
   isAr: boolean,
 ): Promise<{ ok: true } | { ok: false; error: string; cookiesBlocked: boolean }> {
   const response = await fetch('/api/auth/login', {
@@ -18,7 +19,7 @@ async function authenticateMobileLogin(
       'X-Requested-With': 'XMLHttpRequest',
     },
     credentials: 'same-origin',
-    body: JSON.stringify({ email: email.trim(), password }),
+    body: JSON.stringify({ email: email.trim(), password, rememberDevice }),
   });
 
   const payload = (await response.json().catch(() => null)) as {
@@ -127,6 +128,7 @@ function getLoginCopy(isAr: boolean, showPassword: boolean) {
         ? 'إظهار كلمة المرور'
         : 'Show password',
     submitLabel: isAr ? 'تسجيل الدخول' : 'Sign In',
+    rememberDeviceLabel: isAr ? 'البقاء مسجّل الدخول على هذا الجهاز' : 'Keep me signed in on this device',
     networkError: isAr
       ? 'حدث خطأ في الاتصال بالخادم. حاول مرة أخرى.'
       : 'Network error while signing in. Please try again.',
@@ -163,8 +165,6 @@ function MobileLoginContent() {
   const router = useRouter();
   const { theme, toggleTheme } = useMobileTheme();
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -175,13 +175,19 @@ function MobileLoginContent() {
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
+    const form = new FormData(e.currentTarget);
 
     setError(null);
     setCookiesBlocked(false);
     setPending(true);
 
     try {
-      const result = await authenticateMobileLogin(email, password, isAr);
+      const result = await authenticateMobileLogin(
+        String(form.get('email') ?? ''),
+        String(form.get('password') ?? ''),
+        form.has('rememberDevice'),
+        isAr,
+      );
       if (!result.ok) {
         setCookiesBlocked(result.cookiesBlocked);
         setError(result.error);
@@ -256,10 +262,8 @@ function MobileLoginContent() {
               name="email"
               type="email"
               dir="ltr"
-              autoComplete="email"
+              autoComplete="username"
               required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
               placeholder="name@zone.erp"
               className="w-full h-12 px-4 rounded-2xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
             />
@@ -283,8 +287,6 @@ function MobileLoginContent() {
                 dir="ltr"
                 autoComplete="current-password"
                 required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 className="flex-1 min-w-0 h-full px-4 bg-transparent text-sm text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 outline-none"
               />
@@ -298,6 +300,11 @@ function MobileLoginContent() {
               </button>
             </div>
           </div>
+
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm font-medium text-neutral-800 dark:text-neutral-200">
+            <input type="checkbox" name="rememberDevice" className="size-4 accent-[#EA580C]" />
+            {copy.rememberDeviceLabel}
+          </label>
 
           <button
             type="submit"

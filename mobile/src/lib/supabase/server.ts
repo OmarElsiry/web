@@ -4,13 +4,14 @@ import { cookies, headers } from 'next/headers';
 import { ConfigurationError } from '../errors';
 import { getSupabaseConfig } from './config';
 import {
-  type AuthCookieOptionsInput,
   isHttpsRequest,
-  resolveAuthCookieOptions,
+  resolveSessionCookieOptions,
+  TEMPORARY_SESSION_COOKIE,
 } from './cookie-options';
 
 export async function createClient() {
   const cookieStore = await cookies();
+  const rememberDevice = !cookieStore.has(TEMPORARY_SESSION_COOKIE);
   let isHttps = false;
   try {
     const hdrs = await headers();
@@ -37,7 +38,7 @@ export async function createClient() {
             cookieStore.set(
               name,
               value,
-              resolveAuthCookieOptions(isHttps, options as AuthCookieOptionsInput | undefined),
+              resolveSessionCookieOptions(isHttps, options, rememberDevice),
             ),
           );
         } catch {

@@ -7,7 +7,8 @@ import {
   type AuthCookieOptionsInput,
   buildExternalRedirectUrl,
   isHttpsRequest,
-  resolveAuthCookieOptions,
+  resolveSessionCookieOptions,
+  TEMPORARY_SESSION_COOKIE,
 } from './lib/supabase/cookie-options';
 
 const handleI18nRouting = createIntlMiddleware(routing);
@@ -65,18 +66,19 @@ export async function middleware(request: NextRequest) {
   const isServerAction =
     request.method === 'POST' && request.headers.has('next-action');
 
-  const baseResponse = isServerAction
+  const routeRequest = () => isServerAction
     ? buildServerActionResponse(request)
     : handleI18nRouting(request);
   const cfg = getSupabaseConfig();
 
   // If Supabase credentials are not yet configured, return routing response safely
   if (!cfg.url || !(cfg.anonKey || cfg.serviceRoleKey)) {
-    return baseResponse;
+    return routeRequest();
   }
 
-  let supabaseResponse = baseResponse;
   const isHttps = isHttpsRequest(request);
+  const rememberDevice = !request.cookies.has(TEMPORARY_SESSION_COOKIE);
+  const authCookies = new Map<string, { value: string; options: AuthCookieOptionsInput }>();
 
   const supabase = createServerClient(cfg.url, (cfg.anonKey || cfg.serviceRoleKey)!, {
     cookies: {
@@ -84,18 +86,17 @@ export async function middleware(request: NextRequest) {
         return request.cookies.getAll();
       },
       setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        supabaseResponse = isServerAction
-          ? buildServerActionResponse(request)
-          : NextResponse.next({ request });
-        baseResponse.headers.forEach((v, k) => supabaseResponse.headers.set(k, v));
-        cookiesToSet.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(
-            name,
+        cookiesToSet.forEach(({ name, value, options }) => {
+          if (options.maxAge === 0) {
+            request.cookies.delete(name);
+          } else {
+            request.cookies.set(name, value);
+          }
+          authCookies.set(name, {
             value,
-            resolveAuthCookieOptions(isHttps, options as AuthCookieOptionsInput | undefined),
-          ),
-        );
+            options: resolveSessionCookieOptions(isHttps, options, rememberDevice),
+          });
+        });
       },
     },
   });
@@ -110,18 +111,16 @@ export async function middleware(request: NextRequest) {
 
   // Never send a raw HTTP 307 redirect to a Next.js Server Action POST;
   // Server Actions use Next.js RSC action protocol and handle auth internally.
-  if (isServerAction) {
-    return supabaseResponse;
+  const redirectTarget = isServerAction ? null : resolveAuthRedirectPath(request, Boolean(user));
+  const response = redirectTarget
+    ? NextResponse.redirect(buildExternalRedirectUrl(request, redirectTarget))
+    : routeRequest();
+  authCookies.forEach(({ value, options }, name) => response.cookies.set(name, value, options));
+  if (redirectTarget || user || authCookies.size > 0) {
+    response.headers.set('Cache-Control', 'private, no-store');
   }
 
-  const redirectTarget = resolveAuthRedirectPath(request, Boolean(user));
-  if (redirectTarget) {
-    const res = NextResponse.redirect(buildExternalRedirectUrl(request, redirectTarget));
-    res.headers.set('Cache-Control', 'no-store');
-    return res;
-  }
-
-  return supabaseResponse;
+  return response;
 }
 
 export const config = {

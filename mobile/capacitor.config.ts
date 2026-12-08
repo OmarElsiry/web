@@ -4,7 +4,7 @@
  * Points the Android APK shell directly at the live production ZONE ERP
  * deployment over HTTPS, with a bundled offline fallback screen.
  */
-const serverUrl = process.env.CAPACITOR_SERVER_URL || 'https://stash-re.vercel.app/ar/dashboard';
+const serverUrl = process.env.CAPACITOR_SERVER_URL || 'https://web-mobile-sepia-tau.vercel.app/ar/m';
 
 const config = {
   appId: 'com.zone.erp.android',

@@ -5,6 +5,8 @@ import {
   type AuthCookieOptionsInput,
   isHttpsRequest,
   resolveAuthCookieOptions,
+  resolveSessionCookieOptions,
+  TEMPORARY_SESSION_COOKIE,
   verifySameOriginRequest,
 } from '@/lib/supabase/cookie-options';
 
@@ -19,11 +21,12 @@ export async function POST(request: NextRequest) {
   }
 
   const cfg = getSupabaseConfig();
+  const unavailable = () => NextResponse.json(
+    { error: 'Unable to sign out. Please try again.' },
+    { status: 503, headers: { 'Cache-Control': 'no-store' } },
+  );
   if (!cfg.url || !(cfg.anonKey || cfg.serviceRoleKey)) {
-    return NextResponse.json(
-      { success: true },
-      { status: 200, headers: { 'Cache-Control': 'no-store' } },
-    );
+    return unavailable();
   }
 
   const cookiesToApply: Array<{
@@ -49,21 +52,31 @@ export async function POST(request: NextRequest) {
     },
   });
 
+  let success = false;
   try {
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    success = !error;
   } catch {
-    // Still clear client auth cookies even if upstream session was already revoked.
+    // Forward any cookie changes made while attempting to revoke the session.
   }
 
-  const response = NextResponse.json(
-    { success: true },
+  const response = success ? NextResponse.json(
+    { success },
     { status: 200, headers: { 'Cache-Control': 'no-store' } },
-  );
+  ) : unavailable();
 
   const isHttps = isHttpsRequest(request);
+  const rememberDevice = !request.cookies.has(TEMPORARY_SESSION_COOKIE);
   cookiesToApply.forEach(({ name, value, options }) => {
-    response.cookies.set(name, value, resolveAuthCookieOptions(isHttps, options));
+    response.cookies.set(name, value, resolveSessionCookieOptions(isHttps, options, rememberDevice));
   });
+  if (success) {
+    response.cookies.set(
+      TEMPORARY_SESSION_COOKIE,
+      '',
+      resolveAuthCookieOptions(isHttps, { path: '/', maxAge: 0 }),
+    );
+  }
 
   return response;
 }
