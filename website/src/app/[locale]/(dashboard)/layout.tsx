@@ -104,6 +104,7 @@ const INVENTORY_ROUTES = new Set([
   '/stocktake',
   '/movements',
   '/incoming',
+  '/suppliers',
 ]);
 const MANAGEMENT_ROUTES = new Set(['/logs', '/users']);
 
@@ -996,3 +997,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     </div>
   );
 }
+
+export type DashboardLayoutProps = {
+  children: React.ReactNode;
+};
+
