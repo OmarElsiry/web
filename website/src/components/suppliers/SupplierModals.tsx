@@ -765,6 +765,7 @@ export function PaySupplierModal({
 }) {
   const [payFullBalance, setPayFullBalance] = useState(false);
   const [amountInput, setAmountInput] = useState('');
+  const [updatedBalance, setUpdatedBalance] = useState<number>();
   const [method, setMethod] = useState<PaymentMethod>('CASH');
   const [paymentDate, setPaymentDate] = useState('');
   const [notes, setNotes] = useState('');
@@ -772,7 +773,7 @@ export function PaySupplierModal({
   const [error, setError] = useState<string | null>(null);
   const getRequestId = useSupplierRequestId();
 
-  const currentBalance = supplier?.balance ?? 0;
+  const currentBalance = updatedBalance ?? supplier?.balance ?? 0;
   const effectiveAmount = payFullBalance
     ? currentBalance
     : roundCurrency(Number(amountInput) || 0);
@@ -808,6 +809,11 @@ export function PaySupplierModal({
         const res = await recordSupplierPaymentAction({ ...input, requestId: getRequestId(input) });
 
         if (!res.success) {
+          if (res.code === 'balance_changed') {
+            setUpdatedBalance(res.currentBalance);
+            setPayFullBalance(false);
+            setAmountInput('');
+          }
           setError(isAr ? res.error : res.errorEn);
           return;
         }
@@ -875,6 +881,7 @@ export function PaySupplierModal({
                 type="checkbox"
                 data-testid="pay-supplier-full-checkbox"
                 checked={payFullBalance}
+                disabled={currentBalance <= 0}
                 onChange={(e) => handleTogglePayFull(e.target.checked)}
                 className="h-4 w-4 rounded border-border text-primary"
               />
@@ -898,7 +905,7 @@ export function PaySupplierModal({
                 min="0.01"
                 max={currentBalance}
                 required
-                disabled={payFullBalance}
+                disabled={payFullBalance || currentBalance <= 0}
                 id="pay-supplier-amount-input"
                 data-testid="pay-supplier-amount-input"
                 value={payFullBalance ? String(currentBalance) : amountInput}

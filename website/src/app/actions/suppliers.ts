@@ -49,7 +49,10 @@ export interface SupplierDetailPayload {
   totals: SupplierSummaryTotals;
 }
 
-type SupplierError = { success: false; error: string; errorEn: string };
+type SupplierError = { success: false; error: string; errorEn: string } & (
+  | { code?: undefined; currentBalance?: undefined }
+  | { code: 'balance_changed'; currentBalance: number }
+);
 
 const errors = {
   forbidden: ['ليست لديك صلاحية إدارة الموردين.', 'You do not have permission to manage suppliers.'],
@@ -60,6 +63,7 @@ const errors = {
   invalidAmount: ['يرجى إدخال مبلغ سداد صحيح أكبر من صفر.', 'Enter a valid payment amount greater than zero.'],
   invalidDate: ['يرجى إدخال تاريخ دفعة صحيح.', 'Enter a valid payment date.'],
   balance_limit: ['رصيد المورد يتجاوز الحد المسموح به.', 'The supplier balance exceeds the supported limit.'],
+  balance_changed: ['تغيّر الرصيد المستحق. راجع المبلغ المحدّث قبل تسجيل الدفعة.', 'The outstanding balance changed. Review the updated amount before recording the payment.'],
   no_balance: ['لا يوجد رصيد مستحق لهذا المورد.', 'This supplier has no outstanding balance.'],
   exceeds_balance: ['مبلغ الدفعة أكبر من الرصيد المستحق.', 'The payment exceeds the outstanding balance.'],
   save: ['تعذر الحفظ. حاول مرة أخرى.', 'Unable to save. Try again.'],
@@ -259,6 +263,23 @@ export async function createOrUpdateSupplier(input: {
   }
 }
 
+function supplierEntryError(result: { error: unknown }): SupplierError {
+  switch (result.error) {
+    case 'forbidden': return failure(errors.forbidden);
+    case 'supplier_not_found': return failure(errors.supplier_not_found);
+    case 'invalid_entry': return failure(errors.invalid_entry);
+    case 'balance_limit': return failure(errors.balance_limit);
+    case 'balance_changed':
+      if ('currentBalance' in result && typeof result.currentBalance === 'number') {
+        return { ...failure(errors.balance_changed), code: 'balance_changed', currentBalance: result.currentBalance };
+      }
+      return failure(errors.save);
+    case 'no_balance': return failure(errors.no_balance);
+    case 'exceeds_balance': return failure(errors.exceeds_balance);
+    default: return failure(errors.save);
+  }
+}
+
 async function writeSupplierEntry(
   actor: string,
   kind: SupplierLedgerMetadata['kind'],
@@ -290,17 +311,7 @@ async function writeSupplierEntry(
     result = row?.entry;
   }
 
-  if (result && typeof result === 'object' && 'error' in result) {
-    switch (result.error) {
-      case 'forbidden': return failure(errors.forbidden);
-      case 'supplier_not_found': return failure(errors.supplier_not_found);
-      case 'invalid_entry': return failure(errors.invalid_entry);
-      case 'balance_limit': return failure(errors.balance_limit);
-      case 'no_balance': return failure(errors.no_balance);
-      case 'exceeds_balance': return failure(errors.exceeds_balance);
-      default: return failure(errors.save);
-    }
-  }
+  if (result && typeof result === 'object' && 'error' in result) return supplierEntryError(result);
 
   const entry = parseSupplierLedgerMetadata(JSON.stringify(result));
   if (!entry || entry.kind !== kind) return failure(errors.save);
@@ -408,15 +419,16 @@ export async function recordSupplierPaymentAction(input: {
     const supplierId = input.supplierId?.trim();
     if (!supplierId) return failure(errors.supplier_not_found);
     const payFullBalance = input.payFullBalance === true;
-    const amount = payFullBalance ? null : normalizeSupplierAmount(input.amount);
-    if (!payFullBalance && amount === null) return failure(errors.invalidAmount);
+    const amount = normalizeSupplierAmount(input.amount);
+    if (amount === null) return failure(errors.invalidAmount);
     const eventDate = normalizeOptionalDateIso(input.paymentDate);
     if (input.paymentDate?.trim() && !eventDate) return failure(errors.invalidDate);
 
     const result = await writeSupplierEntry(actor, 'SUPPLIER_PAYMENT', {
       supplierId,
-      amount,
+      amount: payFullBalance ? null : amount,
       payFullBalance,
+      ...(payFullBalance ? { expectedBalance: amount } : {}),
       method: normalizePaymentMethod(input.method),
       eventDate,
       notes: input.notes?.trim().slice(0, 300) || '',

@@ -52,6 +52,7 @@ function keepOpen() {}
 function validateEditor(
   type: SupplierEdit['type'],
   supplier: SupplierOverviewItem | undefined,
+  previousBalance: number,
   total: number,
   amountPaid: number,
   settlement: SupplierSettlementMode,
@@ -61,7 +62,7 @@ function validateEditor(
   if (type === 'supplier') return name ? '' : copy.missingName;
   if (!supplier) return copy.missingSupplier;
   if (type === 'payment') {
-    return amountPaid > 0 && amountPaid <= supplier.balance ? '' : copy.paymentOutsideBalance;
+    return amountPaid > 0 && amountPaid <= previousBalance ? '' : copy.paymentOutsideBalance;
   }
   if (total <= 0) return copy.invalidAmount;
   if (settlement === 'PARTIAL' && (amountPaid <= 0 || amountPaid >= total)) return copy.invalidPartialPayment;
@@ -96,6 +97,11 @@ function persistEditor(
   return edit.type === 'receipt'
     ? recordSupplierSupplyAction({ ...receipt, requestId })
     : recordSupplierPaymentAction({ ...payment, requestId });
+}
+
+function conflictBalance(result: Awaited<ReturnType<typeof persistEditor>>) {
+  if (!result.success && result.code === 'balance_changed') return result.currentBalance;
+  return null;
 }
 
 function SettlementOptions({
@@ -226,6 +232,22 @@ function BalancePreview({
   );
 }
 
+function EditorNotice({ error, latestBalance }: { error: string; latestBalance: number | null }) {
+  const locale = useLocale();
+  const copy = supplierCopy(locale);
+  if (!error && latestBalance === null) return null;
+
+  return (
+    <div role="alert" className="space-y-1 rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
+      {error && <p>{error}</p>}
+      {latestBalance !== null && (
+        <p>{copy.currentBalance} <strong>{formatEgp(latestBalance, locale)}</strong></p>
+      )}
+      {latestBalance === 0 && <p>{copy.noPaymentRequired}</p>}
+    </div>
+  );
+}
+
 export function SupplierEditor({
   edit,
   suppliers,
@@ -245,6 +267,7 @@ export function SupplierEditor({
   const requestRef = useRef<{ id: string; fingerprint: string }>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [latestBalance, setLatestBalance] = useState<number | null>(null);
   const [amount, setAmount] = useState('');
   const [partial, setPartial] = useState('');
   const [settlement, setSettlement] = useState<SupplierSettlementMode>('UNPAID');
@@ -254,11 +277,12 @@ export function SupplierEditor({
 
   const isReceipt = edit.type === 'receipt';
   const supplier = edit.supplier ?? suppliers?.find((row) => row.id === selectedId);
-  const previousBalance = supplier?.balance ?? 0;
+  const previousBalance = latestBalance ?? supplier?.balance ?? 0;
   const enteredAmount = readAmount(amount);
+  const paymentAmount = payFullBalance ? previousBalance : enteredAmount;
   const amountPaid = isReceipt
     ? { FULL: enteredAmount, PARTIAL: readAmount(partial), UNPAID: 0 }[settlement]
-    : payFullBalance ? previousBalance : enteredAmount;
+    : paymentAmount;
   const unpaid = isReceipt ? roundMoney(Math.max(0, enteredAmount - amountPaid)) : 0;
   const updatedBalance = Math.max(0, roundMoney(
     isReceipt ? previousBalance + unpaid : previousBalance - amountPaid,
@@ -272,7 +296,7 @@ export function SupplierEditor({
     const fields = new FormData(event.currentTarget);
     const field = (name: string) => String(fields.get(name) ?? '').trim();
     const stockEnabled = isReceipt && fields.has('linkStock');
-    const validationError = validateEditor(edit.type, supplier, enteredAmount, amountPaid, settlement, field('name'), copy);
+    const validationError = validateEditor(edit.type, supplier, previousBalance, enteredAmount, amountPaid, settlement, field('name'), copy);
     if (validationError || (stockEnabled && !stockReady)) {
       setError(validationError || copy.loadingProductsAndWarehouses);
       return;
@@ -304,6 +328,7 @@ export function SupplierEditor({
       };
       const result = await persistEditor(edit, field, receipt, payment, requestRef);
       if (!result.success) {
+        setLatestBalance((current) => conflictBalance(result) ?? current);
         setError(isAr ? result.error : result.errorEn);
         return;
       }
@@ -330,6 +355,9 @@ export function SupplierEditor({
     payment: copy.recordPayment,
     supplier: edit.supplier ? copy.editSupplier : copy.addSupplier,
   }[edit.type];
+  const confirmUpdatedBalance = payFullBalance && latestBalance !== null;
+  const submitLabel = confirmUpdatedBalance ? copy.confirmUpdatedPayment : title;
+  const canSubmit = !busy && stockReady && latestBalance !== 0;
 
   return (
     <BottomSheet
@@ -342,13 +370,14 @@ export function SupplierEditor({
           className="min-h-[44px] w-full rounded-xl bg-orange-700 px-4 text-sm font-bold text-white hover:bg-orange-800 disabled:opacity-50"
           type="submit"
           form={formId}
-          disabled={busy || !stockReady}
+          disabled={!canSubmit}
         >
-          {busy ? (copy.saving) : title}
+          {busy ? copy.saving : submitLabel}
         </button>
       )}
     >
       <form id={formId} onSubmit={submit} className="space-y-4" aria-busy={busy}>
+        <EditorNotice error={error} latestBalance={latestBalance} />
         {edit.type === 'supplier' && <SupplierFields supplier={edit.supplier} />}
         {edit.type !== 'supplier' && (
           <>
@@ -411,7 +440,6 @@ export function SupplierEditor({
             />
           </>
         )}
-        {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 dark:bg-red-950/30 dark:text-red-200">{error}</p>}
       </form>
     </BottomSheet>
   );
