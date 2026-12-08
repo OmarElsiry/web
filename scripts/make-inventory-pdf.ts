@@ -184,7 +184,9 @@ async function main() {
 
   doc.end();
 
-  await new Promise((resolve) => writeStream.on('finish', resolve));
+  await new Promise<void>((resolve) => {
+    writeStream.on('finish', () => resolve());
+  });
   console.log(`PDF successfully generated: ${outputPath}`);
 }
 

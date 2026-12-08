@@ -1,0 +1,327 @@
+'use client';
+
+import React from 'react';
+import { Link, useRouter, usePathname } from '@/i18n/routing';
+import { useLocale } from 'next-intl';
+import {
+  Users,
+  BarChart3,
+  TrendingUp,
+  DollarSign,
+  UserCheck,
+  ShieldCheck,
+  ScrollText,
+  Sun,
+  Moon,
+  Globe,
+  Monitor,
+  LogOut,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  FileSpreadsheet,
+  Download,
+} from 'lucide-react';
+import { useMobileSession } from '@/components/mobile/MobileShell';
+import { useMobileTheme } from '@/components/mobile/ThemeProvider';
+import { PWAInstallCard } from '@/components/mobile/PWAControls';
+
+const MODULE_ICONS: Record<string, React.ElementType> = {
+  customers: Users,
+  analytics: BarChart3,
+  profits: TrendingUp,
+  expenses: DollarSign,
+  'staff-sales': UserCheck,
+  users: ShieldCheck,
+  logs: ScrollText,
+};
+
+export default function MobileMoreHubPage() {
+  const locale = useLocale();
+  const isAr = locale === 'ar';
+  const router = useRouter();
+  const pathname = usePathname();
+  const { user, navModel, signOut } = useMobileSession();
+  const { theme, toggleTheme } = useMobileTheme();
+
+  const groups: Array<{
+    key: 'customers' | 'finance' | 'management';
+    titleAr: string;
+    titleEn: string;
+  }> = [
+    { key: 'customers', titleAr: 'العملاء والحسابات', titleEn: 'Customers & AR' },
+    { key: 'finance', titleAr: 'المالية والتقارير', titleEn: 'Finance & Reports' },
+    { key: 'management', titleAr: 'الإدارة والرقابة', titleEn: 'Administration' },
+  ];
+
+  const ArrowIcon = isAr ? ChevronLeft : ChevronRight;
+  const rawWebsiteUrl = (process.env.NEXT_PUBLIC_WEBSITE_URL || '').trim();
+  const websiteUrl = rawWebsiteUrl.endsWith('/') ? rawWebsiteUrl.slice(0, -1) : rawWebsiteUrl;
+
+  return (
+    <div className="space-y-5">
+      {/* User Identity Card */}
+      <section className="p-4 rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center gap-3.5">
+        <div className="w-12 h-12 rounded-2xl bg-[#EA580C] text-white font-extrabold text-lg flex items-center justify-center shrink-0">
+          {(user?.name || user?.username || 'Z')[0].toUpperCase()}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-base font-extrabold text-neutral-900 dark:text-neutral-50 truncate">
+            {user?.name || user?.username || 'ZONE User'}
+          </p>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
+            {user?.username || '—'} · {user?.role || 'STAFF'}
+          </p>
+        </div>
+      </section>
+
+      {/* PWA Install Card */}
+      <PWAInstallCard />
+
+      {/* Grouped ERP Modules */}
+      {groups.map((grp) => {
+        const items = navModel.moreModules.filter((m) => m.group === grp.key);
+        if (items.length === 0) return null;
+
+        return (
+          <section key={grp.key} className="space-y-2">
+            <h2 className="text-xs font-bold text-neutral-500 dark:text-neutral-400 px-1">
+              {isAr ? grp.titleAr : grp.titleEn}
+            </h2>
+            <div className="rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800 overflow-hidden">
+              {items.map((mod) => {
+                const Icon = MODULE_ICONS[mod.id] || BarChart3;
+                return (
+                  <Link
+                    key={mod.id}
+                    href={mod.href as any}
+                    className="min-h-[64px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-10 h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 flex items-center justify-center shrink-0">
+                        <Icon size={18} />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-neutral-900 dark:text-neutral-50 truncate">
+                          {isAr ? mod.labelAr : mod.labelEn}
+                        </p>
+                        <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
+                          {isAr ? mod.subtitleAr : mod.subtitleEn}
+                        </p>
+                      </div>
+                    </div>
+                    <ArrowIcon size={17} className="text-neutral-400 shrink-0" />
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+
+      {/* Reports & Exports Center */}
+      <ReportsAndExportsSection isAr={isAr} ArrowIcon={ArrowIcon} />
+
+      {/* App Preferences & Sign Out */}
+      <AppPreferencesSection
+        isAr={isAr}
+        locale={locale}
+        theme={theme}
+        websiteUrl={websiteUrl}
+        ArrowIcon={ArrowIcon}
+        onToggleTheme={toggleTheme}
+        onToggleLocale={() => router.replace(pathname, { locale: isAr ? 'en' : 'ar' })}
+        onSignOut={() => void signOut()}
+      />
+    </div>
+  );
+}
+
+function ReportsAndExportsSection({
+  isAr,
+  ArrowIcon,
+}: {
+  isAr: boolean;
+  ArrowIcon: React.ElementType;
+}) {
+  return (
+    <section className="space-y-2">
+      <h2 className="text-xs font-bold text-neutral-500 dark:text-neutral-400 px-1">
+        {isAr ? 'مركز التقارير والتصدير' : 'Reports & Exports Center'}
+      </h2>
+      <div className="rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800 overflow-hidden">
+        <a
+          href="/api/reports/inventory/pdf"
+          download
+          className="min-h-[58px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-[#EA580C] dark:text-[#FB923C] flex items-center justify-center shrink-0">
+              <FileText size={18} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-bold truncate">
+                {isAr ? 'تقرير المخزون الكامل (PDF)' : 'Full Inventory Stock Report (PDF)'}
+              </p>
+              <p className="text-xs text-neutral-500 truncate">
+                {isAr ? 'تحميل كشف جرد المخازن جاهز للطباعة' : 'Download printable warehouse stock PDF'}
+              </p>
+            </div>
+          </div>
+          <Download size={16} className="text-neutral-400 shrink-0" />
+        </a>
+
+        <Link
+          href={'/reports/debts' as any}
+          className="min-h-[58px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <FileText size={18} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-bold truncate">
+                {isAr ? 'كشف المديونيات للطباعة' : 'Printable Customer Debts Ledger'}
+              </p>
+              <p className="text-xs text-neutral-500 truncate">
+                {isAr ? 'صفحة طباعة مخصصة للأرصدة المستحقة' : 'Formatted accounts receivable ledger'}
+              </p>
+            </div>
+          </div>
+          <ArrowIcon size={17} className="text-neutral-400 shrink-0" />
+        </Link>
+
+        <a
+          href="/api/exports?type=daily"
+          download
+          className="min-h-[58px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <FileSpreadsheet size={18} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-bold truncate">
+                {isAr ? 'مبيعات اليوم (CSV)' : 'Daily Sales Export (CSV)'}
+              </p>
+              <p className="text-xs text-neutral-500 truncate">
+                {isAr ? 'تصدير فواتير اليوم لبرنامج Excel' : "Export today's invoices for Excel"}
+              </p>
+            </div>
+          </div>
+          <Download size={16} className="text-neutral-400 shrink-0" />
+        </a>
+
+        <a
+          href="/api/exports?type=monthly"
+          download
+          className="min-h-[58px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400 flex items-center justify-center shrink-0">
+              <FileSpreadsheet size={18} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-bold truncate">
+                {isAr ? 'المبيعات الشهرية (CSV)' : 'Monthly Sales Export (CSV)'}
+              </p>
+              <p className="text-xs text-neutral-500 truncate">
+                {isAr ? 'تصدير فواتير الشهر الحالي لبرنامج Excel' : 'Export current month invoices for Excel'}
+              </p>
+            </div>
+          </div>
+          <Download size={16} className="text-neutral-400 shrink-0" />
+        </a>
+      </div>
+    </section>
+  );
+}
+
+function AppPreferencesSection({
+  isAr,
+  locale,
+  theme,
+  websiteUrl,
+  ArrowIcon,
+  onToggleTheme,
+  onToggleLocale,
+  onSignOut,
+}: {
+  isAr: boolean;
+  locale: string;
+  theme: string;
+  websiteUrl: string;
+  ArrowIcon: React.ElementType;
+  onToggleTheme: () => void;
+  onToggleLocale: () => void;
+  onSignOut: () => void;
+}) {
+  const themeLabel =
+    theme === 'dark'
+      ? (isAr ? 'الوضع الليلي' : 'Dark')
+      : (isAr ? 'الوضع الفاتح' : 'Light');
+
+  return (
+    <section className="space-y-2">
+      <h2 className="text-xs font-bold text-neutral-500 dark:text-neutral-400 px-1">
+        {isAr ? 'إعدادات التطبيق' : 'App Preferences'}
+      </h2>
+      <div className="rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800 overflow-hidden">
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between text-start hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            <span className="text-sm font-bold">
+              {isAr ? 'مظهر التطبيق' : 'App Theme'}
+            </span>
+          </div>
+          <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+            {themeLabel}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleLocale}
+          className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between text-start hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <Globe size={18} />
+            <span className="text-sm font-bold">{isAr ? 'اللغة' : 'Language'}</span>
+          </div>
+          <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+            {isAr ? 'العربية (RTL)' : 'English (LTR)'}
+          </span>
+        </button>
+
+        {websiteUrl && (
+          <button
+            type="button"
+            onClick={() => window.location.assign(`${websiteUrl}/${locale}/dashboard`)}
+            className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between text-start hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
+          >
+            <div className="flex items-center gap-3">
+              <Monitor size={18} />
+              <span className="text-sm font-bold">
+                {isAr ? 'فتح واجهة سطح المكتب' : 'Switch to Desktop Web'}
+              </span>
+            </div>
+            <ArrowIcon size={17} className="text-neutral-400" />
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={onSignOut}
+          className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+        >
+          <LogOut size={18} />
+          <span className="text-sm font-bold">{isAr ? 'تسجيل الخروج' : 'Sign Out'}</span>
+        </button>
+      </div>
+    </section>
+  );
+}

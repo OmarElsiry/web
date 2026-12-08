@@ -1,36 +1,30 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ZONE ERP — Split Repository (`website/` & `mobile/`)
 
-## Getting Started
+This repository is organized into two independently deployable Next.js 16 applications sharing the same Supabase / PostgreSQL database schema:
 
-First, run the development server:
+- **`website/`**: Desktop & Web ERP application (Sales POS, Inventory, Invoicing, Customers, Debts, Analytics, Staff, Audit Logs, Printable Reports).
+- **`mobile/`**: Mobile-first Material 3 Web App, Installable PWA (`/ar/m`), and Capacitor Android WebView shell (`mobile/capacitor.config.ts`).
+- **`supabase/migrations/`**: Shared PostgreSQL indexes & RLS migrations.
+- **`docs/`**: Android APK packaging and database/scaling guides.
+
+## Independent Deployment
+
+You can deploy either app completely on its own:
+
+- **Deploy Website**: Set root directory to `website/` (`npm install && npm run build && npm run start`).
+- **Deploy Mobile**: Set root directory to `mobile/` (`npm install && npm run build && npm run start`).
+
+Optional cross-app links:
+- Set `NEXT_PUBLIC_MOBILE_APP_URL` in `website/.env.local` to link from the website to your mobile deployment.
+- Set `NEXT_PUBLIC_WEBSITE_URL` in `mobile/.env.local` to link from mobile to your website deployment.
+
+## Local Development (Root Workspace)
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev:website   # http://localhost:3000
+npm run dev:mobile    # http://localhost:3001
+npm run test:unit
+npm run build
+npm run lint
 ```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
