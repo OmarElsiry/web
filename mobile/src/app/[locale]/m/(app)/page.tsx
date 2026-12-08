@@ -292,12 +292,21 @@ export default function MobileDashboardPage() {
       )}
 
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+        {user && canPerm('movements') && (
+          <Link
+            href="/m/suppliers/debts"
+            className="flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-orange-200 bg-orange-50 px-3.5 text-xs font-bold text-orange-900 dark:border-orange-900/50 dark:bg-orange-950/40 dark:text-orange-100"
+          >
+            <Wallet aria-hidden size={14} />
+            {isAr ? 'مستحقات الموردين' : 'Supplier Payables'}
+          </Link>
+        )}
         <Link
           href={'/m/customers?tab=debts' as any}
           className="min-h-[40px] px-3.5 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-neutral-700 dark:text-neutral-200 flex items-center gap-1.5 whitespace-nowrap shrink-0"
         >
           <Wallet size={14} className="text-red-500" />
-          <span>{isAr ? 'كشف المديونيات' : 'Debts Ledger'}</span>
+          <span>{isAr ? 'مديونيات العملاء' : 'Customer Debts'}</span>
         </Link>
         <a
           href="/api/reports/inventory/pdf"

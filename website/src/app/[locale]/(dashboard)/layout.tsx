@@ -253,6 +253,9 @@ function SidebarBrandHeader({
   const CollapseIcon = isAr
     ? (isCollapsed ? PanelRightOpen : PanelRightClose)
     : (isCollapsed ? PanelLeftOpen : PanelLeftClose);
+  const collapseLabel = isCollapsed
+    ? (isAr ? 'توسيع القائمة الجانبية' : 'Expand sidebar')
+    : (isAr ? 'طي القائمة الجانبية' : 'Collapse sidebar');
 
   return (
     <div className="border-b border-border bg-white dark:bg-card pt-safe shrink-0">
@@ -287,7 +290,7 @@ function SidebarBrandHeader({
       <button
         type="button"
         onClick={onToggleCollapse}
-        aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        aria-label={collapseLabel}
         className={clsx(
           'hidden md:flex w-8 h-8 rounded-lg hover:bg-secondary items-center justify-center text-muted-foreground transition-colors',
           !isCollapsed && 'ms-auto',
@@ -664,7 +667,9 @@ function DashboardTopHeader({
         <button
           type="button"
           onClick={onToggleTheme}
-          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          aria-label={theme === 'dark'
+            ? (isAr ? 'التبديل إلى الوضع الفاتح' : 'Switch to light mode')
+            : (isAr ? 'التبديل إلى الوضع الليلي' : 'Switch to dark mode')}
           className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-background border border-border hover:bg-secondary flex items-center justify-center transition-colors shrink-0"
         >
           {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}

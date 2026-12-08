@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffectEvent, useLayoutEffect, useRef } from 'react';
+import { useLocale } from 'next-intl';
 import { X } from 'lucide-react';
 
 interface BottomSheetProps {
@@ -13,6 +14,27 @@ interface BottomSheetProps {
   maxHeightClass?: string;
 }
 
+const openSheets: HTMLElement[] = [];
+let previousBodyOverflow = '';
+
+const tabStops = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
+
+function trapTab(event: KeyboardEvent, sheet: HTMLElement, closeButton: HTMLElement) {
+  const focusable = Array.from(sheet.querySelectorAll<HTMLElement>(tabStops)).filter(
+    (element) => element.tabIndex >= 0 && !element.matches(':disabled') &&
+      !element.closest('[inert]') && element.getClientRects().length > 0 &&
+      getComputedStyle(element).visibility === 'visible',
+  );
+  const first = focusable[0] ?? closeButton;
+  const last = focusable[focusable.length - 1] ?? closeButton;
+  const active = document.activeElement;
+  const edge = event.shiftKey ? first : last;
+
+  if (active !== edge && sheet.contains(active)) return;
+  event.preventDefault();
+  (event.shiftKey ? last : first).focus({ preventScroll: true });
+}
+
 export function BottomSheet({
   open,
   onClose,
@@ -22,35 +44,71 @@ export function BottomSheet({
   footer,
   maxHeightClass = 'max-h-[88dvh]',
 }: BottomSheetProps) {
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+  const locale = useLocale();
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const requestClose = useEffectEvent(onClose);
+
+  useLayoutEffect(() => {
+    const sheet = sheetRef.current;
+    const closeButton = closeRef.current;
+    if (!open || !sheet || !closeButton) return;
+
+    const trigger = document.activeElement;
+    if (openSheets.length === 0) {
+      previousBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    openSheets.push(sheet);
+    closeButton.focus({ preventScroll: true });
+
+    const isTopSheet = () => openSheets[openSheets.length - 1] === sheet;
+    const handleKey = (event: KeyboardEvent) => {
+      if (!isTopSheet() || event.defaultPrevented) return;
+      if (event.key === 'Tab') trapTab(event, sheet, closeButton);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        requestClose();
+      }
     };
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', handleKey);
+    const keepFocus = (event: FocusEvent) => {
+      if (isTopSheet() && event.target instanceof Node && !sheet.contains(event.target)) {
+        closeButton.focus({ preventScroll: true });
+      }
+    };
+
+    document.addEventListener('keydown', handleKey);
+    document.addEventListener('focusin', keepFocus);
     return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', handleKey);
+      document.removeEventListener('keydown', handleKey);
+      document.removeEventListener('focusin', keepFocus);
+
+      const wasTop = isTopSheet();
+      openSheets.splice(openSheets.indexOf(sheet), 1);
+      if (openSheets.length === 0) document.body.style.overflow = previousBodyOverflow;
+      if (wasTop && trigger instanceof HTMLElement && trigger.isConnected) {
+        trigger.focus({ preventScroll: true });
+      }
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
     >
       <div
         onClick={onClose}
+        aria-hidden="true"
         className="zone-fade-in fixed inset-0 bg-black/60"
       />
 
       <div
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         className={`zone-sheet-in relative z-10 w-full sm:max-w-xl ${maxHeightClass} flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-[#181B21] text-neutral-900 dark:text-neutral-100 border-t sm:border border-neutral-200 dark:border-neutral-800 shadow-lg overflow-hidden`}
       >
         {/* Material 3 Drag Handle */}
@@ -71,9 +129,10 @@ export function BottomSheet({
             )}
           </div>
           <button
+            ref={closeRef}
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={locale === 'ar' ? 'إغلاق' : 'Close'}
             className="min-h-[44px] min-w-[44px] -m-1.5 flex items-center justify-center rounded-full text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors shrink-0"
           >
             <X size={20} />

@@ -52,8 +52,15 @@ function SupplierDialog({ children, isAr, id, submitting, onClose, className }: 
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = dialogRef.current;
-    dialog?.showModal();
-    return () => dialog?.close();
+    if (!dialog) return;
+    const opener = document.activeElement;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      if (opener instanceof HTMLElement && opener.isConnected && document.activeElement === document.body) {
+        opener.focus({ preventScroll: true });
+      }
+    };
   }, []);
   return (
     <dialog
@@ -431,7 +438,7 @@ function ModalActionFooter({
         type="button"
         onClick={onCancel}
         disabled={submitting}
-        className="flex-1 h-10 rounded-xl border border-border text-xs font-bold hover:bg-secondary transition-colors"
+        className="min-h-[44px] flex-1 rounded-xl border border-border text-[14px] font-bold transition-colors hover:bg-secondary"
       >
         {isAr ? 'إلغاء' : 'Cancel'}
       </button>
@@ -440,7 +447,7 @@ function ModalActionFooter({
         data-testid={submitTestId}
         disabled={submitting || Boolean(disabled)}
         className={clsx(
-          'flex-1 h-10 rounded-xl text-xs font-black disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5',
+          'flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl text-[14px] font-bold transition-colors disabled:opacity-50',
           submitColorClass,
         )}
       >
@@ -839,10 +846,10 @@ export function PaySupplierModal({
               <Banknote size={18} />
             </div>
             <div className="min-w-0">
-              <h3 id="pay-supplier-modal-title" className="text-sm sm:text-base font-black truncate">
-                {isAr ? `سداد دفعة: ${supplier.name}` : `Pay Supplier: ${supplier.name}`}
+              <h3 id="pay-supplier-modal-title" className="break-words text-base font-bold">
+                {isAr ? `تسجيل دفعة للمورد ${supplier.name}` : `Record payment for ${supplier.name}`}
               </h3>
-              <p className="text-[11px] text-muted-foreground truncate">
+              <p className="break-words text-sm text-muted-foreground">
                 {isAr
                   ? `المبلغ المستحق حالياً: ${currentBalance.toLocaleString(locale)} ${currency}`
                   : `Current balance owed: ${currentBalance.toLocaleString(locale)} ${currency}`}
@@ -854,7 +861,7 @@ export function PaySupplierModal({
             onClick={onClose}
             aria-label={isAr ? 'إغلاق' : 'Close'}
             disabled={submitting}
-            className="p-1.5 rounded-lg text-muted-foreground hover:bg-secondary"
+            className="grid size-[44px] shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-secondary"
           >
             <X size={18} />
           </button>
@@ -875,7 +882,7 @@ export function PaySupplierModal({
             </div>
           )}
 
-          <label className="flex items-center justify-between gap-2 p-3 rounded-xl border border-border bg-secondary/25 cursor-pointer">
+          <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-xl border border-border bg-secondary/25 p-3">
             <div className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -885,8 +892,8 @@ export function PaySupplierModal({
                 onChange={(e) => handleTogglePayFull(e.target.checked)}
                 className="h-4 w-4 rounded border-border text-primary"
               />
-              <span className="text-xs font-black">
-                {isAr ? 'سداد كل اللي عليّ للمورد بالكامل' : 'Pay entire remaining balance'}
+              <span className="text-[14px] font-bold">
+                {isAr ? 'دفع كامل المبلغ المستحق' : 'Pay full balance'}
               </span>
             </div>
             <span className="text-xs font-black text-primary tabular-nums">
@@ -901,6 +908,7 @@ export function PaySupplierModal({
               </label>
               <input
                 type="number"
+                inputMode="decimal"
                 step="0.01"
                 min="0.01"
                 max={currentBalance}
@@ -911,15 +919,16 @@ export function PaySupplierModal({
                 value={payFullBalance ? String(currentBalance) : amountInput}
                 onChange={(e) => setAmountInput(e.target.value)}
                 placeholder="100"
-                className="w-full h-10 px-3 rounded-xl border border-border bg-background text-sm font-black tabular-nums outline-none focus:border-primary disabled:opacity-60"
+                className="min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-[16px] font-bold tabular-nums outline-none focus:border-primary disabled:opacity-60"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-muted-foreground">
-                {isAr ? 'طريقة السداد' : 'Payment Method'}
+              <label htmlFor="pay-supplier-method-input" className="text-[11px] font-bold text-muted-foreground">
+                {isAr ? 'طريقة الدفع' : 'Payment method'}
               </label>
               <select
+                id="pay-supplier-method-input"
                 value={method}
                 onChange={(e) => setMethod(e.target.value as PaymentMethod)}
                 className="w-full h-10 px-3 rounded-xl border border-border bg-background text-xs sm:text-sm font-bold outline-none focus:border-primary"
@@ -969,7 +978,7 @@ export function PaySupplierModal({
             className="rounded-xl border border-border bg-secondary/25 p-3 flex items-center justify-between text-xs"
           >
             <span className="font-bold text-muted-foreground">
-              {isAr ? 'المتبقي للمورد بعد هذه الدفعة:' : 'Remaining owed after payment:'}
+              {isAr ? 'المبلغ المتبقي بعد الدفعة' : 'Remaining after payment'}
             </span>
             <span
               data-testid="pay-supplier-remaining-value"
@@ -989,8 +998,8 @@ export function PaySupplierModal({
             submitting={submitting}
             disabled={effectiveAmount <= 0 || effectiveAmount > currentBalance}
             submitTestId="pay-supplier-submit-btn"
-            submitLabel={isAr ? 'تأكيد السداد' : 'Confirm Payment'}
-            submitColorClass="bg-emerald-600 text-white hover:bg-emerald-700"
+            submitLabel={isAr ? 'تأكيد الدفع' : 'Confirm payment'}
+            submitColorClass="bg-emerald-700 text-white hover:bg-emerald-800"
             onCancel={onClose}
           />
         </form>

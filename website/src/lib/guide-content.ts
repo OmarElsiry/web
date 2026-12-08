@@ -28,6 +28,8 @@ export interface GuideFaqItem {
   keywords: string;
   screenshot?: GuideScreenshot;
   href?: string;
+  linkAr?: string;
+  linkEn?: string;
 }
 
 export interface GuideCategoryMeta {
@@ -88,22 +90,25 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     summaryEn:
       'Pick products, select or add a customer, choose the payment method, and the system automatically deducts stock and updates debt.',
     stepsAr: [
-      'افتح شاشة «المبيعات» (أو اضغط «أوردر جديد» من الشريط العلوي).',
+      'افتح شاشة «البيع» من «المبيعات والمالية» أو اضغط «أوردر جديد» من الشريط العلوي.',
       'ابحث عن المنتج بالاسم أو الكود (SKU) واضغط عليه لإضافته للسلة وعدّل الكمية أو السعر عند الحاجة.',
       'اختر العميل من القائمة أو أنشئ عميلاً جديداً، وحدد نسبة الخصم إن وجدت.',
-      'اختر طريقة الدفع: «كاش» للدفع الكامل، أو «آجل / دفع جزئي» وأدخل المبلغ المدفوع ليُضاف المتبقي تلقائياً لمديونية العميل.',
-      'اضغط «إتمام البيع» لحفظ الفاتورة وإمكانية طباعتها مباشرة.',
+      'من خانة «المدفوع» اختر «نقداً» للدفع النقدي أو «آجل» للبيع الآجل. لو العميل دفع جزءاً من القيمة، أدخل المبلغ المدفوع ليُضاف المتبقي لمديونيته.',
+      'اضغط «إصدار وطباعة الفاتورة» لحفظ الفاتورة وفتح الطباعة.',
     ],
     stepsEn: [
-      'Open Sales (POS) or click New Sale in the top header.',
+      'Open POS in Sales & Finance or choose New Sale in the top header.',
       'Search products by name or SKU, click to add to the cart, and adjust quantities or discounts.',
       'Select an existing customer or create one directly.',
-      'Choose Cash for full payment, or Credit / Partial and enter the paid amount so the remainder is automatically added to the customer balance.',
-      'Click Complete Sale to save the invoice and print a receipt.',
+      'In the paid section (المدفوع), select cash (نقداً) or credit (آجل). For a partial payment, enter the paid amount so the remainder is added to the customer balance.',
+      'Choose إصدار وطباعة الفاتورة (Issue and print invoice) to save and print the invoice.',
     ],
     tipAr: 'عند البيع الآجل أو الجزئي لا تحتاج لتعديل رصيد العميل يدوياً؛ النظام يضيف المبلغ المتبقي تلقائياً.',
     tipEn: 'For credit or partial sales, customer balances update automatically—no manual adjustment needed.',
     keywords: 'sales pos cart invoice cash credit partial discount بيع فاتورة كاش آجل جزئي سلة خصم',
+    href: '/sales',
+    linkAr: 'افتح البيع',
+    linkEn: 'Open POS',
     screenshot: {
       src: '/guide/pos-sales.jpg',
       captionAr: 'شاشة نقطة البيع (POS) وإضافة الأصناف للسلة',
@@ -122,18 +127,21 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     stepsAr: [
       'افتح شاشة «الفواتير» وابحث برقم الفاتورة أو اسم العميل أو الفترة الزمنية.',
       'اضغط على الفاتورة لعرض تفاصيل الأصناف أو طباعة نسخة جديدة للعميل.',
-      'لعمل مرتجع: افتح شاشة «المرتجعات»، اختر الفاتورة، وحدد الكمية المرتجعة من كل صنف.',
+      'لعمل مرتجع، افتح الفاتورة من «الفواتير» واضغط «بدء عملية استرجاع»، ثم حدّد الكمية المرتجعة من كل صنف.',
       'اختر حالة المرتجع: «سليم / NEW» ليُعاد تلقائياً للمخزون القابل للبيع، أو «تالف / DEFECTIVE» لتسجيله دون إضافته للمخزون السليم.',
-      'أكّد المرتجع ليتم تحديث الفاتورة وحساب الأرباح ورصيد العميل.',
+      'اضغط «Process Refund» لتسجيل المرتجع. لمراجعته بعد الحفظ، افتح «المرتجعات» وابحث برقم الفاتورة أو اسم العميل.',
     ],
     stepsEn: [
       'Open Invoices and search by invoice code, customer name, or date.',
       'Open any invoice to inspect line items or reprint.',
-      'To process a return, go to Refunds, pick the invoice, and choose returned item quantities.',
+      'To process a return, open the original invoice in Invoices, choose Process Item Refund, and enter the quantities being returned.',
       'Mark each returned item as NEW (restocks automatically) or DEFECTIVE (tracked separately without restocking sellable inventory).',
-      'Confirm the refund to update profits and customer balances.',
+      'Choose Process Refund to record it. To review it afterwards, open Refunds and search by invoice number or customer name.',
     ],
     keywords: 'invoices refunds return defective print فاتورة فواتير مرتجع طباعة تالف سليم',
+    href: '/invoices',
+    linkAr: 'افتح الفواتير',
+    linkEn: 'Open Invoices',
     screenshot: {
       src: '/guide/invoices.jpg',
       captionAr: 'شاشة الفواتير والبحث والطباعة',
@@ -248,24 +256,28 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
   {
     id: 'supplier-payables-and-payment',
     category: 'suppliers',
-    questionAr: 'إزاي أعرف عليّ كام للموردين وأسجّل دفعة لاحقة؟',
-    questionEn: 'How do I review supplier payables and record a later payment?',
-    summaryAr: 'شاشة المستحقات تجمع الأرصدة المفتوحة. كل دفعة تظهر كحركة مستقلة في كشف المورد.',
-    summaryEn: 'Payables totals the open balances. Each later payment appears as a separate statement entry.',
+    questionAr: 'فين زر سداد دفعة للمورد؟',
+    questionEn: 'How do I pay a supplier?',
+    summaryAr: 'افتح «مستحقات الموردين» واضغط «تسجيل دفعة» بجانب اسم المورد. تقدر كمان تسجّل الدفعة من كشف حسابه.',
+    summaryEn: 'Open Supplier Payables and choose Record payment next to the supplier. You can also pay from their statement.',
     stepsAr: [
-      'افتح «مستحقات الموردين» لمراجعة الإجمالي. اضغط على اسم المورد لفتح كشف حسابه.',
-      'اضغط «سداد دفعة للمورد»، واكتب مبلغ الدفعة أو فعّل سداد كامل الرصيد. اختَر طريقة السداد، وأضف تاريخاً أو ملاحظة لو محتاج.',
-      'راجع المتبقي قبل التأكيد. لو كنت بتسدّد الرصيد كله واتغيّر من جهاز تاني، راجع المبلغ المحدّث، وحدد «سداد كل اللي عليّ للمورد بالكامل» مرة تانية واضغط «تأكيد السداد».',
+      'من القائمة، افتح «الوارد والموردين» ثم «مستحقات الموردين». على شاشة ضيقة اضغط «القائمة» أولاً. ابحث باسم المورد أو رقمه واضغط «تسجيل دفعة» بجانبه، أو اضغط على اسمه لفتح كشف الحساب وتسجيل الدفعة من هناك.',
+      'لدفع جزء من الرصيد، اكتب المبلغ المدفوع. لسداد الرصيد كله، فعّل «دفع كامل المبلغ المستحق». اختَر طريقة السداد، وأضف تاريخاً أو ملاحظة لو محتاج.',
+      'راجع المتبقي واضغط «تأكيد الدفع». لو الرصيد اتغيّر أثناء السداد الكامل، راجع المبلغ المحدّث، وفعّل «دفع كامل المبلغ المستحق» مرة تانية واضغط «تأكيد الدفع».',
+      'راجع الدفعة في «سجل التوريدات والدفعات». لو المورد مش ظاهر في المستحقات، افتح «كل الموردين» وابحث عنه. لما الرصيد يبقى صفر، بيظهر «لا توجد مستحقات» في كشفه.',
       'مثال: بضاعة بـ١٬٠٠٠ جنيه، دفعت وقتها ٥٠٠، وبعدها دفعت ١٠٠. المتبقي في كشف الحساب ٤٠٠ جنيه.',
     ],
     stepsEn: [
-      'Open Supplier Payables to see the total. Select a supplier to open their statement.',
-      'Choose Pay Supplier, enter the payment or select the full remaining balance, and choose a payment method. A date and note are optional.',
-      'Review the remainder before confirming. If you are paying the full balance and it changes on another device, review the updated amount, select “Pay entire remaining balance” again, and choose “Confirm Payment”.',
+      'In the sidebar, open Incoming & Suppliers, then Supplier Payables. On a narrow screen, tap Menu first. Search by supplier name or phone number and choose Record payment next to their name, or open their statement and record payment there.',
+      'For a partial payment, enter the amount paid. For full settlement, select Pay full balance. Choose a payment method and add a date or note if needed.',
+      'Review the remainder and choose Confirm payment. If the balance changes during full settlement, review the updated amount, select Pay full balance again, and choose Confirm payment.',
+      'Check Receipts and payments on the statement for the recorded payment. If the supplier is missing from Payables, find them under All suppliers. A zero-balance statement shows No outstanding balance.',
       'For example, a 1,000 EGP receipt with 500 paid initially and 100 paid later leaves 400 EGP outstanding.',
     ],
-    keywords: 'supplier payables balance payment account reconcile 1000 500 100 400 مستحقات الموردين سداد دفعة كشف حساب',
+    keywords: 'supplier payment pay supplier vendor payment accounts payable missing settled zero outstanding partial full balance 1000 500 100 400 إزاي أدفع للمورد دفع مورد فلوس تسجيل دفعة تسديد سداد فاتورة مورد مديونية الموردين',
     href: '/suppliers/payables',
+    linkAr: 'افتح مستحقات الموردين',
+    linkEn: 'Open Supplier Payables',
   },
   {
     id: 'find-guide-and-navigation-groups',
@@ -285,6 +297,25 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
       'Select a question to read the steps, or use Expand All to show the steps for the current results.',
     ],
     keywords: 'manual guide help sidebar group collapse expand filter مساعدة دليل قائمة مجموعة طي بحث',
+  },
+  {
+    id: 'missing-screen-or-permission',
+    category: 'getting-started',
+    questionAr: 'ليه شاشة مستحقات الموردين أو شاشة تانية مش ظاهرة في القائمة؟',
+    questionEn: 'Why are Supplier Payables or another screen missing from my menu?',
+    summaryAr: 'افتح مجموعة الشاشة في القائمة أولاً. لو الرابط مش موجود، اطلب من مسؤول النظام مراجعة صلاحيات حسابك.',
+    summaryEn: 'Expand the screen’s menu group first. If the link is missing, ask your administrator to check your account permissions.',
+    stepsAr: [
+      'على الموبايل افتح «القائمة»، ثم وسّع «الوارد والموردين» وابحث عن «مستحقات الموردين».',
+      'لو الرابط مش موجود أو ظهرت رسالة صلاحية، ابعت لمسؤول النظام اسم الشاشة وبريد حسابك. الموردون والتوريدات والمستحقات مرتبطة بصلاحية «تدقيق حركات المخزن» في شاشة «الفريق».',
+      'لو الشاشة موجودة لكن المورد مش ظاهر فيها، افتح «كل الموردين» وابحث عنه. شاشة المستحقات تعرض الموردين اللي لسه ليهم مبالغ مستحقة فقط.',
+    ],
+    stepsEn: [
+      'On a narrow screen, open Menu. Expand Incoming & Suppliers and look for Supplier Payables.',
+      'If the link is missing or you see a permissions error, tell your administrator which screen and account email you are using. Suppliers, Supplier Receipts, and Supplier Payables require Audit Stock Movements in Team.',
+      'If the screen opens but a supplier is missing, look under All suppliers. Payables only lists suppliers with an outstanding balance.',
+    ],
+    keywords: 'permission access missing menu cannot find pay supplier payables denied role sidebar الصلاحيات ممنوع مش لاقي مش ظاهر شاشة سداد الموردين دفع مورد',
   },
   {
     id: 'inventory-products-stocktake',
@@ -317,25 +348,47 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     },
   },
   {
+    id: 'submit-stock-count',
+    category: 'inventory',
+    questionAr: 'إزاي أصحّح الكمية بعد الجرد؟',
+    questionEn: 'How do I reconcile inventory after a stock count?',
+    summaryAr: 'اكتب الكمية اللي عدّيتها وراجع الفرق قبل تقديم تعديلات الجرد.',
+    summaryEn: 'Enter the quantity you counted and review the difference before submitting stock adjustments.',
+    stepsAr: [
+      'من «المخزون» افتح «الجرد». ابحث عن الصنف أو فلتر النتائج حسب الفئة.',
+      'اكتب العدد اللي عدّيته في عمود «العد الفعلي» وراجع عمود «الفرق» لمعرفة الزيادة أو النقص.',
+      'اضغط «تقديم» بجوار عدد التعديلات ووافق على رسالة التأكيد. راجع الكمية المحدّثة في شاشة الجرد.',
+    ],
+    stepsEn: [
+      'In Inventory, open Stock Count. Search for a product or filter by category.',
+      'Enter the quantity you counted in Actual Count and check Diff to see how much stock will be added or removed.',
+      'Choose Submit Adjustments and confirm. Check the updated quantity on the Stock Count screen.',
+    ],
+    keywords: 'adjust stock count correct quantities stock discrepancy physical inventory تسوية تعديل كمية نقص زيادة جرد فرق',
+    href: '/stocktake',
+    linkAr: 'افتح الجرد',
+    linkEn: 'Open Stock Count',
+  },
+  {
     id: 'reports-profits-users-logs',
     category: 'reports-admin',
     questionAr: 'كيف أتابع الأرباح والمصروفات وأصدّر تقارير PDF/CSV وأدير صلاحيات الموظفين؟',
     questionEn: 'How do I track Profits & Expenses, export PDF/CSV reports, and manage Users & Logs?',
     summaryAr:
-      'تابع الأرباح الصافية بعد المصروفات، حمّل تقارير المخزون والمبيعات بضغطة واحدة، وتحكم بصلاحيات كل مستخدم مع سجل نشاطات كامل.',
+      'راجع تقدير ربح المبيعات، وحمّل تقارير المخزون والمبيعات، وتابع صلاحيات المستخدمين وسجل النشاط.',
     summaryEn:
-      'Track net profits after expenses, export PDF/CSV reports in one click, and enforce role-based access with full audit trails.',
+      'Review estimated sales profit, download stock and sales reports, and manage staff access and audit activity.',
     stepsAr: [
-      'افتح «الأرباح» و«التحليلات» و«مبيعات الموظفين» لمتابعة الأداء اليومي والشهري، وأضف المصروفات التشغيلية من شاشة «المصروفات».',
+      'في «الأرباح» اختَر «نطاق التاريخ» لمراجعة الإيرادات ناقص التكلفة التقديرية للأصناف المباعة. راجع مصروفات التشغيل في شاشة «المصروفات».',
       'من قائمة «التقارير» في الأعلى يمكنك تحميل «تقرير المخزون الكامل (PDF)» أو «مبيعات اليوم / الشهر (CSV)» للفتح في Excel.',
-      'من شاشة «المستخدمين» (للمديرين) أنشئ حسابات للموظفين وحدد صلاحية كل دور (ROOT / ADMIN / STAFF / READ_ONLY).',
-      'من شاشة «سجل النشاطات» راجع كل عملية تمت في النظام بما فيها المبيعات وتعديلات المخزون ودفعات العملاء (CUSTOMER_PAYMENT).',
+      'من شاشة «الفريق» أنشئ حسابات للموظفين وحدد الدور وصلاحيات الوصول.',
+      'من «سجل النظام» راجع الحركات المسجّلة، زي المبيعات وتعديلات المخزون ودفعات العملاء.',
     ],
     stepsEn: [
-      'Use Profits, Analytics, Staff Sales, and Expenses to monitor revenue, margins, and operating costs.',
-      'Open the top Reports menu to export Inventory Valuation (PDF) or Daily/Monthly Sales (CSV for Excel).',
-      'In Users (admin access), manage team accounts and roles (ROOT, ADMIN, STAFF, READ_ONLY).',
-      'In Activity Logs, inspect every audited action including sales, stock updates, and customer payments (CUSTOMER_PAYMENT).',
+      'In Profits, use Date Range to review revenue minus the estimated cost of items sold. Review operating expenses in Expenses.',
+      'Open the top Reports menu to download Inventory Stock (PDF), Daily Sales (CSV), or Monthly Sales (CSV).',
+      'In Team, manage staff accounts, roles, and permissions.',
+      'In Audit Logs, review recorded activity such as sales, stock updates, and customer payments.',
     ],
     keywords: 'profits expenses analytics staff users logs pdf csv export ارباح مصروفات تحليلات مستخدمين صلاحيات سجل نشاطات تصدير',
     screenshot: {
@@ -354,15 +407,59 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     stepsAr: [
       'من «المبيعات والمالية» افتح «المصروفات» واضغط «مصروف جديد».',
       'اكتب وصف المصروف وقيمته، وحدد الموظف والفئة والتاريخ، ثم احفظ.',
-      'فلتر القائمة حسب الفترة والفئة. لطباعة تقرير المرتبات أو حفظه كملف، اضغط «ملف رواتب PDF» ثم اختَر من نافذة الطباعة.',
+      'فلتر القائمة حسب الفترة والفئة. لطباعة تقرير المرتبات أو حفظه كملف، حدّد تاريخ البداية والنهاية، واضغط «ملف رواتب PDF» ثم اختَر من نافذة الطباعة.',
     ],
     stepsEn: [
       'Open Expenses from Sales & Finance, then choose New Expense.',
       'Enter the description and amount, select the staff member and category, set the date, and save.',
-      'Filter the list by period and category. Use Salary PDF to open the print dialog, then print or save the report as a PDF.',
+      'Filter the list by period and category. Set both dates and use Salary PDF to open the print dialog, then print or save the report as a PDF.',
     ],
     keywords: 'add expenses salary report payment spent مرتب رواتب مصروف مصروفات إضافة',
     href: '/expenses',
+  },
+  {
+    id: 'filter-analytics-and-staff-sales',
+    category: 'reports-admin',
+    questionAr: 'إزاي أراجع أفضل المنتجات والعملاء أو مبيعات موظف لفترة محددة؟',
+    questionEn: 'How do I check top products, buyers, or staff sales for a period?',
+    summaryAr: 'في «التحليلات» حدّد التاريخين، وفي «مبيعات الاشخاص» اختَر الفترة والموظف.',
+    summaryEn: 'Choose a date range in Analytics or select a period and employee in Staff Sales.',
+    stepsAr: [
+      'من «نظرة عامة» افتح «التحليلات» وحدد تاريخ البداية والنهاية. تنقّل بين «أفضل المشترين» و«أفضل المنتجات».',
+      'اضغط «تصدير التقرير» علشان تطبع التبويب المعروض أو تحفظه PDF من نافذة الطباعة.',
+      'لمراجعة موظف، افتح «المبيعات والمالية» ثم «مبيعات الاشخاص». اختَر الفترة واضغط «عرض التفاصيل» أمام اسمه لمراجعة المعاملات. اضغط «تصدير PDF» لطباعة تقريره أو حفظه.',
+    ],
+    stepsEn: [
+      'In Overview, open Analytics and set the start and end dates. Switch between Top Buyers and Top Products.',
+      'Choose Export Report to print the current tab or save it as a PDF from the print dialog.',
+      'For an employee, open Sales & Finance, then Staff Sales. Choose a period and select View Details next to their name to review transactions. Use Export PDF to print or save their report.',
+    ],
+    keywords: 'analytics sales reports date range best selling export staff salesperson performance تحليلات اكثر مبيعا فترة تقرير مبيعات الموظفين موظف تصدير',
+    href: '/analytics',
+    linkAr: 'افتح التحليلات',
+    linkEn: 'Open Analytics',
+  },
+  {
+    id: 'manage-team-access-and-audit',
+    category: 'reports-admin',
+    questionAr: 'إزاي أضيف موظف أو أغيّر صلاحياته وأراجع نشاطه؟',
+    questionEn: 'How do I add staff, change their access, or check what they did?',
+    summaryAr: 'استخدم «الفريق» لإدارة الحسابات و«سجل النظام» لمراجعة النشاط وتوقيته.',
+    summaryEn: 'Use Team for staff accounts and Audit Logs to review who did what and when.',
+    stepsAr: [
+      'من «الإدارة» افتح «الفريق». اضغط «إضافة موظف»، واكتب بياناته واختَر «دور النظام»، ثم اضغط «تأكيد الإضافة».',
+      'لتعديل حساب، اختَر «تعديل الملف». لو الموظف محتاج صلاحيات مختلفة عن دوره، فعّل «تفعيل التجاوز المخصص»، وحدّد «صلاحيات الموديولات» واضغط «حفظ التغييرات».',
+      'لمراجعة النشاط، استخدم «تدقيق النشاط» بجانب اسم الموظف، أو افتح «سجل النظام» وفلتر حسب المستخدم. راجع الإجراء والحالة والتوقيت في الجدول.',
+    ],
+    stepsEn: [
+      'In Management, open Team. Choose Onboard Staff, enter the employee details, set System Role, and select Confirm Onboarding.',
+      'For an existing account, choose Modify Profile. If the employee needs a different set of permissions from their role defaults, check Enable Custom Override, choose the Module Permissions, and select Save Access Changes.',
+      'Choose Audit Activity next to an employee, or open Audit Logs and use Filter User. Review the action, status, and timestamp in the table.',
+    ],
+    keywords: 'staff users team employee role access permissions profile audit logs history actions اضافة موظف مستخدم فريق ادارة حساب صلاحيات سجل نشاط',
+    href: '/users',
+    linkAr: 'افتح الفريق',
+    linkEn: 'Open Team',
   },
   {
     id: 'android-apk-and-auto-update',
@@ -398,30 +495,44 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
   },
 ];
 
+function normalizeGuideSearch(value: string): string {
+  return value.toLowerCase().normalize('NFKD')
+    .replace(/[\p{M}ـ]/gu, '')
+    .replace(/ى/g, 'ي')
+    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/(?<=\d)[,٬](?=\d)/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
 export function filterGuideItems(
   items: GuideFaqItem[],
   category: GuideCategoryId,
   query: string,
 ): GuideFaqItem[] {
-  const normalizedQuery = query.trim().toLowerCase();
-  return items.filter((item) => {
-    if (category !== 'all' && item.category !== category) {
-      return false;
-    }
-    if (!normalizedQuery) return true;
-    const haystack = [
-      item.questionAr,
-      item.questionEn,
+  const categoryItems = category === 'all' ? items : items.filter((item) => item.category === category);
+  const normalizedQuery = normalizeGuideSearch(query);
+  if (!normalizedQuery) return categoryItems;
+
+  const terms = normalizedQuery.split(' ');
+  return categoryItems.flatMap((item) => {
+    const titles = normalizeGuideSearch(`${item.questionAr} ${item.questionEn}`);
+    const keywords = normalizeGuideSearch(item.keywords);
+    const content = normalizeGuideSearch([
       item.summaryAr,
       item.summaryEn,
       ...item.stepsAr,
       ...item.stepsEn,
       item.tipAr ?? '',
       item.tipEn ?? '',
-      item.keywords,
-    ]
-      .join(' ')
-      .toLowerCase();
-    return haystack.includes(normalizedQuery);
-  });
+    ].join(' '));
+    const searchable = `${titles} ${content} ${keywords}`;
+    if (!terms.every((term) => searchable.includes(term))) return [];
+
+    const relevance = Number(titles.includes(normalizedQuery)) * 3
+      + Number(keywords.includes(normalizedQuery)) * 2
+      + Number(terms.every((term) => titles.includes(term)));
+    return [{ item, relevance }];
+  }).sort((a, b) => b.relevance - a.relevance).map(({ item }) => item);
 }

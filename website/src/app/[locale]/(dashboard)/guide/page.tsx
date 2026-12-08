@@ -116,6 +116,12 @@ function GuideAccordionCard({
 
       {isOpen && (
         <div className="px-4 sm:px-5 pb-5 pt-1 border-t border-border/70 space-y-3.5 bg-background/40">
+          {item.href && (
+            <Link href={item.href} className="inline-flex min-h-10 items-center text-sm font-semibold text-primary hover:underline">
+              {isAr ? item.linkAr ?? 'افتح الشاشة' : item.linkEn ?? 'Open this screen'}
+            </Link>
+          )}
+
           <ol className="space-y-2 pt-2">
             {steps.map((step, idx) => (
               <li key={idx} className="flex items-start gap-2.5 text-xs sm:text-sm text-foreground/90 leading-relaxed">
@@ -132,12 +138,6 @@ function GuideAccordionCard({
               <Lightbulb size={15} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <span className="leading-relaxed">{tip}</span>
             </div>
-          )}
-
-          {item.href && (
-            <Link href={item.href} className="inline-flex min-h-10 items-center font-semibold text-primary hover:underline">
-              {isAr ? 'افتح الشاشة' : 'Open this screen'}
-            </Link>
           )}
 
           {item.screenshot && (
@@ -361,7 +361,7 @@ export default function SystemGuidePage() {
   const [category, setCategory] = useState<GuideCategoryId>('all');
   const [query, setQuery] = useState('');
   const [openIds, setOpenIds] = useState<Set<string>>(
-    () => new Set(['customer-record-payment', 'login-and-dashboard', 'supplier-directory']),
+    () => new Set(['customer-record-payment', 'login-and-dashboard', 'supplier-payables-and-payment']),
   );
   const [closedGroups, setClosedGroups] = useState<Set<GuideCategoryId>>(() => new Set());
   const [closedSearchGroups, setClosedSearchGroups] = useState<Set<GuideCategoryId>>(() => new Set());
@@ -375,10 +375,15 @@ export default function SystemGuidePage() {
     [category, query],
   );
 
-  const groups = useMemo(() => GUIDE_CATEGORIES.flatMap((section) => {
-    const items = filteredItems.filter((item) => item.category === section.id);
-    return items.length > 0 ? [{ section, items }] : [];
-  }), [filteredItems]);
+  const groups = useMemo(() => {
+    const matches = GUIDE_CATEGORIES.flatMap((section) => {
+      const items = filteredItems.filter((item) => item.category === section.id);
+      return items.length > 0 ? [{ section, items }] : [];
+    });
+    return searching
+      ? matches.sort((a, b) => filteredItems.indexOf(a.items[0]) - filteredItems.indexOf(b.items[0]))
+      : matches;
+  }, [filteredItems, searching]);
 
   const handleToggleGroup = useCallback((id: GuideCategoryId) => {
     setVisibleClosedGroups((previous) => {

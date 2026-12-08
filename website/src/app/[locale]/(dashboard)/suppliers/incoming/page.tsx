@@ -3,6 +3,7 @@
 import { useLocale } from 'next-intl';
 import { Truck } from 'lucide-react';
 import { getSupplierReceiptHistory } from '@/app/actions/suppliers';
+import { SupplierPayablesLink } from '@/components/suppliers/SupplierPaymentActions';
 import { useSupplierResource } from '@/components/suppliers/useSupplierResource';
 import { Link } from '@/i18n/routing';
 
@@ -17,9 +18,12 @@ export default function SupplierReceiptsPage() {
     <div className="mx-auto max-w-3xl space-y-4" dir={isAr ? 'rtl' : 'ltr'}>
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-bold sm:text-2xl">{isAr ? 'توريدات الموردين' : 'Supplier receipts'}</h1>
-        <Link href="/suppliers" className="inline-flex min-h-10 items-center gap-2 text-sm font-bold text-primary hover:underline">
-          <Truck size={16} /> {isAr ? 'الموردون' : 'Suppliers'}
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <SupplierPayablesLink isAr={isAr} />
+          <Link href="/suppliers" className="inline-flex min-h-11 items-center gap-2 px-2 text-sm font-bold text-primary hover:underline">
+            <Truck aria-hidden="true" size={16} /> {isAr ? 'الموردون' : 'Suppliers'}
+          </Link>
+        </div>
       </header>
       {loadError && (
         <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm">

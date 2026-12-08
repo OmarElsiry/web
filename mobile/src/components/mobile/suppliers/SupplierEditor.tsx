@@ -24,6 +24,9 @@ export type SupplierEdit =
 const inputClass =
   'min-h-[44px] w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus-visible:outline-2 focus-visible:outline-orange-600 dark:border-neutral-700 dark:bg-[#101216] dark:text-neutral-100';
 
+const paymentChoiceClass =
+  'flex min-h-[44px] items-center justify-center rounded-xl border border-neutral-300 px-2 text-center text-xs font-semibold peer-checked:border-orange-700 peer-checked:bg-orange-50 peer-checked:text-orange-800 peer-focus-visible:outline-2 peer-focus-visible:outline-orange-700 dark:border-neutral-700 dark:peer-checked:bg-orange-950/40 dark:peer-checked:text-orange-200';
+
 type FieldProps = { label: string; children: ReactNode };
 
 function Field({ label, children }: FieldProps) {
@@ -118,10 +121,49 @@ function SettlementOptions({
       {modes.map((mode) => (
         <label key={mode} className="relative cursor-pointer">
           <input name="settlement" type="radio" className="peer sr-only" checked={settlement === mode} onChange={() => onChange(mode)} />
-          <span className="flex min-h-[44px] items-center justify-center rounded-xl border border-neutral-300 px-2 text-center text-xs font-semibold peer-checked:border-orange-700 peer-checked:bg-orange-50 peer-checked:text-orange-800 peer-focus-visible:outline-2 peer-focus-visible:outline-orange-700 dark:border-neutral-700 dark:peer-checked:bg-orange-950/40 dark:peer-checked:text-orange-200">{labels[mode]}</span>
+          <span className={paymentChoiceClass}>{labels[mode]}</span>
         </label>
       ))}
     </div>
+  );
+}
+
+function PaymentAmountFields({
+  amount,
+  onAmountChange,
+  payFullBalance,
+  onModeChange,
+  balance,
+}: {
+  amount: string;
+  onAmountChange: (amount: string) => void;
+  payFullBalance: boolean;
+  onModeChange: (payFullBalance: boolean) => void;
+  balance: number;
+}) {
+  const locale = useLocale();
+  const copy = supplierCopy(locale);
+
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-semibold">{copy.paymentType}</legend>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="relative cursor-pointer">
+          <input name="paymentMode" type="radio" className="peer sr-only" checked={!payFullBalance} onChange={() => onModeChange(false)} />
+          <span className={paymentChoiceClass}>{copy.enterPaymentAmount}</span>
+        </label>
+        <label className="relative cursor-pointer">
+          <input name="paymentMode" type="radio" className="peer sr-only" checked={payFullBalance} onChange={() => onModeChange(true)} />
+          <span className={paymentChoiceClass}>{copy.payTheFullBalance}</span>
+        </label>
+      </div>
+      <p className="text-sm text-neutral-700 dark:text-neutral-200">{copy.outstandingBalance}{' '}<strong className="tabular-nums">{formatEgp(balance, locale)}</strong></p>
+      {!payFullBalance && (
+        <Field label={copy.paymentAmountEgp}>
+          <input name="amount" inputMode="decimal" className={inputClass} autoComplete="off" required value={amount} onChange={(event) => onAmountChange(event.target.value)} />
+        </Field>
+      )}
+    </fieldset>
   );
 }
 
@@ -356,7 +398,12 @@ export function SupplierEditor({
     supplier: edit.supplier ? copy.editSupplier : copy.addSupplier,
   }[edit.type];
   const confirmUpdatedBalance = payFullBalance && latestBalance !== null;
-  const submitLabel = confirmUpdatedBalance ? copy.confirmUpdatedPayment : title;
+  const actionLabels = {
+    receipt: copy.recordReceipt,
+    payment: copy.confirmPayment,
+    supplier: title,
+  };
+  const submitLabel = confirmUpdatedBalance ? copy.confirmUpdatedPayment : actionLabels[edit.type];
   const canSubmit = !busy && stockReady && latestBalance !== 0;
 
   return (
@@ -389,26 +436,29 @@ export function SupplierEditor({
                 </select>
               </Field>
             )}
-            {!payFullBalance && (
-              <Field label={isReceipt ? (copy.receiptTotalEgp) : (copy.paymentAmountEgp)}>
-                <input name="amount" inputMode="decimal" className={inputClass} autoComplete="off" required value={amount} onChange={(event) => setAmount(event.target.value)} />
-              </Field>
-            )}
             {isReceipt ? (
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-semibold">{copy.paymentStatus}</legend>
-                <SettlementOptions settlement={settlement} onChange={setSettlement} />
-                {settlement === 'PARTIAL' && (
-                  <Field label={copy.amountPaid}>
-                    <input name="partial" inputMode="decimal" className={inputClass} autoComplete="off" required value={partial} onChange={(event) => setPartial(event.target.value)} />
-                  </Field>
-                )}
-              </fieldset>
+              <>
+                <Field label={copy.receiptTotalEgp}>
+                  <input name="amount" inputMode="decimal" className={inputClass} autoComplete="off" required value={amount} onChange={(event) => setAmount(event.target.value)} />
+                </Field>
+                <fieldset className="space-y-2">
+                  <legend className="text-sm font-semibold">{copy.paymentStatus}</legend>
+                  <SettlementOptions settlement={settlement} onChange={setSettlement} />
+                  {settlement === 'PARTIAL' && (
+                    <Field label={copy.amountPaid}>
+                      <input name="partial" inputMode="decimal" className={inputClass} autoComplete="off" required value={partial} onChange={(event) => setPartial(event.target.value)} />
+                    </Field>
+                  )}
+                </fieldset>
+              </>
             ) : (
-              <label className="flex min-h-[44px] items-center gap-2 text-sm font-medium">
-                <input type="checkbox" checked={payFullBalance} onChange={(event) => setPayFullBalance(event.target.checked)} className="size-4 accent-orange-700" />
-                {copy.payTheFullBalance}
-              </label>
+              <PaymentAmountFields
+                amount={amount}
+                onAmountChange={setAmount}
+                payFullBalance={payFullBalance}
+                onModeChange={setPayFullBalance}
+                balance={previousBalance}
+              />
             )}
             {(!isReceipt || settlement !== 'UNPAID') && (
               <Field label={copy.paymentMethod}>

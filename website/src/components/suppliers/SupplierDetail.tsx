@@ -2,7 +2,6 @@
 
 import {
   Truck,
-  Banknote,
   Phone,
   MapPin,
   Calendar,
@@ -18,6 +17,7 @@ import type { SupplierDetailPayload, SupplierOverviewItem } from '@/app/actions/
 import type { SupplierLedgerEntry } from '@/lib/supplier-ledger';
 import { Link } from '@/i18n/routing';
 import { getPaymentMethodLabel } from '@/lib/customer-payments';
+import { SupplierPaymentButton } from '@/components/suppliers/SupplierPaymentActions';
 
 function formatEntryDate(entry: SupplierLedgerEntry, locale: string): string {
   const raw = entry.eventDate || entry.recordedAt;
@@ -261,31 +261,28 @@ function SupplierDetailActions({
   onOpenSupply: (supplier: SupplierOverviewItem) => void;
   onOpenPayment: (supplier: SupplierOverviewItem) => void;
 }) {
-  const hasBalance = supplier.balance > 0;
-  const payButtonLabel = isAr ? 'سداد دفعة للمورد' : 'Pay Supplier';
-  const settledButtonLabel = isAr ? 'الحساب خالص' : 'Settled';
-  const payActionLabel = hasBalance ? payButtonLabel : settledButtonLabel;
-
   return (
-    <div className="px-4 py-3 border-b border-border flex items-center gap-2.5 shrink-0">
+    <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
+      {supplier.balance > 0 ? (
+        <SupplierPaymentButton
+          isAr={isAr}
+          testId="detail-pay-supplier-btn"
+          onClick={() => onOpenPayment(supplier)}
+        />
+      ) : (
+        <p className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
+          <CheckCircle2 aria-hidden="true" size={16} className="shrink-0" />
+          {isAr ? 'لا توجد مستحقات' : 'No outstanding balance'}
+        </p>
+      )}
       <button
         type="button"
         data-testid="detail-record-supply-btn"
         onClick={() => onOpenSupply(supplier)}
-        className="flex-1 sm:flex-none min-h-11 px-4 rounded-xl bg-primary text-primary-foreground text-xs font-black hover:bg-primary/90 transition-colors inline-flex items-center justify-center gap-1.5"
+        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border px-3 text-sm font-bold transition-colors hover:bg-secondary"
       >
-        <Truck size={15} />
-        <span>{isAr ? 'استلام بضاعة جديدة' : 'Receive Goods'}</span>
-      </button>
-      <button
-        type="button"
-        data-testid="detail-pay-supplier-btn"
-        disabled={!hasBalance}
-        onClick={() => onOpenPayment(supplier)}
-        className="flex-1 sm:flex-none min-h-11 px-4 rounded-xl bg-emerald-600 text-white text-xs font-black hover:bg-emerald-700 disabled:opacity-40 transition-colors inline-flex items-center justify-center gap-1.5"
-      >
-        {hasBalance ? <Banknote size={15} /> : <CheckCircle2 size={15} />}
-        <span>{payActionLabel}</span>
+        <Truck aria-hidden="true" size={15} className="shrink-0" />
+        <span>{isAr ? 'استلام بضاعة' : 'Receive goods'}</span>
       </button>
     </div>
   );
@@ -321,8 +318,8 @@ export function SupplierDetail({
       </nav>
       <div className="overflow-hidden rounded-2xl border border-border bg-card">
         <SupplierDetailHeader supplier={supplier} isAr={isAr} />
-        <SupplierDetailSummaryStrip supplier={supplier} isAr={isAr} locale={locale} currency={currency} />
         <SupplierDetailActions supplier={supplier} isAr={isAr} onOpenSupply={onOpenSupply} onOpenPayment={onOpenPayment} />
+        <SupplierDetailSummaryStrip supplier={supplier} isAr={isAr} locale={locale} currency={currency} />
       </div>
       <section aria-labelledby="supplier-ledger-heading" className="space-y-3 rounded-2xl border border-border bg-card p-4">
         <div className="flex items-center justify-between gap-2">

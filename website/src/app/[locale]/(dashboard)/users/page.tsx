@@ -11,13 +11,13 @@ import { useTranslations, useLocale } from 'next-intl';
 
 interface User {
     id: string;
-    username: string;
+    username: string | null;
     name: string | null;
     role: string;
     phone: string | null;
     address: string | null;
     permissions: string[];
-    createdAt: Date;
+    createdAt: Date | null;
 }
 
 const ROLE_COLORS: Record<string, string> = {
@@ -230,11 +230,13 @@ export default function UsersPage() {
                                                         user.role === 'SALESPERSON' ? 'bg-orange-500' :
                                                             'bg-gray-500'
                                                 }`}>
-                                                {(user.name || user.username)[0].toUpperCase()}
+                                                {(user.name?.trim() || user.username?.trim() || t('table.anonymous')).charAt(0).toLocaleUpperCase(locale)}
                                             </div>
                                             <div className="min-w-0">
-                                                <div className="text-xs @[640px]:text-sm font-black tracking-tight truncate">{user.name || t('table.anonymous')}</div>
-                                                <div className="text-[10px] font-bold text-muted-foreground/60 font-mono truncate">@{user.username}</div>
+                                                <div className="text-xs @[640px]:text-sm font-black tracking-tight truncate">{user.name?.trim() || t('table.anonymous')}</div>
+                                                {user.username?.trim() && (
+                                                    <div className="text-[10px] font-bold text-muted-foreground/60 font-mono truncate">@{user.username}</div>
+                                                )}
                                                 {user.phone && (
                                                     <div className="@[560px]:hidden text-[10px] text-muted-foreground truncate mt-0.5">{user.phone}</div>
                                                 )}
@@ -266,7 +268,9 @@ export default function UsersPage() {
                                     </td>
                                     <td className="hidden @[700px]:table-cell px-2.5 @[640px]:px-3 py-2.5 whitespace-nowrap">
                                         <div className="text-[11px] font-black text-muted-foreground/80">
-                                            {new Date(user.createdAt).toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' })}
+                                            {user.createdAt
+                                                ? new Date(user.createdAt).toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' })
+                                                : '—'}
                                         </div>
                                     </td>
                                     <td className="px-2 @[640px]:px-3 py-2.5 text-right whitespace-nowrap">

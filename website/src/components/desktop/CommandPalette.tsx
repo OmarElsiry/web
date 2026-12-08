@@ -46,6 +46,13 @@ interface CommandPaletteProps {
   onSwitchToMobile?: () => void;
 }
 
+const PAGE_SEARCH_TERMS: Record<string, string> = {
+  '/suppliers/payables': 'pay supplier pay a supplier supplier payment record payment vendor payment supplier debt دفع للمورد ادفع للمورد أدفع للمورد سداد المورد سداد للمورد تسجيل دفعة للمورد مديونية المورد',
+  '/suppliers/incoming': 'receive from supplier supplier receipt supplier delivery استلام بضاعة من مورد تسجيل توريد فاتورة مورد',
+  '/customers': 'customer balance customer payment collect payment رصيد العميل تحصيل من العميل دفعة من عميل',
+  '/stocktake': 'stock count stocktaking inventory count جرد المخزن جرد المخزون عد المخزون',
+};
+
 function buildPreferenceItems(params: {
   isAr: boolean;
   theme: 'light' | 'dark';
@@ -89,7 +96,7 @@ function buildPreferenceItems(params: {
       subtitle: '/guide',
       group: prefsGroup,
       icon: HelpCircle,
-      keywords: 'help faq guide manual tutorial how to دليل شرح اسئلة مساعدة دفعة',
+      keywords: 'help faq guide manual tutorial how to دليل شرح اسئلة مساعدة',
       onSelect: () => {
         onClose();
         onNavigate('/guide');
@@ -135,7 +142,7 @@ function buildCommandItems(params: {
     subtitle: item.to,
     group: pagesGroup,
     icon: item.icon,
-    keywords: `${item.label} ${item.to} ${item.group}`,
+    keywords: `${item.label} ${item.to} ${item.group} ${PAGE_SEARCH_TERMS[item.to] ?? ''}`,
     onSelect: () => {
       onClose();
       onNavigate(item.to);
@@ -306,6 +313,7 @@ export const CommandPalette = memo(function CommandPalette({
             ref={inputRef}
             type="text"
             value={query}
+            aria-label={isAr ? 'ابحث عن شاشة أو إجراء' : 'Search screens and actions'}
             onChange={(e) => {
               setQuery(e.target.value);
               setActiveIdx(0);

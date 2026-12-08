@@ -251,8 +251,8 @@ const ALL_MORE_MODULES: MobileMoreModule[] = [
     group: 'procurement',
     labelAr: 'مستحقات الموردين',
     labelEn: 'Supplier Payables',
-    subtitleAr: 'الأرصدة المستحقة وتسجيل الدفعات',
-    subtitleEn: 'Outstanding balances and payments',
+    subtitleAr: 'الأرصدة المستحقة وتسجيل دفعة لمورد',
+    subtitleEn: 'Outstanding balances and supplier payments',
     requiredPermission: 'movements',
   },
   {

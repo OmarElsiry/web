@@ -123,7 +123,7 @@ function SupplierRow({ supplier }: { supplier: SupplierOverviewItem }) {
   return (
     <Link
       href={`/m/suppliers/${encodeURIComponent(supplier.id)}`}
-      className="flex min-h-[56px] items-center gap-3 px-3 py-2.5 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-orange-700 dark:hover:bg-neutral-800/60"
+      className="flex min-h-[56px] min-w-0 flex-1 items-center gap-3 px-3 py-2.5 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-orange-700 dark:hover:bg-neutral-800/60"
     >
       <Truck aria-hidden size={18} className="hidden shrink-0 text-neutral-500 min-[360px]:block" />
       <div className="min-w-0 flex-1">
@@ -139,22 +139,97 @@ function SupplierRow({ supplier }: { supplier: SupplierOverviewItem }) {
   );
 }
 
+function SupplierList({
+  suppliers,
+  emptyMessage,
+  onPay,
+}: {
+  suppliers: SupplierOverviewItem[];
+  emptyMessage: string;
+  onPay?: (supplier: SupplierOverviewItem) => void;
+}) {
+  const copy = supplierCopy(useLocale());
+  if (!suppliers.length) return <EmptyState>{emptyMessage}</EmptyState>;
+
+  return (
+    <ul className={clsx(cardClass, 'divide-y divide-neutral-100 overflow-hidden dark:divide-neutral-800')}>
+      {suppliers.map((supplier) => (
+        <li key={supplier.id} className="flex flex-wrap items-center">
+          <SupplierRow supplier={supplier} />
+          {onPay && (
+            <button
+              type="button"
+              className={clsx(secondaryClass, 'my-2 me-3 shrink-0')}
+              onClick={() => onPay(supplier)}
+            >
+              <Wallet aria-hidden size={15} />
+              {copy.recordPayment}
+              <span className="sr-only"> — {supplier.name}</span>
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function DirectoryActions({
+  hasSuppliers,
+  onEdit,
+}: {
+  hasSuppliers: boolean;
+  onEdit: (edit: SupplierEdit) => void;
+}) {
+  const copy = supplierCopy(useLocale());
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      <button className={primaryClass} type="button" onClick={() => onEdit({ type: 'supplier' })}>
+        <Plus aria-hidden size={16} /> {copy.addSupplier}
+      </button>
+      {hasSuppliers && (
+        <button className={secondaryClass} type="button" onClick={() => onEdit({ type: 'receipt' })}>
+          <PackagePlus aria-hidden size={16} /> {copy.recordReceipt}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function SupplierDirectory({ overview, payables = false }: { overview: SuppliersDashboardPayload | null; payables?: boolean }) {
   const locale = useLocale();
   const copy = supplierCopy(locale);
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [edit, setEdit] = useState<SupplierEdit | null>(null);
+  const [paymentSaved, setPaymentSaved] = useState(false);
   const search = query.trim().toLocaleLowerCase(locale);
   const suppliers = overview?.suppliers.filter((supplier) => (
     (!payables || supplier.balance > 0) &&
     (!search || [supplier.name, supplier.phone].some((value) => value?.toLocaleLowerCase(locale).includes(search)))
-  ));
+  )) ?? [];
+  const emptyList = payables ? copy.noOutstandingSupplierBalances : copy.emptyDirectory;
+
+  function startPayment(supplier: SupplierOverviewItem) {
+    setPaymentSaved(false);
+    setEdit({ type: 'payment', supplier });
+  }
+
+  function onSaved(id: string) {
+    setEdit(null);
+    if (edit?.type === 'payment') {
+      setPaymentSaved(true);
+      router.refresh();
+      return;
+    }
+    router.push(`/m/suppliers/${encodeURIComponent(id)}`);
+  }
 
   return (
     <div className="space-y-4">
       <h1 className="sr-only">{payables ? (copy.supplierPayables) : (copy.suppliers)}</h1>
       <SupplierNav active={payables ? 'payables' : 'directory'} />
+      {paymentSaved && <SaveNotice text={copy.savedPayment} />}
       {!overview ? <LoadError /> : (
         <>
           {payables ? (
@@ -163,30 +238,14 @@ export function SupplierDirectory({ overview, payables = false }: { overview: Su
               amount={overview.totalOwedToSuppliers}
             />
           ) : (
-            <div className="flex flex-wrap gap-2">
-              <button className={primaryClass} type="button" onClick={() => setEdit({ type: 'supplier' })}>
-                <Plus aria-hidden size={16} /> {copy.addSupplier}
-              </button>
-              {overview.suppliers.length > 0 && (
-                <button className={secondaryClass} type="button" onClick={() => setEdit({ type: 'receipt' })}>
-                  <PackagePlus aria-hidden size={16} /> {copy.recordReceipt}
-                </button>
-              )}
-            </div>
+            <DirectoryActions hasSuppliers={overview.suppliers.length > 0} onEdit={setEdit} />
           )}
           <SearchField value={query} onChange={setQuery} label={copy.searchByNameOrPhone} />
-          {suppliers?.length ? (
-            <ul className={clsx(cardClass, 'divide-y divide-neutral-100 overflow-hidden dark:divide-neutral-800')}>
-              {suppliers.map((supplier) => <li key={supplier.id}><SupplierRow supplier={supplier} /></li>)}
-            </ul>
-          ) : (
-            <EmptyState>{search
-              ? (copy.noMatchingSuppliers)
-              : payables
-                ? (copy.noOutstandingSupplierBalances)
-                : (copy.emptyDirectory)}
-            </EmptyState>
-          )}
+          <SupplierList
+            suppliers={suppliers}
+            emptyMessage={search ? copy.noMatchingSuppliers : emptyList}
+            onPay={payables ? startPayment : undefined}
+          />
         </>
       )}
       {edit && (
@@ -194,10 +253,7 @@ export function SupplierDirectory({ overview, payables = false }: { overview: Su
           edit={edit}
           suppliers={overview?.suppliers}
           onClose={() => setEdit(null)}
-          onSaved={(id) => {
-            setEdit(null);
-            router.push(`/m/suppliers/${encodeURIComponent(id)}`);
-          }}
+          onSaved={onSaved}
         />
       )}
     </div>
@@ -330,6 +386,7 @@ export function SupplierStatement({ detail }: { detail: SupplierDetailPayload | 
   }
 
   const { supplier, entries, totals } = detail;
+  const canPay = supplier.balance > 0;
   const filtered = entries.filter((entry) => filter === 'all' || entry.kind === filter);
 
   return (
@@ -346,7 +403,11 @@ export function SupplierStatement({ detail }: { detail: SupplierDetailPayload | 
         </button>
       </header>
       {saved && <SaveNotice text={saved} />}
-      <BalanceCard title={copy.outstandingBalance} amount={supplier.balance} />
+      <BalanceCard
+        title={copy.outstandingBalance}
+        amount={supplier.balance}
+        subtitle={canPay ? undefined : copy.noPaymentRequired}
+      />
       <dl className={clsx(cardClass, 'grid grid-cols-2 gap-2 p-3 text-sm')}>
         <div>
           <dt className="text-neutral-600 dark:text-neutral-300">{copy.totalReceived}</dt>
@@ -358,11 +419,13 @@ export function SupplierStatement({ detail }: { detail: SupplierDetailPayload | 
         </div>
       </dl>
       <div className="flex flex-wrap gap-2">
-        <button className={primaryClass} type="button" onClick={() => setEdit({ type: 'receipt', supplier })}>
+        {canPay && (
+          <button className={primaryClass} type="button" onClick={() => setEdit({ type: 'payment', supplier })}>
+            <Wallet aria-hidden size={16} />{copy.recordPayment}
+          </button>
+        )}
+        <button className={canPay ? secondaryClass : primaryClass} type="button" onClick={() => setEdit({ type: 'receipt', supplier })}>
           <PackagePlus aria-hidden size={16} />{copy.recordReceipt}
-        </button>
-        <button className={secondaryClass} type="button" disabled={supplier.balance <= 0} onClick={() => setEdit({ type: 'payment', supplier })}>
-          <Wallet aria-hidden size={16} />{copy.recordPayment}
         </button>
       </div>
       <section className="space-y-2" aria-labelledby="supplier-history">

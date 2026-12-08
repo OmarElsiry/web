@@ -2,6 +2,15 @@
 
 Scope: supplier receipts, balances, payments, grouped navigation, and Help on the web and mobile PWA. The installed Android APK continues to open the responsive production website and uses its existing updater. This release does not replace the signed Android binary.
 
+## UX follow-up
+
+- [x] **Signed-in production supplier audit.** An independent reviewer recorded a 1,000 EGP receipt with 500 EGP paid on the website and a later 100 EGP payment on mobile. Both statements and payables lists showed 400 EGP owed. The reviewer added a fully paid 200 EGP receipt on mobile and settled the remaining 400 EGP on the website. Both statements showed 1,200 EGP paid and zero owed. Before deleting the exact fixture, a rollback dry run verified the supplier and all four entries. A fresh production query after cleanup found zero fixture suppliers, audit entries, and linked stock transactions. The audit used the optional receipt workflow without linking stock.
+- [x] **Supplier payment discovery.** Added the Record payment action to every positive-balance payables row on website and mobile, kept the supplier statement accessible, and used consistent Arabic and English payment controls. Added a mobile Home link to supplier payables alongside the separately labeled customer debts link. Locally verified partial and full settlement from the payables rows and the settled supplier history.
+- [x] **Navigation and screen review.** Authenticated browser smoke checks opened 20 website routes at 360 and 1440 px and 16 mobile routes at 360 px, in Arabic and English. All 112 route and viewport combinations returned HTTP 200 with no page-level overflow. The smoke check exposed a Team rendering failure for incomplete account rows. Added a fallback and retested both locales with the same fixture. Both locales can find Supplier Payables using everyday phrases in website quick search. Localized the website's page-error recovery and sidebar and theme button labels.
+- [x] **Help coverage.** Matched the bilingual supplier payment guide to the list and statement actions, linked directly to payables, and explained balance changes, settled history, and missing permissions. Reviewed navigation against website Help and updated instructions for stock counts, reports, team access, POS, and refunds. Verified Arabic and English website Help and the mobile help path locally.
+- [ ] **Local verification.** Run both production builds, lint and unit suites, and the browser scenarios for payment discovery, partial and full settlement, and keyboard access.
+- [ ] **Deploy the UX changes.** Push to `main`, confirm both Vercel deployments, and recheck the public website and mobile health endpoints.
+
 ## Workflow
 
 - [x] **Navigation and layout.** Browser checks opened the purchasing group, supplier directory, incoming list, payables, and an individual statement. The web Arabic view was checked at desktop and phone widths. English desktop and the 390 px Arabic and English mobile layouts also passed browser checks.

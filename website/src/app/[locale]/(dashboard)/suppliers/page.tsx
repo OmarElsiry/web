@@ -4,7 +4,6 @@ import { useState, useCallback, useMemo } from 'react';
 import { useLocale } from 'next-intl';
 import {
   Truck,
-  Banknote,
   Plus,
   Search,
   UserPlus,
@@ -29,6 +28,7 @@ import {
 import { Link } from '@/i18n/routing';
 import { useSupplierResource } from '@/components/suppliers/useSupplierResource';
 import { useSupplierStockOptions } from '@/components/suppliers/useSupplierStockOptions';
+import { SupplierPayablesLink, SupplierPaymentButton } from '@/components/suppliers/SupplierPaymentActions';
 
 function formatShortDate(iso: string | null, locale: string): string {
   if (!iso) return '—';
@@ -116,7 +116,7 @@ function SupplierRowCard({
         </div>
       </Link>
 
-      <div className="flex items-center justify-between sm:justify-end gap-2.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/60 shrink-0">
+      <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/60 shrink-0">
         <div className="text-start sm:text-end pe-1">
           <div className="text-[10px] font-bold text-muted-foreground">
             {isAr ? 'المتبقي عليّ له' : 'Remaining Owed'}
@@ -134,23 +134,20 @@ function SupplierRowCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {hasDebt && (
-            <button
-              type="button"
-              data-testid={`supplier-quick-pay-${supplier.id}`}
+            <SupplierPaymentButton
+              isAr={isAr}
+              supplierName={supplier.name}
+              testId={`supplier-quick-pay-${supplier.id}`}
               onClick={() => onQuickPay(supplier)}
-              className="h-9 px-3 rounded-xl bg-emerald-600 text-white text-xs font-black hover:bg-emerald-700 transition-colors inline-flex items-center gap-1"
-            >
-              <Banknote size={14} />
-              <span>{isAr ? 'سداد دفعة' : 'Pay'}</span>
-            </button>
+            />
           )}
           <button
             type="button"
             data-testid={`supplier-quick-supply-${supplier.id}`}
             onClick={() => onQuickSupply(supplier)}
-            className="h-9 px-2.5 rounded-xl border border-border bg-secondary/40 hover:bg-secondary text-xs font-bold transition-colors inline-flex items-center gap-1"
+            className="min-h-11 min-w-11 justify-center px-2.5 rounded-xl border border-border bg-secondary/40 hover:bg-secondary text-xs font-bold transition-colors inline-flex items-center gap-1"
             title={isAr ? 'استلام بضاعة' : 'Receive Goods'}
           >
             <Plus size={14} />
@@ -159,7 +156,7 @@ function SupplierRowCard({
           <Link
             href={`/suppliers/${encodeURIComponent(supplier.id)}`}
             aria-label={isAr ? 'عرض التفاصيل' : 'View details'}
-            className="h-9 w-9 rounded-xl border border-border/70 hover:bg-secondary flex items-center justify-center text-muted-foreground"
+            className="size-11 rounded-xl border border-border/70 hover:bg-secondary flex items-center justify-center text-muted-foreground"
           >
             <ArrowIcon size={16} />
           </Link>
@@ -378,24 +375,25 @@ export default function SuppliersPage() {
           </h1>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            data-testid="open-new-supplier-btn"
-            onClick={() => setNewSupplierModalOpen(true)}
-            className="h-9 px-3 rounded-xl border border-border bg-card hover:bg-secondary text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
-          >
-            <UserPlus size={15} />
-            <span>{isAr ? 'مورد جديد' : 'New Supplier'}</span>
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <SupplierPayablesLink isAr={isAr} />
           <button
             type="button"
             data-testid="open-record-supply-btn"
             onClick={() => handleOpenNewSupply()}
-            className="h-9 px-3.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-black inline-flex items-center gap-1.5 shadow-xs transition-colors"
+            className="min-h-11 px-3 rounded-xl border border-border bg-card hover:bg-secondary text-sm font-bold inline-flex items-center gap-1.5 transition-colors"
           >
             <Truck size={15} />
-            <span>{isAr ? 'استلام بضاعة من مورد' : 'Receive Goods'}</span>
+            <span>{isAr ? 'استلام بضاعة' : 'Receive goods'}</span>
+          </button>
+          <button
+            type="button"
+            data-testid="open-new-supplier-btn"
+            onClick={() => setNewSupplierModalOpen(true)}
+            className="min-h-11 px-3 rounded-xl border border-border bg-card hover:bg-secondary text-sm font-bold inline-flex items-center gap-1.5 transition-colors"
+          >
+            <UserPlus size={15} />
+            <span>{isAr ? 'مورد جديد' : 'New supplier'}</span>
           </button>
         </div>
       </div>
@@ -413,11 +411,6 @@ export default function SuppliersPage() {
         locale={locale}
         currency={currency}
       />}
-
-      <Link href="/suppliers/payables" className="inline-flex min-h-10 items-center gap-2 text-sm font-bold text-primary hover:underline">
-        <Wallet size={16} /> {isAr ? 'عرض مستحقات الموردين' : 'View supplier payables'}
-        {isAr ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
-      </Link>
 
       <SupplierFilters isAr={isAr} search={search} filterMode={filterMode} setSearch={setSearch} setFilterMode={setFilterMode} />
 
