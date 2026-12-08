@@ -364,6 +364,10 @@ export default function SystemGuidePage() {
     () => new Set(['customer-record-payment', 'login-and-dashboard', 'supplier-directory']),
   );
   const [closedGroups, setClosedGroups] = useState<Set<GuideCategoryId>>(() => new Set());
+  const [closedSearchGroups, setClosedSearchGroups] = useState<Set<GuideCategoryId>>(() => new Set());
+  const searching = Boolean(query.trim());
+  const visibleClosedGroups = searching ? closedSearchGroups : closedGroups;
+  const setVisibleClosedGroups = searching ? setClosedSearchGroups : setClosedGroups;
   const [lightboxShot, setLightboxShot] = useState<GuideScreenshot | null>(null);
 
   const filteredItems = useMemo(
@@ -377,13 +381,13 @@ export default function SystemGuidePage() {
   }), [filteredItems]);
 
   const handleToggleGroup = useCallback((id: GuideCategoryId) => {
-    setClosedGroups((previous) => {
+    setVisibleClosedGroups((previous) => {
       const next = new Set(previous);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
-  }, []);
+  }, [setVisibleClosedGroups]);
 
   const handleToggleItem = useCallback((id: string) => {
     setOpenIds((prev) => {
@@ -395,7 +399,7 @@ export default function SystemGuidePage() {
   }, []);
 
   const allExpanded = filteredItems.length > 0
-    && filteredItems.every((item) => openIds.has(item.id) && !closedGroups.has(item.category));
+    && filteredItems.every((item) => openIds.has(item.id) && !visibleClosedGroups.has(item.category));
 
   const handleToggleAll = useCallback(() => {
     setOpenIds((previous) => {
@@ -407,19 +411,23 @@ export default function SystemGuidePage() {
       return next;
     });
     if (!allExpanded) {
-      setClosedGroups((previous) => {
+      setVisibleClosedGroups((previous) => {
         const next = new Set(previous);
         for (const item of filteredItems) next.delete(item.category);
         return next;
       });
     }
-  }, [allExpanded, filteredItems]);
+  }, [allExpanded, filteredItems, setVisibleClosedGroups]);
 
-  const handleClearQuery = useCallback(() => setQuery(''), []);
-  const handleResetFilters = useCallback(() => {
-    setQuery('');
-    setCategory('all');
+  const handleQueryChange = useCallback((next: string) => {
+    setQuery(next);
+    setClosedSearchGroups(new Set());
   }, []);
+  const handleClearQuery = useCallback(() => handleQueryChange(''), [handleQueryChange]);
+  const handleResetFilters = useCallback(() => {
+    handleQueryChange('');
+    setCategory('all');
+  }, [handleQueryChange]);
   const handleCloseLightbox = useCallback(() => setLightboxShot(null), []);
 
   return (
@@ -433,7 +441,7 @@ export default function SystemGuidePage() {
         query={query}
         category={category}
         allExpanded={allExpanded}
-        onQueryChange={setQuery}
+        onQueryChange={handleQueryChange}
         onClearQuery={handleClearQuery}
         onCategoryChange={setCategory}
         onToggleAll={handleToggleAll}
@@ -473,7 +481,7 @@ export default function SystemGuidePage() {
               category={section}
               items={items}
               isAr={isAr}
-              expanded={!closedGroups.has(section.id)}
+              expanded={!visibleClosedGroups.has(section.id)}
               openIds={openIds}
               onToggleGroup={handleToggleGroup}
               onToggleItem={handleToggleItem}

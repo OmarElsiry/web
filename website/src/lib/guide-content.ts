@@ -255,13 +255,13 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     stepsAr: [
       'افتح «مستحقات الموردين» لمراجعة الإجمالي. اضغط على اسم المورد لفتح كشف حسابه.',
       'اضغط «سداد دفعة للمورد»، واكتب مبلغ الدفعة أو فعّل سداد كامل الرصيد. اختَر طريقة السداد، وأضف تاريخاً أو ملاحظة لو محتاج.',
-      'راجع المتبقي قبل التأكيد. لو الرصيد اتغيّر من جهاز آخر، النموذج هيعرض المبلغ المحدّث ويطلب منك تأكيده قبل التسجيل.',
+      'راجع المتبقي قبل التأكيد. لو كنت بتسدّد الرصيد كله واتغيّر من جهاز تاني، راجع المبلغ المحدّث، وحدد «سداد كل اللي عليّ للمورد بالكامل» مرة تانية واضغط «تأكيد السداد».',
       'مثال: بضاعة بـ١٬٠٠٠ جنيه، دفعت وقتها ٥٠٠، وبعدها دفعت ١٠٠. المتبقي في كشف الحساب ٤٠٠ جنيه.',
     ],
     stepsEn: [
       'Open Supplier Payables to see the total. Select a supplier to open their statement.',
       'Choose Pay Supplier, enter the payment or select the full remaining balance, and choose a payment method. A date and note are optional.',
-      'Review the remainder before confirming. If the balance changes on another device, review and confirm the updated amount.',
+      'Review the remainder before confirming. If you are paying the full balance and it changes on another device, review the updated amount, select “Pay entire remaining balance” again, and choose “Confirm Payment”.',
       'For example, a 1,000 EGP receipt with 500 paid initially and 100 paid later leaves 400 EGP outstanding.',
     ],
     keywords: 'supplier payables balance payment account reconcile 1000 500 100 400 مستحقات الموردين سداد دفعة كشف حساب',
@@ -354,12 +354,12 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     stepsAr: [
       'من «المبيعات والمالية» افتح «المصروفات» واضغط «مصروف جديد».',
       'اكتب وصف المصروف وقيمته، وحدد الموظف والفئة والتاريخ، ثم احفظ.',
-      'فلتر القائمة حسب الفترة والفئة. لتقرير المرتبات، استخدم زر «PDF المرتبات» من الشاشة.',
+      'فلتر القائمة حسب الفترة والفئة. لطباعة تقرير المرتبات أو حفظه كملف، اضغط «ملف رواتب PDF» ثم اختَر من نافذة الطباعة.',
     ],
     stepsEn: [
       'Open Expenses from Sales & Finance, then choose New Expense.',
       'Enter the description and amount, select the staff member and category, set the date, and save.',
-      'Filter the list by period and category. Use Salary PDF to download the salary report.',
+      'Filter the list by period and category. Use Salary PDF to open the print dialog, then print or save the report as a PDF.',
     ],
     keywords: 'add expenses salary report payment spent مرتب رواتب مصروف مصروفات إضافة',
     href: '/expenses',
