@@ -72,7 +72,7 @@ export function buildCacheKey(params: {
  */
 export class LruCache<T = unknown> {
   private readonly store = new Map<string, InternalEntry<T>>();
-  private readonly inFlight = new Map<string, Promise<T>>();
+  private readonly inFlight = new Map<string, { promise: Promise<T>; tags: readonly string[] }>();
   private readonly maxEntries: number;
   private readonly defaultTtlMs: number;
   private readonly now: () => number;
@@ -149,20 +149,25 @@ export class LruCache<T = unknown> {
     const pending = this.inFlight.get(key);
     if (pending) {
       this.coalesced += 1;
-      const value = (await pending) as V;
+      const value = (await pending.promise) as V;
       return { value, cacheStatus: 'COALESCED' };
     }
 
     const promise = loader()
       .then((loaded) => {
-        this.set(key, loaded, options);
+        // Invalidated reads may finish after a mutation or a newer read.
+        if (this.inFlight.get(key)?.promise === promise) {
+          this.set(key, loaded, options);
+        }
         return loaded;
       })
       .finally(() => {
-        this.inFlight.delete(key);
+        if (this.inFlight.get(key)?.promise === promise) {
+          this.inFlight.delete(key);
+        }
       });
 
-    this.inFlight.set(key, promise);
+    this.inFlight.set(key, { promise, tags: [...(options.tags ?? [])] });
     const value = await promise;
     return { value, cacheStatus: 'MISS' };
   }
@@ -174,6 +179,9 @@ export class LruCache<T = unknown> {
         this.store.delete(key);
         removed += 1;
       }
+    }
+    for (const [key, pending] of this.inFlight) {
+      if (pending.tags.includes(tag)) this.inFlight.delete(key);
     }
     this.invalidations += removed;
     return removed;
@@ -195,6 +203,9 @@ export class LruCache<T = unknown> {
         removed += 1;
       }
     }
+    for (const key of this.inFlight.keys()) {
+      if (key.startsWith(prefix)) this.inFlight.delete(key);
+    }
     this.invalidations += removed;
     return removed;
   }
@@ -202,6 +213,7 @@ export class LruCache<T = unknown> {
   public clear(): number {
     const count = this.store.size;
     this.store.clear();
+    this.inFlight.clear();
     this.invalidations += count;
     return count;
   }

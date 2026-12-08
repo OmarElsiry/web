@@ -98,3 +98,26 @@ test('LruCache supports tag, multi-tag, and prefix invalidation', () => {
   assert.equal(removedByPrefix, 1);
   assert.equal(cache.get('customers:list'), undefined);
 });
+
+test('LruCache ignores an old stock read after invalidation', async () => {
+  const invalidators = [
+    (cache: LruCache<number>) => cache.invalidateByTag(CACHE_TAGS.INVENTORY),
+    (cache: LruCache<number>) => cache.invalidateByPrefix('products:'),
+    (cache: LruCache<number>) => cache.clear(),
+  ];
+  for (const invalidate of invalidators) {
+    const cache = new LruCache<number>();
+    let completeOldRead!: (value: number) => void;
+    const oldRead = cache.getOrSet('products:stock', () => new Promise<number>((resolve) => {
+      completeOldRead = resolve;
+    }), { tags: [CACHE_TAGS.INVENTORY] });
+
+    invalidate(cache);
+    const newRead = cache.getOrSet('products:stock', async () => 11);
+    completeOldRead(5);
+
+    assert.equal((await oldRead).value, 5);
+    assert.equal((await newRead).value, 11);
+    assert.equal(cache.get('products:stock'), 11);
+  }
+});

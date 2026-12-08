@@ -44,7 +44,7 @@ export interface FetchCacheOptions {
 
 export class MobileClientCache {
   private readonly entries = new Map<string, CacheEntry<unknown>>();
-  private readonly inFlight = new Map<string, Promise<unknown>>();
+  private readonly inFlight = new Map<string, { promise: Promise<unknown>; tags: readonly string[] }>();
   private readonly now: () => number;
   private readonly maxEntries: number;
   private evictions = 0;
@@ -121,21 +121,24 @@ export class MobileClientCache {
 
     const existing = this.inFlight.get(key);
     if (existing && !options.force) {
-      return existing as Promise<T>;
+      return existing.promise as Promise<T>;
     }
 
     const promise = fetcher()
       .then((result) => {
-        this.set(key, result, { ttlMs: options.ttlMs, tags: options.tags });
+        // A superseded request must not restore old data after a write or sign-out.
+        if (this.inFlight.get(key)?.promise === promise) {
+          this.set(key, result, { ttlMs: options.ttlMs, tags: options.tags });
+        }
         return result;
       })
       .finally(() => {
-        if (this.inFlight.get(key) === promise) {
+        if (this.inFlight.get(key)?.promise === promise) {
           this.inFlight.delete(key);
         }
       });
 
-    this.inFlight.set(key, promise);
+    this.inFlight.set(key, { promise, tags: [...(options.tags ?? [])] });
     return promise;
   }
 
@@ -154,6 +157,9 @@ export class MobileClientCache {
           break;
         }
       }
+    }
+    for (const [key, pending] of this.inFlight) {
+      if (pending.tags.some((tag) => tagSet.has(tag))) this.inFlight.delete(key);
     }
     return removed;
   }

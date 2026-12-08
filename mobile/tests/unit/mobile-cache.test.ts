@@ -75,3 +75,31 @@ test('MobileClientCache enforces maxEntries LRU bound and sweeps expired keys fi
   assert.equal(cache.peek('d'), 4);
   assert.equal(cache.getStats().evictions, 1);
 });
+
+test('MobileClientCache ignores old reads after a mutation, sign-out, or forced refresh', async () => {
+  const refreshes = [
+    (cache: MobileClientCache) => {
+      cache.invalidateTags([MOBILE_CACHE_TAGS.INVENTORY]);
+      return cache.getOrFetch('products:stock', async () => 11);
+    },
+    (cache: MobileClientCache) => {
+      cache.clear();
+      return cache.getOrFetch('products:stock', async () => 11);
+    },
+    (cache: MobileClientCache) => cache.getOrFetch('products:stock', async () => 11, { force: true }),
+  ];
+  for (const refresh of refreshes) {
+    const cache = new MobileClientCache();
+    let completeOldRead!: (value: number) => void;
+    const oldRead = cache.getOrFetch('products:stock', () => new Promise<number>((resolve) => {
+      completeOldRead = resolve;
+    }), { tags: [MOBILE_CACHE_TAGS.INVENTORY] });
+
+    const newRead = refresh(cache);
+    completeOldRead(5);
+
+    assert.equal(await oldRead, 5);
+    assert.equal(await newRead, 11);
+    assert.equal(cache.peek('products:stock'), 11);
+  }
+});
