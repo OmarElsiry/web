@@ -35,6 +35,8 @@ Before deploying supplier receipt or payment changes, apply [004_supplier_ledger
 
 Before deploying order editing, apply [008_order_edit_drafts.sql](../supabase/migrations/008_order_edit_drafts.sql) after migration 007. It installs transactional functions for sales, order drafts, and customer payments on the shared database. Apply the migration as the database owner before deploying either app. The regression test [order_edit_drafts.sql](../supabase/tests/order_edit_drafts.sql) is for a disposable local database.
 
+[009_supplier_receipt_corrections.sql](../supabase/migrations/009_supplier_receipt_corrections.sql) adds a separate correction for receipt prices and supplier contact details. Apply it after migration 008 before deploying the correction screen. [supplier_receipt_corrections.sql](../supabase/tests/supplier_receipt_corrections.sql) tests corrections after stock has sold in a disposable database.
+
 ---
 
 ## 3. Server-Side LRU Caching & Mutation Invalidation

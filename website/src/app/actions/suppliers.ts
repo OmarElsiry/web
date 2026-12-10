@@ -7,6 +7,7 @@ import { appCache, CACHE_TAGS } from '@/lib/cache';
 import { normalizePaymentMethod, roundCurrency } from '@/lib/customer-payments';
 import { getDefaultPermissions } from '@/lib/permissions';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
+import { supplierReceiptCorrectionSchema, type SupplierReceiptSnapshot } from '@/lib/supplier-receipt-correction';
 import { supplierReceiptStockSchema, type SupplierReceiptStock } from '@/lib/supplier-receipt-stock';
 import {
   computeSupplierSummaryFromEntries,
@@ -500,5 +501,44 @@ export async function recordSupplierPaymentAction(input: {
   } catch (error) {
     console.error('Could not record supplier payment', error);
     return failure(errors.save);
+  }
+}
+
+export async function correctSupplierReceipt(entryId: string, input?: unknown): Promise<
+  { error: string } | { receipt: SupplierReceiptSnapshot } | { id: string }
+> {
+  if (typeof entryId !== 'string' || !entryId || entryId.length > 150) return { error: 'invalid_order' };
+
+  try {
+    const actor = await getSupplierActor();
+    if (!actor) return { error: 'forbidden' };
+    const parsed = input === undefined ? null : supplierReceiptCorrectionSchema.safeParse(input);
+    if (parsed && !parsed.success) return { error: 'invalid_order' };
+
+    type Result = { error: string } | SupplierReceiptSnapshot | { id: string };
+    let result: Result;
+    if (getDatabaseTransportMode() === 'supabase-https') {
+      const client = await createAdminClient();
+      const { data, error } = await client.rpc('correct_supplier_receipt', {
+        p_actor: actor, p_entry_id: entryId, p_payload: parsed?.data ?? null,
+      });
+      if (error) throw new Error(error.message);
+      result = data;
+    } else {
+      const payload = parsed ? JSON.stringify(parsed.data) : null;
+      const [row] = await getPrisma().$queryRaw<{ result: Result }[]>`
+        SELECT public.correct_supplier_receipt(${actor}::text, ${entryId}::text, ${payload}::jsonb) AS result`;
+      result = row.result;
+    }
+
+    if ('error' in result) return result;
+    if ('version' in result) return { receipt: result };
+
+    appCache.invalidateTags([CACHE_TAGS.AUDIT, CACHE_TAGS.DASHBOARD, CACHE_TAGS.DEBTS]);
+    invalidateSupplierViews();
+    return result;
+  } catch (error) {
+    console.error('Supplier receipt correction failed', error);
+    return { error: 'save_failed' };
   }
 }
