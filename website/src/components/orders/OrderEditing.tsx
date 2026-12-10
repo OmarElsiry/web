@@ -4,8 +4,9 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FilePenLine, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { useLocale } from 'next-intl';
 import { correctSupplierReceipt } from '@/app/actions/suppliers';
+import type { SaleInvoiceSnapshot } from '@/lib/sale-invoice-correction';
 import type { SupplierReceiptSnapshot } from '@/lib/supplier-receipt-correction';
-import { getOrderEditorOptions, listOrderDrafts, manageOrderDraft } from '@/app/actions/order-drafts';
+import { correctSaleInvoice, getOrderEditorOptions, listOrderDrafts, manageOrderDraft } from '@/app/actions/order-drafts';
 import { getPaymentMethodLabel, normalizePaymentMethod, roundCurrency } from '@/lib/customer-payments';
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import type { OrderDraft, OrderEditorOptions, OrderKind } from '@/lib/order-draft';
@@ -28,6 +29,8 @@ const messages: Record<string, [string, string]> = {
   contact_exists: ['يوجد حساب عميل بنفس الاسم ورقم الهاتف بالفعل.', 'A customer account already uses this name and phone number.'],
   name_required: ['أدخل اسم العميل أو المورد.', 'Enter the customer or supplier name.'],
   balance_limit: ['الرصيد يتجاوز الحد المسموح به.', 'The balance exceeds the supported limit.'],
+  invoice_changed: ['بيانات الفاتورة اتغيّرت. حمّل أحدث بيانات قبل الحفظ.', 'This invoice has changed. Load the latest details before saving.'],
+  invoice_refunds_exceed_total: ['إجمالي الفاتورة بعد التصحيح أقل من قيمة المرتجعات المسجّلة.', 'The corrected invoice total would be lower than the recorded refunds.'],
   receipt_changed: ['بيانات التوريد اتغيّرت. حمّل أحدث بيانات قبل الحفظ.', 'This receipt has changed. Load the latest details before saving.'],
   receipt_already_paid: ['القيمة الجديدة أقل من الدفعات المسجّلة. راجع حساب المورد قبل تخفيض السعر.', 'The new amount would leave this receipt or supplier overpaid. Review the recorded payments before reducing the price.'],
   save_failed: ['تعذّر تنفيذ العملية. حاول مرة أخرى.', 'The operation could not be completed. Try again.'],
@@ -42,6 +45,19 @@ function invalidateOrderLists() {
   ]);
 }
 
+function refreshCorrectionCaches(kind: OrderKind) {
+  const categories = [MOBILE_CACHE_TAGS.DASHBOARD, MOBILE_CACHE_TAGS.DEBTS, MOBILE_CACHE_TAGS.LOGS];
+  const affected = kind === 'sale'
+    ? [MOBILE_CACHE_TAGS.INVOICES, MOBILE_CACHE_TAGS.CUSTOMERS, MOBILE_CACHE_TAGS.ANALYTICS, MOBILE_CACHE_TAGS.PROFITS]
+    : [MOBILE_CACHE_TAGS.INCOMING];
+  mobileCache.invalidateTags([...categories, ...affected]);
+}
+
+function correctionMessage(kind: OrderKind, isAr: boolean) {
+  if (kind === 'sale') return isAr ? 'تم حفظ تصحيح الفاتورة.' : 'Invoice corrections saved.';
+  return isAr ? 'تم حفظ تصحيح التوريد.' : 'Receipt corrections saved.';
+}
+
 export function EditReceiptButton({ onClick }: { onClick: () => void }) {
   const isAr = useLocale() === 'ar';
   return (
@@ -52,7 +68,7 @@ export function EditReceiptButton({ onClick }: { onClick: () => void }) {
 }
 
 type OrderChange = 'begin' | 'save' | 'discard' | 'correct';
-type ReceiptMode = 'choose' | 'correct' | 'withdraw';
+type OrderEditMode = 'choose' | 'correct' | 'withdraw';
 
 type Selection = { id: string; resume?: boolean };
 type DraftList = Awaited<ReturnType<typeof listOrderDrafts>>;
@@ -82,8 +98,8 @@ export function OrderEditing({ kind, supplierId, orderId, onClose, onChanged }: 
 
   async function changed(stage: OrderChange, id?: string) {
     if (stage === 'correct') {
-      mobileCache.invalidateTags([MOBILE_CACHE_TAGS.DASHBOARD, MOBILE_CACHE_TAGS.DEBTS, MOBILE_CACHE_TAGS.INCOMING, MOBILE_CACHE_TAGS.LOGS]);
-      setStatus(isAr ? 'تم حفظ تصحيح التوريد.' : 'Receipt corrections saved.');
+      refreshCorrectionCaches(kind);
+      setStatus(correctionMessage(kind, isAr));
       await onChanged();
       return;
     }
@@ -165,7 +181,7 @@ function OrderDialog({ kind, selection, onClose, onChanged }: {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
   const [discarding, setDiscarding] = useState(false);
-  const [receiptMode, setReceiptMode] = useState<ReceiptMode>(kind === 'supplier' && !selection.resume ? 'choose' : 'withdraw');
+  const [editMode, setEditMode] = useState<OrderEditMode>(selection.resume ? 'withdraw' : 'choose');
   const errorText = error && (messages[error] ?? messages.save_failed)[isAr ? 0 : 1];
 
   useEffect(() => {
@@ -254,7 +270,7 @@ function OrderDialog({ kind, selection, onClose, onChanged }: {
       working={working}
       errorText={errorText}
       onBegin={() => void begin()}
-      onClose={isSale || resume ? requestClose : () => setReceiptMode('choose')}
+      onClose={resume ? requestClose : () => setEditMode('choose')}
     />
   );
 
@@ -278,22 +294,23 @@ function OrderDialog({ kind, selection, onClose, onChanged }: {
           <X aria-hidden size={18} />
         </button>
       </header>
-      {receiptMode === 'choose' && <ReceiptEditChoice isAr={isAr} onChoose={setReceiptMode} />}
-      {receiptMode === 'correct' && (
-        <ReceiptCorrection
-          receiptId={selection.id}
+      {editMode === 'choose' && <OrderEditChoice kind={kind} isAr={isAr} onChoose={setEditMode} />}
+      {editMode === 'correct' && (
+        <OrderCorrection
+          kind={kind}
+          orderId={selection.id}
           locale={locale}
           working={working}
           onWorking={setWorking}
-          onBack={() => setReceiptMode('choose')}
+          onBack={() => setEditMode('choose')}
           onSaved={async () => {
             await onChanged('correct');
             onClose();
           }}
         />
       )}
-      {receiptMode === 'withdraw' && !original && withdrawalPrompt}
-      {receiptMode === 'withdraw' && original && options && (
+      {editMode === 'withdraw' && !original && withdrawalPrompt}
+      {editMode === 'withdraw' && original && options && (
         <OrderForm
           kind={kind}
           original={original}
@@ -593,27 +610,56 @@ function OrderFormFooter({ locale, formId, total, due, emptySale, working, error
   );
 }
 
-function ReceiptEditChoice({ isAr, onChoose }: { isAr: boolean; onChoose: (mode: ReceiptMode) => void }) {
+function OrderEditChoice({ kind, isAr, onChoose }: { kind: OrderKind; isAr: boolean; onChoose: (mode: OrderEditMode) => void }) {
+  const sale = kind === 'sale';
+  const copy = sale ? {
+    correct: isAr ? 'تعديل السعر وبيانات العميل' : 'Correct prices and customer details',
+    correctHint: isAr ? 'التصحيح على نفس الفاتورة، والكميات وحركة المخزون ثابتة.' : 'Corrects the same invoice and keeps quantities and stock movement intact.',
+    withdrawHint: isAr ? 'يفتح مسودة بعد عكس الفاتورة والمخزون.' : 'Withdraws the invoice and reverses its stock movement before opening a draft.',
+  } : {
+    correct: isAr ? 'تعديل السعر وبيانات المورد' : 'Correct prices and supplier details',
+    correctHint: isAr ? 'الأصناف والكميات وحركة المخزون ثابتة، حتى لو اتباع جزء من التوريد.' : 'Keeps products, quantities and stock movement intact, even after part of the receipt has sold.',
+    withdrawHint: isAr ? 'يفتح مسودة بعد عكس التوريد، إذا كان المخزون يسمح.' : 'Withdraws the receipt and opens a draft when stock allows.',
+  };
   return (
     <div className="min-h-0 grid gap-3 overflow-y-auto p-4 sm:grid-cols-2">
       <button type="button" onClick={() => onChoose('correct')} className="rounded-xl border border-orange-400 bg-orange-50 p-4 text-start hover:bg-orange-100 dark:border-orange-700 dark:bg-orange-950/60 dark:hover:bg-orange-950">
-        <strong className="block">{isAr ? 'تعديل السعر وبيانات المورد' : 'Correct prices and supplier details'}</strong>
+        <strong className="block">{copy.correct}</strong>
         <span className="mt-1 block text-sm text-neutral-700 dark:text-neutral-300">
-          {isAr ? 'الأصناف والكميات وحركة المخزون ثابتة، حتى لو اتباع جزء من التوريد.' : 'Keeps products, quantities and stock movement intact, even after part of the receipt has sold.'}
+          {copy.correctHint}
         </span>
       </button>
       <button type="button" onClick={() => onChoose('withdraw')} className="rounded-xl border border-neutral-300 p-4 text-start hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800">
         <strong className="block">{isAr ? 'تعديل الأصناف أو الكميات' : 'Change products or quantities'}</strong>
         <span className="mt-1 block text-sm text-neutral-700 dark:text-neutral-300">
-          {isAr ? 'يفتح مسودة بعد عكس التوريد، إذا كان المخزون يسمح.' : 'Withdraws the receipt and opens a draft when stock allows.'}
+          {copy.withdrawHint}
         </span>
       </button>
     </div>
   );
 }
 
-function ReceiptCorrection({ receiptId, locale, working, onWorking, onBack, onSaved }: {
-  receiptId: string;
+type CorrectionItem = {
+  key: string;
+  name: string;
+  sku: string;
+  quantity: number;
+  unitPrice: number | null;
+  subtotal?: number;
+};
+type CorrectionSnapshot = Omit<SupplierReceiptSnapshot, 'items' | 'name'> & {
+  name: string | null;
+  items: CorrectionItem[];
+  linkedCustomer?: boolean;
+};
+
+function invoiceCorrectionSnapshot(invoice: SaleInvoiceSnapshot): CorrectionSnapshot {
+  return { ...invoice, items: invoice.items.map((item) => ({ ...item, key: item.id })) };
+}
+
+function OrderCorrection({ kind, orderId, locale, working, onWorking, onBack, onSaved }: {
+  kind: OrderKind;
+  orderId: string;
   locale: string;
   working: boolean;
   onWorking: (value: boolean) => void;
@@ -621,22 +667,25 @@ function ReceiptCorrection({ receiptId, locale, working, onWorking, onBack, onSa
   onSaved: () => Promise<void>;
 }) {
   const isAr = locale === 'ar';
-  const [receipt, setReceipt] = useState<SupplierReceiptSnapshot | null>(null);
+  const [record, setRecord] = useState<CorrectionSnapshot | null>(null);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     let active = true;
-    void correctSupplierReceipt(receiptId).then((result) => {
+    const request = kind === 'sale' ? correctSaleInvoice(orderId) : correctSupplierReceipt(orderId);
+    void request.then((result) => {
       if (!active) return;
-      if ('receipt' in result) setReceipt(result.receipt);
-      else setError('error' in result ? result.error : 'save_failed');
+      if ('invoice' in result) setRecord(invoiceCorrectionSnapshot(result.invoice));
+      else if ('receipt' in result) {
+        setRecord({ ...result.receipt, items: result.receipt.items.map((item) => ({ ...item, key: item.productId })) });
+      } else setError('error' in result ? result.error : 'save_failed');
     }).catch(() => { if (active) setError('save_failed'); });
     return () => { active = false; };
-  }, [receiptId, revision]);
+  }, [kind, orderId, revision]);
 
   function reload() {
-    setReceipt(null);
+    setRecord(null);
     setError('');
     setRevision((value) => value + 1);
   }
@@ -645,7 +694,8 @@ function ReceiptCorrection({ receiptId, locale, working, onWorking, onBack, onSa
     onWorking(true);
     setError('');
     try {
-      const result = await correctSupplierReceipt(receiptId, input);
+      const action = kind === 'sale' ? correctSaleInvoice : correctSupplierReceipt;
+      const result = await action(orderId, input);
       if ('id' in result) await onSaved();
       else setError('error' in result ? result.error : 'save_failed');
     } catch {
@@ -656,24 +706,51 @@ function ReceiptCorrection({ receiptId, locale, working, onWorking, onBack, onSa
   }
 
   const errorText = error && (messages[error] ?? messages.save_failed)[isAr ? 0 : 1];
-  if (receipt) {
+  if (record) {
     return (
-      <ReceiptCorrectionForm
-        receipt={receipt} locale={locale} working={working} errorText={errorText}
-        stale={error === 'receipt_changed'} onReload={reload} onBack={onBack} onSave={save}
+      <OrderCorrectionForm
+        kind={kind} record={record} locale={locale} working={working} errorText={errorText}
+        stale={error === 'receipt_changed' || error === 'invoice_changed'} onReload={reload} onBack={onBack} onSave={save}
       />
     );
   }
   return (
     <div className="space-y-3 p-4">
-      {errorText ? <p role="alert">{errorText}</p> : <p role="status">{isAr ? 'جاري تحميل التوريد…' : 'Loading receipt…'}</p>}
+      {errorText ? <p role="alert">{errorText}</p> : <p role="status">{isAr ? 'جاري تحميل البيانات…' : 'Loading order details…'}</p>}
       {errorText && <button type="button" onClick={reload} className={secondaryClass}>{isAr ? 'إعادة المحاولة' : 'Retry'}</button>}
     </div>
   );
 }
 
-function ReceiptCorrectionForm({ receipt, locale, working, errorText, stale, onReload, onBack, onSave }: {
-  receipt: SupplierReceiptSnapshot;
+function orderCorrectionCopy(sale: boolean, isAr: boolean) {
+  return sale ? {
+    explainer: isAr ? 'التصحيح على نفس الفاتورة. فرق الإجمالي بيتحسب في الرصيد، والكميات والمدفوعات والمرتجعات المسجّلة ثابتة.' : 'The invoice stays in place. The price difference adjusts the balance. Quantities, recorded payments and refunds stay fixed.',
+    name: isAr ? 'اسم العميل' : 'Customer name',
+    total: isAr ? 'إجمالي الفاتورة' : 'Invoice total',
+  } : {
+    explainer: isAr ? 'التصحيح بيتسجل على نفس التوريد. فرق الإجمالي بيتحسب على رصيد المورد، والكميات والمدفوعات ثابتة.' : 'Corrections are saved on this receipt. The total difference adjusts the supplier balance. Quantities and recorded payments stay fixed.',
+    name: isAr ? 'اسم المورد' : 'Supplier name',
+    total: isAr ? 'إجمالي التوريد' : 'Receipt total',
+  };
+}
+
+function serializeCorrection(record: CorrectionSnapshot, prices: Record<string, string>, total: number, sale: boolean, data: FormData) {
+  const changes = record.items.flatMap((item) => {
+    const value = prices[item.key];
+    const unitPrice = value === '' ? null : Number(value);
+    return unitPrice === item.unitPrice ? [] : [{ key: item.key, unitPrice }];
+  });
+  const contact = { version: record.version, name: data.get('name'), phone: data.get('phone') };
+  if (sale) return { ...contact, prices: changes.map(({ key, unitPrice }) => ({ itemId: key, unitPrice })) };
+  return {
+    ...contact, totalAmount: total,
+    prices: changes.map(({ key, unitPrice }) => ({ productId: key, unitPrice })),
+  };
+}
+
+function OrderCorrectionForm({ kind, record, locale, working, errorText, stale, onReload, onBack, onSave }: {
+  kind: OrderKind;
+  record: CorrectionSnapshot;
   locale: string;
   working: boolean;
   errorText: string;
@@ -684,13 +761,15 @@ function ReceiptCorrectionForm({ receipt, locale, working, errorText, stale, onR
 }) {
   const isAr = locale === 'ar';
   const formId = useId();
-  const [prices, setPrices] = useState(() => Object.fromEntries(receipt.items.map((item) => [item.productId, item.unitPrice?.toString() ?? ''])));
-  const [total, setTotal] = useState(String(receipt.totalAmount));
+  const sale = kind === 'sale';
+  const copy = orderCorrectionCopy(sale, isAr);
+  const [prices, setPrices] = useState(() => Object.fromEntries(record.items.map((item) => [item.key, item.unitPrice?.toString() ?? ''])));
+  const [total, setTotal] = useState(String(record.totalAmount));
 
-  function changePrice(productId: string, value: string) {
-    const next = { ...prices, [productId]: value };
+  function changePrice(key: string, value: string) {
+    const next = { ...prices, [key]: value };
     setPrices(next);
-    const correctedTotal = getCorrectedReceiptTotal(receipt, next);
+    const correctedTotal = sale ? getCorrectedInvoiceTotal(record, next) : getCorrectedReceiptTotal(record, next);
     if (correctedTotal !== null) setTotal(correctedTotal.toFixed(2));
   }
 
@@ -698,47 +777,37 @@ function ReceiptCorrectionForm({ receipt, locale, working, errorText, stale, onR
     event.preventDefault();
     if (working || stale) return;
     const data = new FormData(event.currentTarget);
-    void onSave({
-      version: receipt.version,
-      name: data.get('name'),
-      phone: data.get('phone'),
-      totalAmount: Number(total),
-      prices: receipt.items.flatMap((item) => {
-        const value = prices[item.productId];
-        const unitPrice = value === '' ? null : Number(value);
-        return unitPrice === item.unitPrice ? [] : [{ productId: item.productId, unitPrice }];
-      }),
-    });
+    void onSave(serializeCorrection(record, prices, Number(total), sale, data));
   }
 
   return (
     <>
       <form id={formId} onSubmit={submit} className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4">
         <p className="rounded-xl bg-orange-50 px-3 py-2 text-sm text-orange-950 dark:bg-orange-950/60 dark:text-orange-100">
-          {isAr ? 'التصحيح بيتسجل على نفس التوريد. فرق الإجمالي بيتحسب على رصيد المورد، والكميات والمدفوعات ثابتة.' : 'Corrections are saved on this receipt. The total difference adjusts the supplier balance. Quantities and recorded payments stay fixed.'}
+          {copy.explainer}
         </p>
         <fieldset disabled={working || stale} className="grid min-w-0 gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-sm font-semibold">
-            {isAr ? 'اسم المورد' : 'Supplier name'}
-            <input className={fieldClass} name="name" defaultValue={receipt.name} required maxLength={140} />
+            {copy.name}
+            <input className={fieldClass} name="name" defaultValue={record.name ?? ''} required={!sale || record.linkedCustomer} maxLength={sale ? 200 : 140} />
           </label>
           <label className="grid gap-1 text-sm font-semibold">
             {isAr ? 'رقم الموبايل' : 'Phone number'}
-            <input className={fieldClass} name="phone" defaultValue={receipt.phone ?? ''} type="tel" dir="ltr" maxLength={60} />
+            <input className={fieldClass} name="phone" defaultValue={record.phone ?? ''} type="tel" dir="ltr" maxLength={60} />
           </label>
         </fieldset>
-        {receipt.items.length > 0 && (
-          <ReceiptCorrectionItems items={receipt.items} prices={prices} onPriceChange={changePrice} disabled={working || stale} isAr={isAr} />
+        {record.items.length > 0 && (
+          <OrderCorrectionItems sale={sale} items={record.items} prices={prices} onPriceChange={changePrice} disabled={working || stale} isAr={isAr} />
         )}
         <div className="grid items-end gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-sm font-semibold">
-            {isAr ? 'إجمالي التوريد' : 'Receipt total'}
-            <input className={fieldClass} type="number" inputMode="decimal" min="0.01" step="0.01" required value={total}
+            {copy.total}
+            <input className={fieldClass} type="number" inputMode="decimal" min={sale ? 0 : 0.01} step="0.01" required readOnly={sale} value={total}
               disabled={working || stale} onChange={(event) => setTotal(event.target.value)} />
           </label>
           <dl className="flex flex-wrap justify-between gap-2 rounded-xl border border-neutral-200 p-2 text-sm dark:border-neutral-800">
-            <div><dt>{isAr ? 'المدفوع المسجّل' : 'Recorded payment'}</dt><dd className="font-bold">{money(receipt.amountPaid, locale)}</dd></div>
-            <div><dt>{isAr ? 'فرق الإجمالي' : 'Change in total'}</dt><dd className="font-bold">{money(roundCurrency(Number(total) - receipt.totalAmount), locale)}</dd></div>
+            <div><dt>{isAr ? 'المدفوع المسجّل' : 'Recorded payment'}</dt><dd className="font-bold">{money(record.amountPaid, locale)}</dd></div>
+            <div><dt>{isAr ? 'فرق الإجمالي' : 'Change in total'}</dt><dd className="font-bold">{money(roundCurrency(Number(total) - record.totalAmount), locale)}</dd></div>
           </dl>
         </div>
       </form>
@@ -760,22 +829,34 @@ function ReceiptCorrectionForm({ receipt, locale, working, errorText, stale, onR
   );
 }
 
-function getCorrectedReceiptTotal(receipt: SupplierReceiptSnapshot, prices: Record<string, string>) {
-  if (receipt.items.every((item) => item.unitPrice !== null && prices[item.productId] !== '')) {
-    return roundCurrency(receipt.totalAmount + receipt.items.reduce((difference, item) => {
-      const currentLine = roundCurrency(Number(prices[item.productId]) * item.quantity);
+function getCorrectedReceiptTotal(record: CorrectionSnapshot, prices: Record<string, string>) {
+  if (record.items.every((item) => item.unitPrice !== null && prices[item.key] !== '')) {
+    return roundCurrency(record.totalAmount + record.items.reduce((difference, item) => {
+      const currentLine = roundCurrency(Number(prices[item.key]) * item.quantity);
       const oldLine = roundCurrency(Number(item.unitPrice) * item.quantity);
       return difference + currentLine - oldLine;
     }, 0));
   }
-  if (receipt.items.every((item) => prices[item.productId] !== '')) {
-    return roundCurrency(receipt.items.reduce((total, item) => total + roundCurrency(Number(prices[item.productId]) * item.quantity), 0));
+  if (record.items.every((item) => prices[item.key] !== '')) {
+    return roundCurrency(record.items.reduce((total, item) => total + roundCurrency(Number(prices[item.key]) * item.quantity), 0));
   }
   return null;
 }
 
-function ReceiptCorrectionItems({ items, prices, onPriceChange, disabled, isAr }: {
-  items: SupplierReceiptSnapshot['items'];
+function getCorrectedInvoiceTotal(record: CorrectionSnapshot, prices: Record<string, string>) {
+  const delta = record.items.reduce((difference, item) => {
+    const subtotal = item.subtotal ?? 0;
+    const oldPrice = item.unitPrice ?? 0;
+    const nextPrice = Number(prices[item.key]);
+    if (prices[item.key] === '' || nextPrice === oldPrice) return difference;
+    return difference + roundCurrency(subtotal + item.quantity * (nextPrice - oldPrice)) - subtotal;
+  }, 0);
+  return roundCurrency(record.totalAmount + delta);
+}
+
+function OrderCorrectionItems({ sale, items, prices, onPriceChange, disabled, isAr }: {
+  sale: boolean;
+  items: CorrectionItem[];
   prices: Record<string, string>;
   onPriceChange: (id: string, value: string) => void;
   disabled: boolean;
@@ -783,17 +864,17 @@ function ReceiptCorrectionItems({ items, prices, onPriceChange, disabled, isAr }
 }) {
   return (
     <fieldset disabled={disabled} className="min-w-0 space-y-2">
-      <legend className="mb-2 text-sm font-bold">{isAr ? 'أسعار الأصناف المستلمة' : 'Received item prices'}</legend>
+      <legend className="mb-2 text-sm font-bold">{isAr ? 'أسعار الأصناف' : 'Item prices'}</legend>
       {items.map((item) => (
-        <div key={item.productId} className="grid min-w-0 items-center gap-2 rounded-xl border border-neutral-200 p-2 sm:grid-cols-2 dark:border-neutral-800">
+        <div key={item.key} className="grid min-w-0 items-center gap-2 rounded-xl border border-neutral-200 p-2 sm:grid-cols-2 dark:border-neutral-800">
           <div className="min-w-0">
             <p className="break-words text-sm font-bold">{item.name} <span className="text-xs font-normal">({item.sku})</span></p>
-            <p className="text-sm">{isAr ? 'الكمية المستلمة' : 'Received quantity'} <strong>{item.quantity}</strong></p>
+            <p className="text-sm">{isAr ? 'الكمية' : 'Quantity'} <strong>{item.quantity}</strong></p>
           </div>
           <label className="grid min-w-0 gap-1 text-sm font-semibold">
             {isAr ? 'سعر الوحدة' : 'Unit price'}
-            <input className={fieldClass} type="number" inputMode="decimal" min="0" step="any"
-              value={prices[item.productId]} onChange={(event) => onPriceChange(item.productId, event.target.value)}
+            <input className={fieldClass} type="number" inputMode="decimal" min="0" step="any" required={sale}
+              value={prices[item.key]} onChange={(event) => onPriceChange(item.key, event.target.value)}
               placeholder={isAr ? 'غير مسجّل' : 'Not recorded'} aria-label={isAr ? `سعر الوحدة لـ ${item.name}` : `Unit price for ${item.name}`} />
           </label>
         </div>

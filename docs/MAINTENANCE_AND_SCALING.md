@@ -37,6 +37,8 @@ Before deploying order editing, apply [008_order_edit_drafts.sql](../supabase/mi
 
 [009_supplier_receipt_corrections.sql](../supabase/migrations/009_supplier_receipt_corrections.sql) adds a separate correction for receipt prices and supplier contact details. Apply it after migration 008 before deploying the correction screen. [supplier_receipt_corrections.sql](../supabase/tests/supplier_receipt_corrections.sql) tests corrections after stock has sold in a disposable database.
 
+Apply [010_sale_invoice_corrections.sql](../supabase/migrations/010_sale_invoice_corrections.sql) before deploying the sale invoice correction screen. [sale_invoice_corrections.sql](../supabase/tests/sale_invoice_corrections.sql) verifies price and contact corrections against a disposable database.
+
 ---
 
 ## 3. Server-Side LRU Caching & Mutation Invalidation

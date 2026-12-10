@@ -1,7 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import getPrisma from '@/lib/prisma';
+import getPrisma, { getDatabaseTransportMode } from '@/lib/prisma';
+import { createAdminClient } from '@/lib/supabase/server';
+import { saleInvoiceCorrectionSchema, type SaleInvoiceSnapshot } from '@/lib/sale-invoice-correction';
 import { appCache, CACHE_TAGS } from '@/lib/cache';
 import { getDefaultPermissions } from '@/lib/permissions';
 import { saleDraftSchema, supplierDraftSchema, type OrderKind, type OrderDraft } from '@/lib/order-draft';
@@ -88,4 +90,43 @@ export async function getOrderEditorOptions(kind: OrderKind) {
       : [],
   ]);
   return { products: products.map((product) => ({ ...product, baseSellingPrice: Number(product.baseSellingPrice) })), locations };
+}
+
+export async function correctSaleInvoice(invoiceId: string, input?: unknown): Promise<
+  { error: string } | { invoice: SaleInvoiceSnapshot } | { id: string }
+> {
+  if (typeof invoiceId !== 'string' || !invoiceId || invoiceId.length > 150) return { error: 'invalid_order' };
+
+  try {
+    const actor = await getDraftActor('sale');
+    if (!actor) return { error: 'forbidden' };
+    const parsed = input === undefined ? null : saleInvoiceCorrectionSchema.safeParse(input);
+    if (parsed && !parsed.success) return { error: 'invalid_order' };
+
+    type Result = { error: string } | SaleInvoiceSnapshot | { id: string };
+    let result: Result;
+    if (getDatabaseTransportMode() === 'supabase-https') {
+      const client = await createAdminClient();
+      const { data, error } = await client.rpc('correct_sale_invoice', {
+        p_actor: actor, p_invoice_id: invoiceId, p_payload: parsed?.data ?? null,
+      });
+      if (error) throw new Error(error.message);
+      result = data;
+    } else {
+      const payload = parsed ? JSON.stringify(parsed.data) : null;
+      const [row] = await getPrisma().$queryRaw<{ result: Result }[]>`
+        SELECT public.correct_sale_invoice(${actor}::text, ${invoiceId}::text, ${payload}::jsonb) AS result`;
+      result = row.result;
+    }
+
+    if ('error' in result) return result;
+    if ('version' in result) return { invoice: result };
+
+    appCache.invalidateTags([CACHE_TAGS.INVOICES, CACHE_TAGS.CUSTOMERS, CACHE_TAGS.AUDIT, CACHE_TAGS.DASHBOARD, CACHE_TAGS.DEBTS]);
+    revalidatePath('/[locale]', 'layout');
+    return result;
+  } catch (error) {
+    console.error('Sale invoice correction failed', error);
+    return { error: 'save_failed' };
+  }
 }
