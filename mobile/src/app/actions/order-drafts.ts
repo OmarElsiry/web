@@ -1,5 +1,6 @@
 'use server';
 
+import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import getPrisma, { getDatabaseTransportMode } from '@/lib/prisma';
 import { createAdminClient } from '@/lib/supabase/server';
@@ -223,6 +224,52 @@ export async function cancelSupplierReceipt(
     return result;
   } catch (error) {
     console.error('Supplier receipt cancellation failed', error);
+    return { error: 'save_failed' };
+  }
+}
+
+export type SupplierReturnQuote = {
+  version: string; warehouse: string; balance: number; creditLimit: number;
+  lines: { id: string; name: string; sku: string; received: number; stock: number; available: number }[];
+};
+
+const returnInput = z.object({
+  requestId: z.string().uuid(), version: z.string().regex(/^[a-f0-9]{32}$/),
+  amount: z.number().min(.01).max(1e12), recoverOutside: z.boolean(),
+  items: z.array(z.object({ productId: z.string().min(1).max(150), quantity: z.number().int().min(1).max(2147483647) })).min(1).max(50),
+}).strict();
+
+export async function manageSupplierReturn(receiptId: string, input?: unknown): Promise<
+  { error: string } | { id: string } | SupplierReturnQuote
+> {
+  if (typeof receiptId !== 'string' || !receiptId || receiptId.length > 150) return { error: 'invalid_order' };
+  const parsed = input === undefined ? null : returnInput.safeParse(input);
+  if (parsed && !parsed.success) return { error: 'invalid_supplier_return' };
+  try {
+    const actor = await getDraftActor('supplier');
+    if (!actor) return { error: 'forbidden' };
+    const payload = parsed?.data ?? null;
+    type Result = { error: string } | { id: string } | SupplierReturnQuote;
+    let result: Result;
+    if (getDatabaseTransportMode() === 'supabase-https') {
+      const client = await createAdminClient();
+      const { data, error } = await client.rpc('manage_supplier_return', { p_actor: actor, p_receipt: receiptId, p_payload: payload });
+      if (error) throw error;
+      result = data;
+    } else {
+      const json = payload === null ? null : JSON.stringify(payload);
+      const [row] = await getPrisma().$queryRaw<{ result: Result }[]>`
+        SELECT public.manage_supplier_return(${actor}::text,${receiptId}::text,${json}::jsonb) AS result`;
+      result = row.result;
+    }
+    if ('id' in result) {
+      appCache.invalidateTags([CACHE_TAGS.INVENTORY, CACHE_TAGS.PRODUCTS, CACHE_TAGS.TRANSACTIONS,
+        CACHE_TAGS.AUDIT, CACHE_TAGS.DEBTS, CACHE_TAGS.DASHBOARD]);
+      revalidatePath('/[locale]', 'layout');
+    }
+    return result;
+  } catch (error) {
+    console.error('Supplier return failed', error);
     return { error: 'save_failed' };
   }
 }

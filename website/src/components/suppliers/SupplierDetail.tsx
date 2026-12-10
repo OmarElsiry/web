@@ -55,7 +55,8 @@ function LedgerEntryCard({
   const isSupply = entry.kind === 'SUPPLIER_SUPPLY';
   const dateLabel = formatEntryDate(entry, locale);
   const dateSource = entry.eventDate ? '' : isAr ? 'تاريخ التسجيل: ' : 'Recorded: ';
-  const titleLabel = getEntryKindTitle(isSupply, isAr);
+  const isReturn = entry.kind === 'SUPPLIER_RETURN';
+  const titleLabel = isReturn ? (isAr ? 'مرتجع مورد' : 'Supplier return') : getEntryKindTitle(isSupply, isAr);
 
   return (
     <div
@@ -77,9 +78,9 @@ function LedgerEntryCard({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-xs font-black text-foreground">{titleLabel}</span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-secondary text-muted-foreground">
+              {!isReturn && <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-secondary text-muted-foreground">
                 {entry.amountPaid > 0 ? getPaymentMethodLabel(entry.method, isAr) : isAr ? 'آجل' : 'Unpaid'}
-              </span>
+              </span>}
             </div>
             <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
               <span className="inline-flex items-center gap-1">
@@ -103,7 +104,7 @@ function LedgerEntryCard({
             </div>
           ) : (
             <div className="text-xs font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
-              <bdi>{(-entry.amountPaid).toLocaleString(locale)} {currency}</bdi>
+              <bdi>{(-(isReturn ? entry.totalAmount : entry.amountPaid)).toLocaleString(locale)} {currency}</bdi>
             </div>
           )}
           <div className="text-[10px] font-bold text-muted-foreground tabular-nums">
@@ -122,6 +123,7 @@ function LedgerEntryCard({
         </div>
       </div>
 
+      {isReturn && (entry.cashRecovery ?? 0) > 0 && <p className="text-xs">{isAr ? 'استرداد خارج النظام' : 'Recovery outside the app'} · {entry.cashRecovery?.toLocaleString(locale)} {currency}</p>}
       {isSupply && (
         <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-border/60 text-[11px]">
           <div>
@@ -346,7 +348,7 @@ export function SupplierDetail({
                 <LedgerEntryCard entry={entry} isAr={isAr} locale={locale} currency={currency} />
                 {entry.kind === 'SUPPLIER_SUPPLY'
                   ? <EditReceiptButton onClick={() => onEditReceipt(entry.id)} />
-                  : <PaymentCorrectionButton onClick={() => onCorrectPayment(entry.id)} />}
+                  : entry.kind === 'SUPPLIER_PAYMENT' && <PaymentCorrectionButton onClick={() => onCorrectPayment(entry.id)} />}
               </li>
             ))}
           </ol>

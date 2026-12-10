@@ -120,7 +120,7 @@ async function readSupabasePages<T>(
 }
 
 async function readSupplierEntries(kind?: SupplierLedgerEntry['kind'], supplierId?: string) {
-  const kinds = kind ? [kind] : ['SUPPLIER_SUPPLY', 'SUPPLIER_PAYMENT'];
+  const kinds = kind ? [kind] : ['SUPPLIER_SUPPLY', 'SUPPLIER_PAYMENT', 'SUPPLIER_RETURN'];
   let logs: AuditLogSupplierRow[];
   if (getDatabaseTransportMode() === 'supabase-https') {
     const client = await createAdminClient();

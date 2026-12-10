@@ -6,7 +6,7 @@ import { useLocale } from 'next-intl';
 import { correctSupplierReceipt } from '@/app/actions/suppliers';
 import type { SaleInvoiceSnapshot } from '@/lib/sale-invoice-correction';
 import type { SupplierReceiptSnapshot } from '@/lib/supplier-receipt-correction';
-import { cancelSaleInvoice, cancelSupplierReceipt, correctSaleInvoice, getOrderEditorOptions, listOrderDrafts, manageOrderDraft, type SupplierCancellationQuote } from '@/app/actions/order-drafts';
+import { cancelSaleInvoice, cancelSupplierReceipt, correctSaleInvoice, getOrderEditorOptions, listOrderDrafts, manageOrderDraft, manageSupplierReturn, type SupplierCancellationQuote, type SupplierReturnQuote } from '@/app/actions/order-drafts';
 import { getPaymentMethodLabel, normalizePaymentMethod, roundCurrency } from '@/lib/customer-payments';
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import type { OrderDraft, OrderEditorOptions, OrderKind } from '@/lib/order-draft';
@@ -16,6 +16,10 @@ const secondaryClass = 'inline-flex min-h-11 items-center justify-center gap-2 r
 const primaryClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-orange-700 px-4 text-sm font-bold text-white hover:bg-orange-800 disabled:opacity-50';
 
 const messages: Record<string, [string, string]> = {
+  receipt_has_supplier_returns: ['التوريد مرتبط بمرتجع مورد. تغيير قيمته أو سحبه ممكن يغيّر أثر المرتجع، فالتعديل ده مقفول.', 'This receipt has a supplier return. Changing its value or withdrawing it would affect that return.'],
+  invalid_supplier_return: ['راجع الكميات المتاحة للرد والمبلغ المدخل.', 'Review the available quantities and the return amount.'],
+  supplier_return_credit_limit: ['قيمة المرتجع لازم تكون أكبر من صفر وفي حدود قيمة التوريد المتبقية.', 'The return amount must be positive and within the remaining receipt value.'],
+  supplier_return_cash_acknowledgement: ['أكّد متابعة الاسترداد خارج النظام.', 'Confirm that you will handle the recovery outside the app.'],
   supplier_receipt_stock_used: ['اتسجل بيع أو صرف لبعض الأصناف بعد التوريد. الإلغاء الكامل ممكن يخصم بضاعة تخص توريد تاني، فالتأكيد مقفول.', 'Items were sold or moved after this receipt. Cancellation is blocked because some of the current stock may come from another receipt.'],
   supplier_cancel_acknowledgement: ['أكّد إنك هتراجع استرداد المبلغ المدفوع للمورد خارج النظام.', 'Confirm that you will handle recovering the supplier payment outside the app.'],
   invoice_edit_in_progress: ['فيه مسودة تعديل للفاتورة دي. افتح المسودة عشان تكمل أو تلغي.', 'This invoice has an open edit draft. Open the draft to finish or cancel it.'],
@@ -76,8 +80,8 @@ export function EditReceiptButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-type OrderChange = 'begin' | 'save' | 'discard' | 'correct' | 'cancel';
-type OrderEditMode = 'choose' | 'correct' | 'withdraw' | 'cancel';
+type OrderChange = 'begin' | 'save' | 'discard' | 'correct' | 'cancel' | 'return';
+type OrderEditMode = 'choose' | 'correct' | 'withdraw' | 'cancel' | 'return';
 
 type Selection = { id: string; resume?: boolean };
 type DraftList = Awaited<ReturnType<typeof listOrderDrafts>>;
@@ -114,6 +118,7 @@ export function OrderEditing({ kind, supplierId, orderId, onClose, onChanged }: 
     }
     invalidateOrderLists();
     if (stage === 'save') setStatus(isAr ? 'تم حفظ الأوردر الجديد.' : 'The new order was saved.');
+    if (stage === 'return') setStatus(isAr ? 'تم تسجيل مرتجع المورد.' : 'Supplier return recorded.');
     if (stage === 'cancel') setStatus(kind === 'sale'
       ? (isAr ? 'تم إلغاء فاتورة البيع.' : 'Sale invoice cancelled.')
       : (isAr ? 'تم إلغاء توريد المورد.' : 'Supplier receipt cancelled.'));
@@ -267,7 +272,7 @@ function OrderDialog({ kind, selection, onClose, onChanged }: {
     }
   }
 
-  const confirmTitle = editMode === 'cancel'
+  const confirmTitle = editMode === 'return' ? (isAr ? 'مرتجع مورد' : 'Supplier return') : editMode === 'cancel'
     ? (isSale ? (isAr ? 'إلغاء فاتورة البيع' : 'Cancel sale invoice') : (isAr ? 'إلغاء توريد المورد' : 'Cancel supplier receipt'))
     : isSale
     ? (isAr ? 'تعديل فاتورة البيع' : 'Edit sale invoice')
@@ -336,6 +341,13 @@ function OrderDialog({ kind, selection, onClose, onChanged }: {
             onClose();
           }}
         />
+      )}
+      {editMode === 'return' && (
+        <SupplierReturnForm receiptId={selection.id} locale={locale} working={working}
+          onWorking={setWorking} onBack={() => setEditMode('choose')} onSaved={async () => {
+            await onChanged('return', selection.id);
+            onClose();
+          }} />
       )}
       {editMode === 'withdraw' && !original && withdrawalPrompt}
       {editMode === 'withdraw' && original && options && (
@@ -663,6 +675,12 @@ function OrderEditChoice({ kind, isAr, onChoose }: { kind: OrderKind; isAr: bool
           {copy.withdrawHint}
         </span>
       </button>
+      {!sale && (
+        <button type="button" onClick={() => onChoose('return')} className="rounded-xl border border-neutral-300 p-4 text-start hover:bg-neutral-100 sm:col-span-2 dark:border-neutral-700 dark:hover:bg-neutral-800">
+          <strong className="block">{isAr ? 'مرتجع مورد' : 'Supplier return'}</strong>
+          <span className="mt-1 block text-sm">{isAr ? 'رد الأصناف المتاحة ومراجعة خصمها من حساب المورد.' : 'Return available items and preview the supplier credit.'}</span>
+        </button>
+      )}
       <button type="button" onClick={() => onChoose('cancel')} className="rounded-xl border border-red-300 p-4 text-start text-red-800 hover:bg-red-50 sm:col-span-2 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/60">
         <strong className="block">{sale ? (isAr ? 'إلغاء الفاتورة' : 'Cancel invoice') : (isAr ? 'إلغاء التوريد' : 'Cancel receipt')}</strong>
         <span className="mt-1 block text-sm">
@@ -786,6 +804,99 @@ function SupplierCancellationImpact({ receipt, locale }: { receipt: SupplierCanc
         </div>
       ) : <p className="text-sm">{isAr ? 'التوريد ده اتسجّل في الحساب فقط، فالمخزون هيفضل زي ما هو.' : 'This receipt was recorded in the supplier account only. Stock stays unchanged.'}</p>}
     </div>
+  );
+}
+
+function SupplierReturnForm({ receiptId, locale, working, onWorking, onBack, onSaved }: {
+  receiptId: string; locale: string; working: boolean; onWorking: (value: boolean) => void;
+  onBack: () => void; onSaved: () => Promise<void>;
+}) {
+  const ar = locale === 'ar';
+  const [quote, setQuote] = useState<SupplierReturnQuote | null>(null);
+  const [quantities, setQuantities] = useState<Record<string, string>>({});
+  const [amount, setAmount] = useState('');
+  const [recoverOutside, setRecoverOutside] = useState(false);
+  const [error, setError] = useState('');
+  const request = useRef<{ key: string; id: string } | null>(null);
+  const saving = useRef(false);
+  const credit = roundCurrency(Number(amount));
+  const recovery = Math.max(0, roundCurrency(credit - (quote?.balance ?? 0)));
+  const items = Object.entries(quantities).filter(([, quantity]) => Number(quantity) > 0)
+    .map(([productId, quantity]) => ({ productId, quantity: Number(quantity) }));
+
+  useEffect(() => {
+    let active = true;
+    void manageSupplierReturn(receiptId).then(result => {
+      if (!active) return;
+      if ('version' in result) setQuote(result);
+      else setError('error' in result ? result.error : 'save_failed');
+    }).catch(() => { if (active) setError('save_failed'); });
+    return () => { active = false; };
+  }, [receiptId]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!quote || !items.length || saving.current) return;
+    saving.current = true;
+    onWorking(true);
+    setError('');
+    try {
+      const payload = { version: quote.version, amount: credit, items, recoverOutside };
+      const key = JSON.stringify(payload);
+      if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
+      const result = await manageSupplierReturn(receiptId, { ...payload, requestId: request.current.id });
+      if ('error' in result) setError(result.error);
+      else if ('id' in result) await onSaved();
+      else setError('save_failed');
+    } catch { setError('save_failed'); }
+    finally { saving.current = false; onWorking(false); }
+  }
+
+  return (
+    <form onSubmit={submit} className="min-h-0 space-y-4 overflow-y-auto p-4">
+      {!quote && !error && <p role="status">{ar ? 'جاري مراجعة التوريد…' : 'Checking the receipt…'}</p>}
+      {quote && (
+        <>
+          <p className="text-sm">{ar ? 'المخزن' : 'Warehouse'} · <strong>{quote.warehouse}</strong></p>
+          <p className="text-sm">{ar
+            ? 'المتاح للرد محسوب بعد خصم حركات الصرف اللاحقة للصنف من كمية التوريد.'
+            : 'Available to return accounts for later outgoing stock of the same product.'}</p>
+          {quote.lines.map(line => (
+            <div key={line.id} className="grid gap-2 rounded-xl border border-neutral-200 p-3 sm:grid-cols-[1fr_9rem] dark:border-neutral-800">
+              <div>
+                <strong>{line.name} · {line.sku}</strong>
+                <p className="text-sm">{ar ? 'متاح للرد' : 'Available to return'} {line.available}</p>
+                <p className="text-sm">{ar ? 'المخزون بعد الرد' : 'Stock after return'} {line.stock} → {line.stock - Number(quantities[line.id] || 0)}</p>
+              </div>
+              <label className="grid gap-1 text-sm">
+                {ar ? 'كمية الرد' : 'Return quantity'}
+                <input aria-label={ar ? `كمية رد ${line.name}` : `Return quantity for ${line.name}`} type="number" min="0" max={line.available} step="1" value={quantities[line.id] ?? ''} placeholder="0"
+                  disabled={!line.available || working} onChange={event => setQuantities({ ...quantities, [line.id]: event.target.value })} className={fieldClass} />
+              </label>
+            </div>
+          ))}
+          <label className="grid gap-1 text-sm font-medium">
+            {ar ? 'قيمة المرتجع المتفق عليها' : 'Agreed return value'}
+            <input type="number" min="0.01" max={quote.creditLimit} step="0.01" value={amount} required disabled={working || !quote.creditLimit}
+              onChange={event => { setAmount(event.target.value); setRecoverOutside(false); }} className={fieldClass} />
+          </label>
+          <p className="text-sm">{ar ? 'الحد المتبقي من قيمة التوريد' : 'Remaining receipt value'} {money(quote.creditLimit, locale)}</p>
+          <p className="text-sm font-bold">{ar ? 'رصيد المورد قبل وبعد' : 'Supplier balance before and after'} <bdi>{money(quote.balance, locale)} → {money(Math.max(0, roundCurrency(quote.balance - credit)), locale)}</bdi></p>
+          {recovery > 0 && (
+            <label className="flex items-center gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/60 dark:text-amber-100">
+              <input type="checkbox" checked={recoverOutside} onChange={event => setRecoverOutside(event.target.checked)} disabled={working} />
+              {ar ? 'هتابع استرداد الفرق خارج النظام' : 'I’ll handle recovering the difference outside the app'} · {money(recovery, locale)}
+            </label>
+          )}
+        </>
+      )}
+      {error && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{(messages[error] ?? messages.save_failed)[ar ? 0 : 1]}</p>}
+      <div className="grid gap-2 sm:flex sm:justify-end">
+        <button type="button" onClick={onBack} disabled={working} className={secondaryClass}>{ar ? 'رجوع' : 'Go back'}</button>
+        <button type="submit" disabled={working || error === 'receipt_changed' || !quote || items.length === 0 || credit <= 0 || (recovery > 0 && !recoverOutside)}
+          className={primaryClass}>{ar ? 'تأكيد مرتجع المورد' : 'Confirm supplier return'}</button>
+      </div>
+    </form>
   );
 }
 

@@ -270,6 +270,7 @@ function EntryCard({ entry, showSupplier = false, onEdit }: { entry: SupplierLed
   const isAr = locale === 'ar';
   const copy = supplierCopy(locale);
   const receipt = entry.kind === 'SUPPLIER_SUPPLY';
+  const returned = entry.kind === 'SUPPLIER_RETURN';
   const entryDate = new Date(entry.eventDate ?? entry.recordedAt);
   const date = Number.isNaN(entryDate.getTime()) ? '—' : ledgerDates[isAr ? 'ar' : 'en'].format(entryDate);
 
@@ -286,15 +287,16 @@ function EntryCard({ entry, showSupplier = false, onEdit }: { entry: SupplierLed
                 <Link className="underline decoration-neutral-400 underline-offset-4 hover:decoration-orange-700" href={`/m/suppliers/${encodeURIComponent(entry.supplierId)}`}>
                   {entry.supplierName}
                 </Link>
-              ) : receipt ? (copy.receipt) : (copy.payment)}
+              ) : returned ? (isAr ? 'مرتجع مورد' : 'Supplier return') : receipt ? copy.receipt : copy.payment}
             </h3>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
               {entry.eventDate ? date : (isAr ? `سُجل ${date}` : `Recorded ${date}`)}
             </p>
           </div>
         </div>
-        <p className="shrink-0 text-end text-sm font-bold tabular-nums">{formatEgp(receipt ? entry.totalAmount : entry.amountPaid, locale)}</p>
+        <p className="shrink-0 text-end text-sm font-bold tabular-nums">{formatEgp(returned ? -entry.totalAmount : receipt ? entry.totalAmount : entry.amountPaid, locale)}</p>
       </div>
+      {returned && (entry.cashRecovery ?? 0) > 0 && <p className="text-xs">{isAr ? 'استرداد خارج النظام' : 'Recovery outside the app'} · {formatEgp(entry.cashRecovery ?? 0, locale)}</p>}
       {entry.itemsSummary && <p className="break-words text-sm">{entry.itemsSummary}</p>}
       {entry.notes && <p className="break-words text-sm text-neutral-600 dark:text-neutral-300">{entry.notes}</p>}
       <dl className="flex flex-wrap gap-x-4 gap-y-1 border-t border-neutral-100 pt-2 text-xs dark:border-neutral-800">
@@ -311,7 +313,7 @@ function EntryCard({ entry, showSupplier = false, onEdit }: { entry: SupplierLed
           <div><dt className="inline text-neutral-600 dark:text-neutral-300">{copy.balanceAfterEntry}</dt><dd className="inline font-bold">{formatEgp(entry.balanceAfter, locale)}</dd></div>
         )}
       </dl>
-      {receipt ? <EditReceiptButton onClick={onEdit} /> : <PaymentCorrectionButton onClick={onEdit} />}
+      {receipt ? <EditReceiptButton onClick={onEdit} /> : !returned && <PaymentCorrectionButton onClick={onEdit} />}
     </article>
   );
 }

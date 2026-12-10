@@ -48,7 +48,9 @@ export type SupplierLedgerMetadata = SupplierSupplyMetadata | SupplierPaymentMet
 export interface SupplierLedgerEntry {
   id: string;
   entryId: string;
-  kind: 'SUPPLIER_SUPPLY' | 'SUPPLIER_PAYMENT';
+  kind: 'SUPPLIER_SUPPLY' | 'SUPPLIER_PAYMENT' | 'SUPPLIER_RETURN';
+  creditAmount?: number;
+  cashRecovery?: number;
   supplierId: string;
   supplierName: string;
   totalAmount: number;
@@ -407,6 +409,24 @@ export function extractSupplierLedgerFromAuditLogs(
   const entries: SupplierLedgerEntry[] = [];
 
   for (const log of logs) {
+    if (log.reason?.includes('"SUPPLIER_RETURN"')) {
+      let returned: Record<string, unknown> | null = null;
+      try { returned = JSON.parse(log.reason); } catch { /* Skip invalid audit records. */ }
+      if (returned?.kind === 'SUPPLIER_RETURN' && typeof returned.supplierId === 'string') {
+        if (!supplierId || supplierId === returned.supplierId) {
+          entries.push({
+            id: log.id, entryId: log.id, kind: 'SUPPLIER_RETURN', supplierId: returned.supplierId,
+            supplierName: String(returned.supplierName ?? ''), totalAmount: Number(returned.totalCredit),
+            amountPaid: 0, unpaidAmount: 0, previousBalance: Number(returned.previousBalance),
+            balanceAfter: Number(returned.remainingBalance), creditAmount: Number(returned.creditAmount),
+            cashRecovery: Number(returned.cashRecovery), method: 'OTHER', eventDate: null,
+            recordedAt: new Date(log.timestamp).toISOString(), recordedBy: log.user?.name || log.user?.username || 'System',
+            itemsSummary: '', notes: '', transactionId: String(returned.transactionId ?? '') || null,
+          });
+        }
+        continue;
+      }
+    }
     const meta = parseSupplierLedgerMetadata(log.reason);
     if (!meta) continue;
     if (supplierId && meta.supplierId !== supplierId) continue;
@@ -476,6 +496,8 @@ export function computeSupplierSummaryFromEntries(
       totalBilled = roundCurrency(totalBilled + entry.totalAmount);
       totalPaid = roundCurrency(totalPaid + entry.amountPaid);
       suppliesCount += 1;
+    } else if (entry.kind === 'SUPPLIER_RETURN') {
+      totalBilled = roundCurrency(totalBilled - (entry.creditAmount ?? 0));
     } else {
       totalPaid = roundCurrency(totalPaid + entry.amountPaid);
       paymentsCount += 1;
