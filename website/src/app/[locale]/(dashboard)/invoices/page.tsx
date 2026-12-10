@@ -11,6 +11,7 @@ import clsx from 'clsx';
 import { useRouter } from '@/i18n/routing';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { sliceVisibleItems } from '@/lib/mobile-erp';
+import { roundCurrency } from '@/lib/customer-payments';
 
 const RefundModal = dynamic(() => import('@/components/RefundModal'), {
     ssr: false,
@@ -45,6 +46,30 @@ interface Invoice {
         unitPrice: number;
         subtotal: number;
     }>;
+}
+
+const invoicePaymentBadgeStyles = {
+    paid: 'bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20',
+    partiallyPaid: 'bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30',
+    unpaid: 'bg-neutral-500/10 text-muted-foreground border-border',
+};
+
+function InvoicePaymentBadge({ totalAmount, amountPaid = 0 }: Pick<Invoice, 'totalAmount' | 'amountPaid'>) {
+    const t = useTranslations('Invoices');
+    const paid = roundCurrency(amountPaid);
+    const total = roundCurrency(totalAmount);
+    let status: keyof typeof invoicePaymentBadgeStyles = 'unpaid';
+    if (paid >= total) status = 'paid';
+    else if (paid > 0) status = 'partiallyPaid';
+
+    return (
+        <span className={clsx(
+            'w-fit rounded-lg border px-2.5 py-1 text-[11px] font-bold',
+            invoicePaymentBadgeStyles[status],
+        )}>
+            {t(`paymentBadge.${status}`)}
+        </span>
+    );
 }
 
 interface FieldWrapperProps {
@@ -332,9 +357,7 @@ export default function InvoicesPage() {
                                         <div className="text-[11px] text-muted-foreground font-medium">{inv.paymentMethod}</div>
                                     </div>
 
-                                    <div className="px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase bg-green-500/10 text-green-600 border border-green-500/20 shadow-sm">
-                                        {t('paid')}
-                                    </div>
+                                    <InvoicePaymentBadge totalAmount={inv.totalAmount} amountPaid={inv.amountPaid} />
 
                                     <button
                                         data-id={inv.id}
