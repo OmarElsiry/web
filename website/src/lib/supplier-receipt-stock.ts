@@ -24,8 +24,7 @@ export const supplierReceiptStockSchema = z.object({
 
 export type SupplierReceiptStock = z.input<typeof supplierReceiptStockSchema>;
 
-export function readSupplierReceiptStock(fields: FormData): SupplierReceiptStock | undefined {
-  if (!fields.has('linkStock')) return undefined;
+export function readSupplierReceiptStock(fields: FormData): SupplierReceiptStock {
   const getText = (name: string) => String(fields.get(name) ?? '').trim();
 
   return {

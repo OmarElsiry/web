@@ -405,7 +405,7 @@ export function RecordSupplyModal({
   const [supplyDate, setSupplyDate] = useState('');
   const [itemsSummary, setItemsSummary] = useState('');
   const [notes, setNotes] = useState('');
-  const [stockReady, setStockReady] = useState(true);
+  const [stockReady, setStockReady] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const getRequestId = useSupplierRequestId();
@@ -501,8 +501,8 @@ export function RecordSupplyModal({
               </h3>
               <p className="text-[11px] text-muted-foreground truncate">
                 {isAr
-                  ? 'سجّل قيمة البضاعة وما دفعته الآن لحساب الباقي تلقائياً'
-                  : 'Enter total value and paid amount to track remaining balance'}
+                  ? 'أضف الأصناف والكميات للمخزن وسجّل قيمة التوريد'
+                  : 'Add the received quantities to stock and record the receipt total'}
               </p>
             </div>
           </div>

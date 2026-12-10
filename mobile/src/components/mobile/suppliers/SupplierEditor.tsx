@@ -1,11 +1,12 @@
 'use client';
 
-import { type FormEvent, type ReactNode, useId, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { supplierCopy } from './supplier-copy';
 import { BottomSheet } from '@/components/mobile/BottomSheet';
 import { readSupplierReceiptStock } from '@/lib/supplier-receipt-stock';
 import { SupplierReceiptStockFields } from './SupplierReceiptStockFields';
+import { ReceiptSupplierPicker, SupplierAvatar } from './SupplierPicker';
 import {
   createOrUpdateSupplier,
   recordSupplierPaymentAction,
@@ -229,9 +230,51 @@ function EditorNotice({ error, latestBalance }: { error: string; latestBalance: 
   );
 }
 
+function ReceiptSupplierHeader({ supplier, newSupplier, busy, onChange }: {
+  supplier?: SupplierOverviewItem;
+  newSupplier: boolean;
+  busy: boolean;
+  onChange: () => void;
+}) {
+  const locale = useLocale();
+  const isAr = locale === 'ar';
+  const copy = supplierCopy(locale);
+
+  return (
+    <div className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-900/70">
+      <div className="flex items-center justify-between gap-3">
+        {supplier ? (
+          <div className="flex min-w-0 items-center gap-2.5">
+            <SupplierAvatar supplier={supplier} />
+            <div className="min-w-0">
+              <p dir="auto" className="break-words text-sm font-bold">{supplier.name}</p>
+              {supplier.phone && <p dir="auto" className="text-xs text-neutral-600 dark:text-neutral-400">{supplier.phone}</p>}
+            </div>
+          </div>
+        ) : <p className="text-sm font-bold">{isAr ? 'المورد الجديد' : 'New supplier'}</p>}
+        <button type="button" disabled={busy} onClick={onChange} className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-orange-800 hover:bg-orange-100 dark:text-orange-300 dark:hover:bg-orange-950">
+          {isAr ? 'تغيير' : 'Change'}
+        </button>
+      </div>
+      {newSupplier && (
+        <>
+          <Field label={copy.supplierName}>
+            <input name="newSupplierName" required maxLength={140} className={inputClass} />
+          </Field>
+          <Field label={copy.phoneOptional}>
+            <input name="newSupplierPhone" type="tel" maxLength={60} dir="auto" className={inputClass} />
+          </Field>
+        </>
+      )}
+    </div>
+  );
+}
+
+const emptySuppliers: SupplierOverviewItem[] = [];
+
 export function SupplierEditor({
   edit,
-  suppliers,
+  suppliers = emptySuppliers,
   onClose,
   onSaved,
 }: {
@@ -254,11 +297,22 @@ export function SupplierEditor({
   const [settlement, setSettlement] = useState<SupplierSettlementMode>('UNPAID');
   const [payFullBalance, setPayFullBalance] = useState(false);
   const [selectedId, setSelectedId] = useState('');
-  const [newSupplier, setNewSupplier] = useState(!edit.supplier && !suppliers?.length);
-  const [stockReady, setStockReady] = useState(true);
+  const [newSupplier, setNewSupplier] = useState(false);
+  const [pickingSupplier, setPickingSupplier] = useState(edit.type === 'receipt' && !edit.supplier);
+  const [stockReady, setStockReady] = useState(edit.type !== 'receipt');
 
   const isReceipt = edit.type === 'receipt';
-  const supplier = edit.supplier ?? (newSupplier ? undefined : suppliers?.find((row) => row.id === selectedId));
+  const supplier = edit.supplier ?? (newSupplier ? undefined : suppliers.find((row) => row.id === selectedId));
+  const hasReceiptForm = !isReceipt || Boolean(edit.supplier || selectedId || newSupplier);
+  const stepRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const step = stepRef.current;
+    if (!isReceipt || edit.supplier || !hasReceiptForm || !step) return;
+    step.scrollIntoView({ block: 'start', inline: 'nearest' });
+    step.focus({ preventScroll: true });
+  }, [edit.supplier, hasReceiptForm, isReceipt, pickingSupplier]);
+
   const previousBalance = latestBalance ?? supplier?.balance ?? 0;
   const enteredAmount = readAmount(amount);
   const paymentAmount = payFullBalance ? previousBalance : enteredAmount;
@@ -272,7 +326,7 @@ export function SupplierEditor({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (savingRef.current) return;
+    if (savingRef.current || pickingSupplier) return;
 
     setError('');
     const fields = new FormData(event.currentTarget);
@@ -337,6 +391,19 @@ export function SupplierEditor({
     }
   }
 
+  function chooseSupplier(row: SupplierOverviewItem) {
+    setSelectedId(row.id);
+    setNewSupplier(false);
+    setPickingSupplier(false);
+    setError('');
+  }
+
+  function startNewSupplier() {
+    setNewSupplier(true);
+    setPickingSupplier(false);
+    setError('');
+  }
+
   const title = {
     receipt: copy.recordReceipt,
     payment: copy.recordPayment,
@@ -355,9 +422,9 @@ export function SupplierEditor({
     <BottomSheet
       open
       onClose={busy ? keepOpen : onClose}
-      title={title}
+      title={pickingSupplier ? (isAr ? 'اختر المورد' : 'Choose a supplier') : title}
       subtitle={edit.supplier?.name}
-      footer={(
+      footer={!pickingSupplier && (
         <button
           className="min-h-[44px] w-full rounded-xl bg-orange-700 px-4 text-sm font-bold text-white hover:bg-orange-800 disabled:opacity-50"
           type="submit"
@@ -368,98 +435,74 @@ export function SupplierEditor({
         </button>
       )}
     >
-      <form id={formId} onSubmit={submit} className="space-y-4" aria-busy={busy}>
-        <EditorNotice error={error} latestBalance={latestBalance} />
-        {edit.type === 'supplier' && <SupplierFields supplier={edit.supplier} />}
-        {edit.type !== 'supplier' && (
-          <>
-            {isReceipt && !edit.supplier && (
-              <div className="space-y-2">
-                {newSupplier ? (
-                  <>
-                    <Field label={copy.supplierName}>
-                      <input name="newSupplierName" required maxLength={140} className={inputClass} />
-                    </Field>
-                    <Field label={copy.phoneOptional}>
-                      <input name="newSupplierPhone" type="tel" maxLength={60} dir="auto" className={inputClass} />
-                    </Field>
-                  </>
-                ) : (
-                  <Field label={copy.supplier}>
-                    <select required name="supplierId" className={inputClass} value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
-                      <option value="">{copy.supplierPlaceholder}</option>
-                      {suppliers?.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-                    </select>
+      <div ref={stepRef} tabIndex={-1}>
+        {pickingSupplier && <ReceiptSupplierPicker suppliers={suppliers} onSelect={chooseSupplier} onAdd={startNewSupplier} />}
+        {hasReceiptForm && <form id={formId} onSubmit={submit} className="space-y-4" aria-busy={busy} hidden={pickingSupplier}>
+          <EditorNotice error={error} latestBalance={latestBalance} />
+          {edit.type === 'supplier' && <SupplierFields supplier={edit.supplier} />}
+          {edit.type !== 'supplier' && (
+            <>
+              {isReceipt && !edit.supplier && (
+                <ReceiptSupplierHeader
+                  supplier={supplier} newSupplier={newSupplier} busy={busy} onChange={() => setPickingSupplier(true)}
+                />
+              )}
+              {isReceipt && <SupplierReceiptStockFields isAr={isAr} inputClass={inputClass} onReady={setStockReady} />}
+              {isReceipt ? (
+                <>
+                  <Field label={copy.receiptTotalEgp}>
+                    <input name="amount" inputMode="decimal" className={inputClass} autoComplete="off" required value={amount} onChange={(event) => setAmount(event.target.value)} />
                   </Field>
-                )}
-                {Boolean(suppliers?.length) && (
-                  <button
-                    type="button"
-                    className="min-h-11 text-sm font-semibold text-orange-700 hover:underline dark:text-orange-300"
-                    onClick={() => setNewSupplier((value) => !value)}
-                  >
-                    {newSupplier
-                      ? (isAr ? 'اختيار مورد موجود' : 'Choose existing supplier')
-                      : (isAr ? '+ مورد جديد' : '+ New supplier')}
-                  </button>
-                )}
-              </div>
-            )}
-            {isReceipt && <SupplierReceiptStockFields isAr={isAr} inputClass={inputClass} onReady={setStockReady} />}
-            {isReceipt ? (
-              <>
-                <Field label={copy.receiptTotalEgp}>
-                  <input name="amount" inputMode="decimal" className={inputClass} autoComplete="off" required value={amount} onChange={(event) => setAmount(event.target.value)} />
+                  <fieldset className="space-y-2">
+                    <legend className="text-sm font-semibold">{copy.paymentStatus}</legend>
+                    <SettlementOptions settlement={settlement} onChange={setSettlement} />
+                    {settlement === 'PARTIAL' && (
+                      <Field label={copy.amountPaid}>
+                        <input name="partial" inputMode="decimal" className={inputClass} autoComplete="off" required value={partial} onChange={(event) => setPartial(event.target.value)} />
+                      </Field>
+                    )}
+                  </fieldset>
+                </>
+              ) : (
+                <PaymentAmountFields
+                  amount={amount}
+                  onAmountChange={setAmount}
+                  payFullBalance={payFullBalance}
+                  onModeChange={setPayFullBalance}
+                  balance={previousBalance}
+                />
+              )}
+              {(!isReceipt || settlement !== 'UNPAID') && (
+                <Field label={copy.paymentMethod}>
+                  <select name="method" className={inputClass}>
+                    <option value="CASH">{copy.cash}</option>
+                    <option value="INSTAPAY">{copy.instapay}</option>
+                    <option value="TRANSFER">{copy.bankTransfer}</option>
+                    <option value="OTHER">{copy.other}</option>
+                  </select>
                 </Field>
-                <fieldset className="space-y-2">
-                  <legend className="text-sm font-semibold">{copy.paymentStatus}</legend>
-                  <SettlementOptions settlement={settlement} onChange={setSettlement} />
-                  {settlement === 'PARTIAL' && (
-                    <Field label={copy.amountPaid}>
-                      <input name="partial" inputMode="decimal" className={inputClass} autoComplete="off" required value={partial} onChange={(event) => setPartial(event.target.value)} />
-                    </Field>
-                  )}
-                </fieldset>
-              </>
-            ) : (
-              <PaymentAmountFields
-                amount={amount}
-                onAmountChange={setAmount}
-                payFullBalance={payFullBalance}
-                onModeChange={setPayFullBalance}
-                balance={previousBalance}
+              )}
+              <Field label={isReceipt ? (copy.receiptDateOptional) : (copy.paymentDateOptional)}>
+                <input name="date" type="date" className={inputClass} />
+              </Field>
+              {isReceipt && (
+                <Field label={copy.goodsReceivedOptional}>
+                  <input name="itemsSummary" className={inputClass} maxLength={250} />
+                </Field>
+              )}
+              <Field label={copy.notesOptional}>
+                <textarea name="notes" className={inputClass} rows={2} maxLength={500} />
+              </Field>
+              <BalancePreview
+                previousBalance={previousBalance}
+                amountPaid={amountPaid}
+                unpaid={isReceipt ? unpaid : null}
+                updatedBalance={updatedBalance}
               />
-            )}
-            {(!isReceipt || settlement !== 'UNPAID') && (
-              <Field label={copy.paymentMethod}>
-                <select name="method" className={inputClass}>
-                  <option value="CASH">{copy.cash}</option>
-                  <option value="INSTAPAY">{copy.instapay}</option>
-                  <option value="TRANSFER">{copy.bankTransfer}</option>
-                  <option value="OTHER">{copy.other}</option>
-                </select>
-              </Field>
-            )}
-            <Field label={isReceipt ? (copy.receiptDateOptional) : (copy.paymentDateOptional)}>
-              <input name="date" type="date" className={inputClass} />
-            </Field>
-            {isReceipt && (
-              <Field label={copy.goodsReceivedOptional}>
-                <input name="itemsSummary" className={inputClass} maxLength={250} />
-              </Field>
-            )}
-            <Field label={copy.notesOptional}>
-              <textarea name="notes" className={inputClass} rows={2} maxLength={500} />
-            </Field>
-            <BalancePreview
-              previousBalance={previousBalance}
-              amountPaid={amountPaid}
-              unpaid={isReceipt ? unpaid : null}
-              updatedBalance={updatedBalance}
-            />
-          </>
-        )}
-      </form>
+            </>
+          )}
+        </form>}
+      </div>
     </BottomSheet>
   );
 }

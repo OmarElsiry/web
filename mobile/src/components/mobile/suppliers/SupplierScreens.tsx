@@ -3,8 +3,9 @@
 import { type ReactNode, useState, useTransition } from 'react';
 import { EditReceiptButton, OrderEditing } from '@/components/orders/OrderEditing';
 import { useLocale } from 'next-intl';
+import { matchesSupplier, normalizeSupplierSearch, SupplierAvatar, SupplierSearchToolbar } from './SupplierPicker';
 import { supplierCopy } from './supplier-copy';
-import { ChevronLeft, ChevronRight, CircleHelp, PackagePlus, Pencil, Plus, Search, Truck, Wallet } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CircleHelp, PackagePlus, Pencil, Search, Wallet } from 'lucide-react';
 import clsx from 'clsx';
 import type {
   SupplierDetailPayload,
@@ -126,7 +127,7 @@ function SupplierRow({ supplier }: { supplier: SupplierOverviewItem }) {
       href={`/m/suppliers/${encodeURIComponent(supplier.id)}`}
       className="flex min-h-[56px] min-w-0 flex-1 items-center gap-3 px-3 py-2.5 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-orange-700 dark:hover:bg-neutral-800/60"
     >
-      <Truck aria-hidden size={18} className="hidden shrink-0 text-neutral-500 min-[360px]:block" />
+      <SupplierAvatar supplier={supplier} />
       <div className="min-w-0 flex-1">
         <p className="break-words text-sm font-bold" dir="auto">{supplier.name}</p>
         {supplier.phone && <p className="text-xs text-neutral-500 dark:text-neutral-400" dir="auto">{supplier.phone}</p>}
@@ -174,25 +175,6 @@ function SupplierList({
   );
 }
 
-function DirectoryActions({
-  onEdit,
-}: {
-  onEdit: (edit: SupplierEdit) => void;
-}) {
-  const copy = supplierCopy(useLocale());
-
-  return (
-    <div className="flex flex-wrap gap-2">
-      <button className={primaryClass} type="button" onClick={() => onEdit({ type: 'supplier' })}>
-        <Plus aria-hidden size={16} /> {copy.addSupplier}
-      </button>
-      <button className={secondaryClass} type="button" onClick={() => onEdit({ type: 'receipt' })}>
-        <PackagePlus aria-hidden size={16} /> {copy.recordReceipt}
-      </button>
-    </div>
-  );
-}
-
 export function SupplierDirectory({ overview, payables = false }: { overview: SuppliersDashboardPayload | null; payables?: boolean }) {
   const locale = useLocale();
   const copy = supplierCopy(locale);
@@ -201,10 +183,9 @@ export function SupplierDirectory({ overview, payables = false }: { overview: Su
   const [query, setQuery] = useState('');
   const [edit, setEdit] = useState<SupplierEdit | null>(null);
   const [paidSupplierId, setPaidSupplierId] = useState<string | null>(null);
-  const search = query.trim().toLocaleLowerCase(locale);
+  const search = normalizeSupplierSearch(query, locale);
   const suppliers = overview?.suppliers.filter((supplier) => (
-    (!payables || supplier.balance > 0) &&
-    (!search || [supplier.name, supplier.phone].some((value) => value?.toLocaleLowerCase(locale).includes(search)))
+    (!payables || supplier.balance > 0) && matchesSupplier(supplier, search, locale)
   )) ?? [];
   const emptyList = payables ? copy.noOutstandingSupplierBalances : copy.emptyDirectory;
 
@@ -253,9 +234,14 @@ export function SupplierDirectory({ overview, payables = false }: { overview: Su
               amount={overview.totalOwedToSuppliers}
             />
           ) : (
-            <DirectoryActions onEdit={setEdit} />
+            <>
+              <SupplierSearchToolbar query={query} onSearch={setQuery} onAdd={() => setEdit({ type: 'supplier' })} />
+              <button className={secondaryClass} type="button" onClick={() => setEdit({ type: 'receipt' })}>
+                <PackagePlus aria-hidden size={16} /> {copy.recordReceipt}
+              </button>
+            </>
           )}
-          {(!payables || overview.suppliersWithDebtCount > 0) && (
+          {payables && overview.suppliersWithDebtCount > 0 && (
             <SearchField value={query} onChange={setQuery} label={copy.searchByNameOrPhone} />
           )}
           <SupplierList

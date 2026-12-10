@@ -32,6 +32,39 @@ interface Location {
     name: string;
 }
 
+function IncomingLocationField({ locations, value, onChange }: {
+    locations: Location[];
+    value: string;
+    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => void;
+}) {
+    const t = useTranslations('Incoming');
+    if (locations.length === 1) {
+        return (
+            <div className="space-y-1">
+                <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">{t('modal.location')}</p>
+                <p className="w-full p-2.5 rounded-xl border border-border bg-background font-bold text-sm">{locations[0].name}</p>
+                <input type="hidden" name="locationId" value={locations[0].id} />
+            </div>
+        );
+    }
+
+    return (
+        <label className="block space-y-1">
+            <span className="block text-[10px] font-black uppercase tracking-wider text-muted-foreground">{t('modal.location')}</span>
+            <select
+                className="w-full p-2.5 rounded-xl border border-border bg-background focus:ring-2 focus:ring-primary/10 focus:border-primary outline-none transition-colors font-bold text-sm"
+                required
+                name="locationId"
+                value={value}
+                onChange={onChange}
+            >
+                <option value="">{t('modal.selectBranch')}</option>
+                {locations.map(location => <option key={location.id} value={location.id}>{location.name}</option>)}
+            </select>
+        </label>
+    );
+}
+
 export default function IncomingStockPage() {
     const t = useTranslations('Incoming');
     const ts = useTranslations('Sales');
@@ -90,14 +123,15 @@ export default function IncomingStockPage() {
         [items, visibleCount],
     );
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        if (!formData.productId || !formData.locationId || formData.quantity <= 0) return;
+        const locationId = String(new FormData(e.currentTarget).get('locationId') ?? '');
+        if (!formData.productId || !locationId || formData.quantity <= 0) return;
 
         setSubmitting(true);
         setFormError(null);
         try {
-            await createIncomingStock(formData);
+            await createIncomingStock({ ...formData, locationId });
             await refreshData();
             setIsModalOpen(false);
             setFormData({ productId: '', quantity: 1, locationId: '', notes: '' });
@@ -291,20 +325,11 @@ export default function IncomingStockPage() {
                                         onChange={handleQuantityChange}
                                     />
                                 </div>
-                                <div className="space-y-1">
-                                    <label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">{t('modal.location')}</label>
-                                    <select
-                                        className="w-full p-2.5 rounded-xl border border-border bg-background focus:ring-2 focus:ring-primary/10 focus:border-primary outline-none transition-colors font-bold text-sm"
-                                        required
-                                        value={formData.locationId}
-                                        onChange={handleLocationIdChange}
-                                    >
-                                        <option value="">{t('modal.selectBranch')}</option>
-                                        {locations.map(l => (
-                                            <option key={l.id} value={l.id}>{l.name}</option>
-                                        ))}
-                                    </select>
-                                </div>
+                                <IncomingLocationField
+                                    locations={locations}
+                                    value={formData.locationId}
+                                    onChange={handleLocationIdChange}
+                                />
                             </div>
 
                             <div className="space-y-1">

@@ -61,6 +61,7 @@ const errors = {
   missingName: ['يرجى إدخال اسم المورد.', 'Enter a supplier name.'],
   supplier_not_found: ['يرجى اختيار مورد مسجل.', 'Choose an existing supplier.'],
   invalid_entry: ['يرجى مراجعة بيانات الحركة.', 'Review the entry details.'],
+  stockRequired: ['أضف صنفًا مستلمًا واحدًا على الأقل عشان يدخل المخزون.', 'Add at least one received item to post the stock.'],
   invalidStock: ['يرجى اختيار الصنف والمخزن وإدخال كمية صحيحة.', 'Choose the product and location, and enter a positive whole quantity.'],
   invalidReceiptStock: ['راجع الأصناف والكميات والمخزن وبيانات المنتجات الجديدة.', 'Check the products, quantities, location, and new product details.'],
   catalogForbidden: ['إضافة منتج جديد تتطلب صلاحية المنتجات والأسعار.', 'Adding a new product requires Products & Pricing permission.'],
@@ -251,7 +252,11 @@ export async function getSupplierReceiptStockOptions() {
   const prisma = getPrisma();
   const [products, locations, categories] = await Promise.all([
     prisma.product.findMany({ select: { id: true, name: true, sku: true }, orderBy: { name: 'asc' } }),
-    prisma.location.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+    prisma.location.findMany({
+      where: { type: 'WAREHOUSE' },
+      select: { id: true, name: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    }),
     profile.canCreateProducts
       ? prisma.category.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } })
       : [],
@@ -368,6 +373,43 @@ async function writeSupplierEntry(
   return entry;
 }
 
+async function readReceivingStock(input: {
+  productId?: string | null;
+  locationId?: string | null;
+  quantity?: number | null;
+  stock?: SupplierReceiptStock;
+}, canCreateProducts: boolean): Promise<
+  { productId: string | null; locationId: string | null; quantity: number | null; stock?: SupplierReceiptStock } | SupplierError
+> {
+  const productId = input.productId?.trim() || null;
+  const locationId = input.locationId?.trim() || null;
+  const quantity = input.quantity ?? null;
+
+  if ((productId || locationId || quantity !== null)
+    && (!productId || !locationId || quantity === null
+      || !Number.isInteger(quantity) || quantity <= 0 || quantity > 2_147_483_647)) {
+    return failure(errors.invalidStock);
+  }
+  if (input.stock === undefined && !productId) return failure(errors.stockRequired);
+
+  let stock: SupplierReceiptStock | undefined;
+  if (input.stock !== undefined) {
+    const parsed = supplierReceiptStockSchema.safeParse(input.stock);
+    if (!parsed.success || productId || locationId || quantity !== null) return failure(errors.invalidReceiptStock);
+    if (!canCreateProducts && parsed.data.items.some((item) => 'newProduct' in item)) {
+      return failure(errors.catalogForbidden);
+    }
+    stock = parsed.data;
+  }
+
+  const receivingLocationId = stock?.locationId ?? locationId;
+  if (receivingLocationId) {
+    const warehouse = await getPrisma().location.findUnique({ where: { id: receivingLocationId }, select: { type: true } });
+    if (warehouse?.type !== 'WAREHOUSE') return failure(errors.invalidStock);
+  }
+  return { productId, locationId, quantity, ...(stock ? { stock } : {}) };
+}
+
 export async function recordSupplierSupplyAction(input: {
   supplierId?: string;
   newSupplierName?: string;
@@ -399,26 +441,8 @@ export async function recordSupplierSupplyAction(input: {
     const supply = validateSupplierSupply({ ...input, currentBalance: 0 });
     if (!supply.valid) return failure([supply.errorAr, supply.errorEn]);
 
-    const productId = input.productId?.trim() || null;
-    const locationId = input.locationId?.trim() || null;
-    const quantity = input.quantity ?? null;
-    if ((productId || locationId || quantity !== null)
-      && (!productId || !locationId || quantity === null
-        || !Number.isInteger(quantity) || quantity <= 0 || quantity > 2_147_483_647)) {
-      return failure(errors.invalidStock);
-    }
-
-    let stock: SupplierReceiptStock | undefined;
-    if (input.stock !== undefined) {
-      const parsed = supplierReceiptStockSchema.safeParse(input.stock);
-      if (!parsed.success || productId || locationId || quantity !== null) {
-        return failure(errors.invalidReceiptStock);
-      }
-      if (!actor.canCreateProducts && parsed.data.items.some((item) => 'newProduct' in item)) {
-        return failure(errors.catalogForbidden);
-      }
-      stock = parsed.data;
-    }
+    const stockInput = await readReceivingStock(input, actor.canCreateProducts);
+    if ('success' in stockInput) return stockInput;
 
     const result = await writeSupplierEntry(actor.id, 'SUPPLIER_SUPPLY', {
       supplierId,
@@ -431,10 +455,7 @@ export async function recordSupplierSupplyAction(input: {
       eventDate: supply.supplyDate,
       itemsSummary: supply.itemsSummary,
       notes: supply.notes,
-      productId,
-      locationId,
-      quantity,
-      ...(stock ? { stock } : {}),
+      ...stockInput,
     }, input.requestId);
     if ('success' in result) return result;
     return result.kind === 'SUPPLIER_SUPPLY'

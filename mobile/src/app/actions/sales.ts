@@ -13,7 +13,7 @@ export async function getProducts() {
         async () => {
             const prisma = getPrisma();
             const [location, products] = await Promise.all([
-                prisma.location.findFirst({ orderBy: [{ name: 'asc' }, { id: 'asc' }] }),
+                prisma.location.findFirst({ orderBy: [{ type: 'asc' }, { name: 'asc' }, { id: 'asc' }] }),
                 prisma.product.findMany({
                     include: { category: true },
                     orderBy: { name: 'asc' }

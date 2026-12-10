@@ -207,7 +207,7 @@ export async function createProduct(data: {
         },
       });
 
-      let location = await tx.location.findFirst();
+      let location = await tx.location.findFirst({ where: { type: 'WAREHOUSE' }, orderBy: [{ name: 'asc' }, { id: 'asc' }] });
       if (!location) {
         location = await tx.location.create({
           data: { name: 'Main Warehouse', type: 'WAREHOUSE' },

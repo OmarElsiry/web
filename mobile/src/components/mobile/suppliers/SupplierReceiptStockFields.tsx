@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useEffect, useId, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { getSupplierReceiptStockOptions } from '@/app/actions/suppliers';
 import { MAX_RECEIPT_STOCK_LINES } from '@/lib/supplier-receipt-stock';
 
@@ -115,73 +115,88 @@ function StockLine({ rowId, number, options, isAr, inputClass, onRemove }: {
   );
 }
 
+function ReceivingWarehouse({ locations, isAr, inputClass }: {
+  locations: StockOptions['locations'];
+  isAr: boolean;
+  inputClass: string;
+}) {
+  const label = isAr ? 'المخزن' : 'Warehouse';
+  if (locations.length === 0) {
+    return <p className="text-sm text-neutral-700 dark:text-neutral-200">{isAr ? 'سيُنشأ المخزن الرئيسي عند حفظ التوريد.' : 'Saving creates the main warehouse.'}</p>;
+  }
+  if (locations.length === 1) {
+    return (
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 rounded-lg bg-neutral-100 px-3 py-2 dark:bg-neutral-800/70">
+        <span className="text-xs font-medium text-neutral-600 dark:text-neutral-300">{label}</span>
+        <strong className="min-w-0 break-words text-sm" dir="auto">{locations[0].name}</strong>
+        <input type="hidden" name="stock.locationId" value={locations[0].id} />
+      </div>
+    );
+  }
+  return (
+    <Field label={label}>
+      <select name="stock.locationId" required defaultValue="" className={inputClass}>
+        <option value="">{isAr ? 'اختر المخزن' : 'Choose a warehouse'}</option>
+        {locations.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+      </select>
+    </Field>
+  );
+}
+
 export function SupplierReceiptStockFields({ isAr, inputClass, onReady }: {
   isAr: boolean;
   inputClass: string;
   onReady: (ready: boolean) => void;
 }) {
-  const checkboxId = useId();
-  const [enabled, setEnabled] = useState(false);
   const [options, setOptions] = useState<StockOptions | null>(null);
-  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [retry, setRetry] = useState(0);
   const [rows, setRows] = useState([1]);
   const [nextRow, setNextRow] = useState(2);
-  const available = options && (options.canCreateProducts || options.products.length > 0);
+  const available = status === 'ready' && options && (options.canCreateProducts || options.products.length > 0);
 
   useEffect(() => {
-    onReady(!enabled || Boolean(available));
-  }, [enabled, available, onReady]);
+    onReady(Boolean(available));
+  }, [available, onReady]);
 
-  async function loadOptions() {
-    setStatus('loading');
-    try {
-      setOptions(await getSupplierReceiptStockOptions());
-      setStatus('idle');
-    } catch {
-      setStatus('error');
-    }
-  }
+  useEffect(() => {
+    let active = true;
+    void getSupplierReceiptStockOptions()
+      .then((loaded) => {
+        if (!active) return;
+        setOptions(loaded);
+        setStatus('ready');
+      })
+      .catch(() => { if (active) setStatus('error'); });
+    return () => { active = false; };
+  }, [retry]);
 
   return (
-    <div className="space-y-3 rounded-xl border border-neutral-300 p-3 dark:border-neutral-700">
-      <label htmlFor={checkboxId} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold">
-        <input
-          id={checkboxId}
-          name="linkStock"
-          type="checkbox"
-          className="size-4 accent-orange-700"
-          checked={enabled}
-          onChange={(event) => {
-            setEnabled(event.target.checked);
-            if (event.target.checked && !options && status !== 'loading') void loadOptions();
-          }}
-        />
-        {isAr ? 'إضافة الأصناف المستلمة للمخزون' : 'Add received items to stock'}
-      </label>
+    <section className="space-y-3 rounded-xl border border-neutral-300 p-3 dark:border-neutral-700" aria-label={isAr ? 'الأصناف المستلمة' : 'Received items'}>
+      <div>
+        <h3 className="text-sm font-bold">{isAr ? 'الأصناف المستلمة' : 'Received items'}</h3>
+        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-300">
+          {isAr ? 'الكميات دي هتتضاف للمخزن عند الحفظ.' : 'Saving adds these quantities to the warehouse.'}
+        </p>
+      </div>
 
-      {enabled && status === 'loading' && <p role="status">{isAr ? 'جاري تحميل خيارات المخزون…' : 'Loading stock options…'}</p>}
-      {enabled && status === 'error' && (
-        <button type="button" className={buttonClass} onClick={loadOptions}>
+      {status === 'loading' && <p role="status">{isAr ? 'جاري تحميل الأصناف والمخازن…' : 'Loading products and warehouses…'}</p>}
+      {status === 'error' && (
+        <button type="button" className={buttonClass} onClick={() => {
+          setStatus('loading');
+          setRetry((value) => value + 1);
+        }}>
           {isAr ? 'تعذر تحميل خيارات المخزون. حاول مرة أخرى' : 'Could not load stock options. Retry'}
         </button>
       )}
-      {enabled && options && !available && (
+      {status === 'ready' && !available && (
         <p role="status" className="text-sm">
           {isAr ? 'لا توجد منتجات مسجلة. إضافة منتج جديد تحتاج صلاحية المنتجات والأسعار.' : 'There are no products yet. Adding one requires Products & Pricing permission.'}
         </p>
       )}
       {options && available && (
-        <fieldset hidden={!enabled} disabled={!enabled} className="space-y-3">
-          {options.locations.length > 0 ? (
-            <Field label={isAr ? 'مكان الاستلام' : 'Receiving location'}>
-              <select name="stock.locationId" required defaultValue={options.locations.length === 1 ? options.locations[0].id : ''} className={inputClass}>
-                <option value="">{isAr ? 'اختر مكان الاستلام' : 'Choose receiving location'}</option>
-                {options.locations.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-              </select>
-            </Field>
-          ) : (
-            <p className="text-sm">{isAr ? 'سيُنشأ المخزن الرئيسي عند حفظ أول توريد.' : 'The main warehouse will be created when you save the first receipt.'}</p>
-          )}
+        <fieldset className="space-y-3">
+          <ReceivingWarehouse locations={options.locations} isAr={isAr} inputClass={inputClass} />
           {rows.map((rowId, index) => (
             <StockLine
               key={rowId}
@@ -206,6 +221,6 @@ export function SupplierReceiptStockFields({ isAr, inputClass, onReady }: {
           </button>
         </fieldset>
       )}
-    </div>
+    </section>
   );
 }
