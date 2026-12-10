@@ -49,5 +49,5 @@ export type OrderDraft = {
 
 export type OrderEditorOptions = {
   products: { id: string; name: string; sku: string; baseSellingPrice: number }[];
-  locations: { id: string; name: string }[];
+  locations: { id: string; name: string; type: 'WAREHOUSE' | 'VEHICLE' }[];
 };

@@ -86,7 +86,7 @@ export async function getOrderEditorOptions(kind: OrderKind) {
       orderBy: { name: 'asc' },
     }),
     kind === 'supplier'
-      ? prisma.location.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } })
+      ? prisma.location.findMany({ select: { id: true, name: true, type: true }, orderBy: [{ name: 'asc' }, { id: 'asc' }] })
       : [],
   ]);
   return { products: products.map((product) => ({ ...product, baseSellingPrice: Number(product.baseSellingPrice) })), locations };

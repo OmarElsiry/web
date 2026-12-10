@@ -1,5 +1,6 @@
 'use server';
 
+import { ensureDefaultWarehouse } from '@/lib/default-warehouse';
 import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
 import { normalizeError } from '@/lib/errors';
 import getPrisma from '@/lib/prisma';
@@ -207,14 +208,8 @@ export async function createProduct(data: {
         },
       });
 
-      let location = await tx.location.findFirst({ where: { type: 'WAREHOUSE' }, orderBy: [{ name: 'asc' }, { id: 'asc' }] });
-      if (!location) {
-        location = await tx.location.create({
-          data: { name: 'Main Warehouse', type: 'WAREHOUSE' },
-        });
-      }
-
       if (valid.initialQuantity !== undefined && valid.initialQuantity > 0) {
+        const location = await ensureDefaultWarehouse(tx);
         await tx.inventory.create({
           data: {
             productId: newProduct.id,

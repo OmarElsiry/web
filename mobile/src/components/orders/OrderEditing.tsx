@@ -469,6 +469,8 @@ function OrderContactFields({ kind, original, options, hasItems, disabled, isAr 
   isAr: boolean;
 }) {
   const isSale = kind === 'sale';
+  const warehouse = options.locations.find((location) => location.id === original.locationId)
+    ?? options.locations.find((location) => location.type === 'WAREHOUSE');
   return (
     <fieldset disabled={disabled} className="grid min-w-0 gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm font-semibold">
@@ -494,13 +496,11 @@ function OrderContactFields({ kind, original, options, hasItems, disabled, isAr 
         </select>
       </label>
       {!isSale && hasItems && (
-        <label className="grid gap-1 text-sm font-semibold">
-          {isAr ? 'المخزن' : 'Stock location'}
-          <select name="locationId" defaultValue={original.locationId ?? ''} className={fieldClass}>
-            <option value="">{isAr ? 'المخزن الرئيسي' : 'Main warehouse'}</option>
-            {options.locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
-          </select>
-        </label>
+        <div className="grid gap-1 text-sm font-semibold">
+          <span>{isAr ? 'المخزن' : 'Stock location'}</span>
+          <span className={fieldClass}>{warehouse?.name ?? (isAr ? 'المخزن الرئيسي' : 'Main warehouse')}</span>
+          <input type="hidden" name="locationId" value={original.locationId ?? ''} />
+        </div>
       )}
     </fieldset>
   );

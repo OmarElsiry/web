@@ -1,5 +1,6 @@
 'use server';
 
+import { findDefaultWarehouse } from '@/lib/default-warehouse';
 import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import getPrisma, { getDatabaseTransportMode } from '@/lib/prisma';
@@ -250,18 +251,14 @@ export async function getSupplierReceiptStockOptions() {
   if (!profile) throw new Error(errors.forbidden[1]);
 
   const prisma = getPrisma();
-  const [products, locations, categories] = await Promise.all([
+  const [products, warehouse, categories] = await Promise.all([
     prisma.product.findMany({ select: { id: true, name: true, sku: true }, orderBy: { name: 'asc' } }),
-    prisma.location.findMany({
-      where: { type: 'WAREHOUSE' },
-      select: { id: true, name: true },
-      orderBy: [{ name: 'asc' }, { id: 'asc' }],
-    }),
+    findDefaultWarehouse(prisma),
     profile.canCreateProducts
       ? prisma.category.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } })
       : [],
   ]);
-  return { products, locations, categories, canCreateProducts: profile.canCreateProducts };
+  return { products, warehouse, categories, canCreateProducts: profile.canCreateProducts };
 }
 
 export async function createOrUpdateSupplier(input: {
@@ -404,8 +401,8 @@ async function readReceivingStock(input: {
 
   const receivingLocationId = stock?.locationId ?? locationId;
   if (receivingLocationId) {
-    const warehouse = await getPrisma().location.findUnique({ where: { id: receivingLocationId }, select: { type: true } });
-    if (warehouse?.type !== 'WAREHOUSE') return failure(errors.invalidStock);
+    const warehouse = await findDefaultWarehouse(getPrisma());
+    if (warehouse?.id !== receivingLocationId) return failure(errors.invalidStock);
   }
   return { productId, locationId, quantity, ...(stock ? { stock } : {}) };
 }

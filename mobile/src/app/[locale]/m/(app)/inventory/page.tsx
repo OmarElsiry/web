@@ -41,7 +41,7 @@ import { getStocktakeItems, reconcileStock } from '@/app/actions/stocktake';
 import { getStockMovements } from '@/app/actions/transactions';
 import {
   getIncomingTransactions,
-  getLocations,
+  getIncomingWarehouse,
   createIncomingStock,
 } from '@/app/actions/incoming';
 import { formatEgp, formatShortDate, sliceVisibleItems } from '@/lib/mobile-erp';
@@ -118,10 +118,9 @@ interface IncomingRow {
   date: string | Date;
 }
 
-interface LocationOption {
+interface IncomingWarehouse {
   id: string;
   name: string;
-  type: string;
 }
 
 function calcMarginPct(cost: number, sell: number): number {
@@ -200,7 +199,7 @@ async function fetchMovementsBundle(params: {
 }) {
   const { page, typeFilter, startDate, endDate, movementsSub, force } = params;
   const movKey = `inv:movements:${page}:${typeFilter}:${startDate}:${endDate}`;
-  const [movData, incData, locData] = await Promise.all([
+  const [movData, incData, warehouseData] = await Promise.all([
     mobileCache.getOrFetch<MovementsCachePayload>(
       movKey,
       async () => {
@@ -224,13 +223,13 @@ async function fetchMovementsBundle(params: {
           { ttlMs: 25_000, tags: [MOBILE_CACHE_TAGS.INCOMING, MOBILE_CACHE_TAGS.MOVEMENTS], force },
         )
       : Promise.resolve(mobileCache.peek<IncomingRow[]>('inv:incoming') ?? null),
-    mobileCache.getOrFetch<LocationOption[]>(
-      'inv:locations',
-      async () => (await getLocations()) as LocationOption[],
+    mobileCache.getOrFetch<IncomingWarehouse | null>(
+      'inv:incoming-warehouse',
+      getIncomingWarehouse,
       { ttlMs: 60_000, tags: [MOBILE_CACHE_TAGS.LOCATIONS], force },
     ),
   ]);
-  return { movData, incData, locData, movKey };
+  return { movData, incData, warehouseData, movKey };
 }
 
 function InventoryProductCard({
@@ -1329,32 +1328,28 @@ function BulkPricingSheet({
 function IncomingStockSheet({
   open,
   products,
-  locations,
+  warehouse,
   incProductId,
-  incLocationId,
   incQuantity,
   incNotes,
   savingIncoming,
   isAr,
   onClose,
   onProductChange,
-  onLocationChange,
   onQuantityChange,
   onNotesChange,
   onSave,
 }: {
   open: boolean;
   products: UnifiedProduct[];
-  locations: LocationOption[];
+  warehouse: IncomingWarehouse | null;
   incProductId: string;
-  incLocationId: string;
   incQuantity: string;
   incNotes: string;
   savingIncoming: boolean;
   isAr: boolean;
   onClose: () => void;
   onProductChange: (v: string) => void;
-  onLocationChange: (v: string) => void;
   onQuantityChange: (v: string) => void;
   onNotesChange: (v: string) => void;
   onSave: () => void;
@@ -1400,21 +1395,10 @@ function IncomingStockSheet({
           </select>
         </div>
         <div className="space-y-1">
-          <label htmlFor="inc-loc" className="text-xs font-bold text-neutral-500">
-            {isAr ? 'المخزن / السيارة' : 'Warehouse / Vehicle'}
-          </label>
-          <select
-            id="inc-loc"
-            value={incLocationId}
-            onChange={(e) => onLocationChange(e.target.value)}
-            className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
-          >
-            {locations.map((loc) => (
-              <option key={loc.id} value={loc.id}>
-                {loc.name} ({loc.type})
-              </option>
-            ))}
-          </select>
+          <p className="text-xs font-bold text-neutral-500">{isAr ? 'المخزن' : 'Warehouse'}</p>
+          <p className="flex min-h-11 items-center rounded-xl border border-neutral-200 px-3 text-sm font-semibold dark:border-neutral-700">
+            {warehouse?.name ?? (isAr ? 'المخزن الرئيسي' : 'Main Warehouse')}
+          </p>
         </div>
         <div className="space-y-1">
           <label htmlFor="inc-qty" className="text-xs font-bold text-neutral-500">
@@ -1902,8 +1886,8 @@ export default function MobileInventoryHubPage() {
   const [incoming, setIncoming] = useState<IncomingRow[]>(
     () => mobileCache.peek<IncomingRow[]>('inv:incoming') ?? [],
   );
-  const [locations, setLocations] = useState<LocationOption[]>(
-    () => mobileCache.peek<LocationOption[]>('inv:locations') ?? [],
+  const [warehouse, setWarehouse] = useState<IncomingWarehouse | null>(
+    () => mobileCache.peek<IncomingWarehouse>('inv:incoming-warehouse') ?? null,
   );
 
   const [productsLoaded, setProductsLoaded] = useState(() => Boolean(mobileCache.peek('inv:products')));
@@ -1945,7 +1929,6 @@ export default function MobileInventoryHubPage() {
 
   const [incomingSheetOpen, setIncomingSheetOpen] = useState(false);
   const [incProductId, setIncProductId] = useState('');
-  const [incLocationId, setIncLocationId] = useState('');
   const [incQuantity, setIncQuantity] = useState('1');
   const [incNotes, setIncNotes] = useState('');
   const [savingIncoming, setSavingIncoming] = useState(false);
@@ -1981,7 +1964,7 @@ export default function MobileInventoryHubPage() {
       setMovements(res.movData.movements);
       setMovementsTotalPages(res.movData.pages);
       if (res.incData) setIncoming(res.incData);
-      setLocations(res.locData);
+      setWarehouse(res.warehouseData);
       setLoadedMovKey(res.movKey);
     },
     [movementsPage, movementTypeFilter, movStartDate, movEndDate, movementsSub],
@@ -2036,7 +2019,7 @@ export default function MobileInventoryHubPage() {
         setMovements(res.movData.movements);
         setMovementsTotalPages(res.movData.pages);
         if (res.incData) setIncoming(res.incData);
-        setLocations(res.locData);
+        setWarehouse(res.warehouseData);
         setLoadedMovKey(res.movKey);
       })
       .catch(() => {
@@ -2230,7 +2213,6 @@ export default function MobileInventoryHubPage() {
 
   const openIncomingSheet = () => {
     setIncProductId(products[0]?.id ?? '');
-    setIncLocationId(locations[0]?.id ?? '');
     setIncQuantity('1');
     setIncNotes('');
     setIncomingSheetOpen(true);
@@ -2238,16 +2220,15 @@ export default function MobileInventoryHubPage() {
 
   const handleSaveIncoming = async () => {
     const qty = Number(incQuantity);
-    const valid = Boolean(incProductId && incLocationId && Number.isFinite(qty) && qty > 0);
+    const valid = Boolean(incProductId && Number.isInteger(qty) && qty > 0);
     if (!valid || savingIncoming) {
-      showToast(isAr ? 'اختر الصنف والمخزن والكمية الصحيحة.' : 'Provide valid product, location & quantity.', 'error');
+      showToast(isAr ? 'اختر الصنف وأدخل كمية صحيحة.' : 'Choose a product and enter a valid quantity.', 'error');
       return;
     }
     setSavingIncoming(true);
     try {
       await createIncomingStock({
         productId: incProductId,
-        locationId: incLocationId,
         quantity: qty,
         notes: incNotes.trim() || undefined,
       });
@@ -2468,16 +2449,14 @@ export default function MobileInventoryHubPage() {
       <IncomingStockSheet
         open={incomingSheetOpen}
         products={products}
-        locations={locations}
+        warehouse={warehouse}
         incProductId={incProductId}
-        incLocationId={incLocationId}
         incQuantity={incQuantity}
         incNotes={incNotes}
         savingIncoming={savingIncoming}
         isAr={isAr}
         onClose={() => setIncomingSheetOpen(false)}
         onProductChange={setIncProductId}
-        onLocationChange={setIncLocationId}
         onQuantityChange={setIncQuantity}
         onNotesChange={setIncNotes}
         onSave={() => void handleSaveIncoming()}

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Truck, Plus, Loader2, X, Check, AlertCircle } from 'lucide-react';
-import { getIncomingTransactions, getLocations, createIncomingStock } from '@/app/actions/incoming';
+import { getIncomingTransactions, getIncomingWarehouse, createIncomingStock } from '@/app/actions/incoming';
 import { getProducts } from '@/app/actions/sales';
 import { useTranslations, useLocale } from 'next-intl';
 import clsx from 'clsx';
@@ -32,39 +32,6 @@ interface Location {
     name: string;
 }
 
-function IncomingLocationField({ locations, value, onChange }: {
-    locations: Location[];
-    value: string;
-    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => void;
-}) {
-    const t = useTranslations('Incoming');
-    if (locations.length === 1) {
-        return (
-            <div className="space-y-1">
-                <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">{t('modal.location')}</p>
-                <p className="w-full p-2.5 rounded-xl border border-border bg-background font-bold text-sm">{locations[0].name}</p>
-                <input type="hidden" name="locationId" value={locations[0].id} />
-            </div>
-        );
-    }
-
-    return (
-        <label className="block space-y-1">
-            <span className="block text-[10px] font-black uppercase tracking-wider text-muted-foreground">{t('modal.location')}</span>
-            <select
-                className="w-full p-2.5 rounded-xl border border-border bg-background focus:ring-2 focus:ring-primary/10 focus:border-primary outline-none transition-colors font-bold text-sm"
-                required
-                name="locationId"
-                value={value}
-                onChange={onChange}
-            >
-                <option value="">{t('modal.selectBranch')}</option>
-                {locations.map(location => <option key={location.id} value={location.id}>{location.name}</option>)}
-            </select>
-        </label>
-    );
-}
-
 export default function IncomingStockPage() {
     const t = useTranslations('Incoming');
     const ts = useTranslations('Sales');
@@ -79,13 +46,12 @@ export default function IncomingStockPage() {
 
     // Form State
     const [products, setProducts] = useState<Product[]>([]);
-    const [locations, setLocations] = useState<Location[]>([]);
+    const [warehouse, setWarehouse] = useState<Location | null>(null);
     const [optionsLoaded, setOptionsLoaded] = useState(false);
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
     const [formData, setFormData] = useState({
         productId: '',
         quantity: 1,
-        locationId: '',
         notes: ''
     });
 
@@ -125,16 +91,15 @@ export default function IncomingStockPage() {
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        const locationId = String(new FormData(e.currentTarget).get('locationId') ?? '');
-        if (!formData.productId || !locationId || formData.quantity <= 0) return;
+        if (!formData.productId || formData.quantity <= 0) return;
 
         setSubmitting(true);
         setFormError(null);
         try {
-            await createIncomingStock({ ...formData, locationId });
+            await createIncomingStock(formData);
             await refreshData();
             setIsModalOpen(false);
-            setFormData({ productId: '', quantity: 1, locationId: '', notes: '' });
+            setFormData({ productId: '', quantity: 1, notes: '' });
         } catch (error) {
             console.error("Failed to add purchase:", error);
             setFormError(t('alerts.failed'));
@@ -147,15 +112,15 @@ export default function IncomingStockPage() {
         setFormError(null);
         setIsModalOpen(true);
         if (!optionsLoaded) {
-            Promise.all([getProducts(), getLocations()])
-                .then(([prods, locs]) => {
+            Promise.all([getProducts(), getIncomingWarehouse()])
+                .then(([prods, defaultWarehouse]) => {
                     setProducts(prods);
-                    setLocations(locs);
+                    setWarehouse(defaultWarehouse);
                     setOptionsLoaded(true);
                 })
                 .catch(() => {
                     setProducts([]);
-                    setLocations([]);
+                    setWarehouse(null);
                 });
         }
     }, [optionsLoaded]);
@@ -170,10 +135,6 @@ export default function IncomingStockPage() {
     
     const handleQuantityChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         setFormData(prev => ({ ...prev, quantity: parseInt(e.target.value) || 0 }));
-    }, []);
-    
-    const handleLocationIdChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
-        setFormData(prev => ({ ...prev, locationId: e.target.value }));
     }, []);
     
     const handleNotesChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -325,11 +286,10 @@ export default function IncomingStockPage() {
                                         onChange={handleQuantityChange}
                                     />
                                 </div>
-                                <IncomingLocationField
-                                    locations={locations}
-                                    value={formData.locationId}
-                                    onChange={handleLocationIdChange}
-                                />
+                                <div className="space-y-1">
+                                    <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">{isRtl ? 'المخزن' : 'Warehouse'}</p>
+                                    <p className="w-full p-2.5 rounded-xl border border-border bg-background font-bold text-sm">{warehouse?.name ?? (isRtl ? 'المخزن الرئيسي' : 'Main Warehouse')}</p>
+                                </div>
                             </div>
 
                             <div className="space-y-1">

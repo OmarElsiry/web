@@ -1,6 +1,7 @@
 'use server';
 
 import getPrisma from '@/lib/prisma';
+import { findDefaultWarehouse } from '@/lib/default-warehouse';
 import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
 import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from './permissions';
@@ -13,7 +14,7 @@ export async function getProducts() {
         async () => {
             const prisma = getPrisma();
             const [location, products] = await Promise.all([
-                prisma.location.findFirst({ orderBy: [{ type: 'asc' }, { name: 'asc' }, { id: 'asc' }] }),
+                findDefaultWarehouse(prisma),
                 prisma.product.findMany({
                     include: { category: true },
                     orderBy: { name: 'asc' }

@@ -115,31 +115,19 @@ function StockLine({ rowId, number, options, isAr, inputClass, onRemove }: {
   );
 }
 
-function ReceivingWarehouse({ locations, isAr, inputClass }: {
-  locations: StockOptions['locations'];
+function ReceivingWarehouse({ warehouse, isAr }: {
+  warehouse: StockOptions['warehouse'];
   isAr: boolean;
-  inputClass: string;
 }) {
-  const label = isAr ? 'المخزن' : 'Warehouse';
-  if (locations.length === 0) {
+  if (!warehouse) {
     return <p className="text-sm text-neutral-700 dark:text-neutral-200">{isAr ? 'سيُنشأ المخزن الرئيسي عند حفظ التوريد.' : 'Saving creates the main warehouse.'}</p>;
   }
-  if (locations.length === 1) {
-    return (
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 rounded-lg bg-neutral-100 px-3 py-2 dark:bg-neutral-800/70">
-        <span className="text-xs font-medium text-neutral-600 dark:text-neutral-300">{label}</span>
-        <strong className="min-w-0 break-words text-sm" dir="auto">{locations[0].name}</strong>
-        <input type="hidden" name="stock.locationId" value={locations[0].id} />
-      </div>
-    );
-  }
+
   return (
-    <Field label={label}>
-      <select name="stock.locationId" required defaultValue="" className={inputClass}>
-        <option value="">{isAr ? 'اختر المخزن' : 'Choose a warehouse'}</option>
-        {locations.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-      </select>
-    </Field>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 rounded-lg bg-neutral-100 px-3 py-2 dark:bg-neutral-800/70">
+      <span className="text-xs font-medium text-neutral-600 dark:text-neutral-300">{isAr ? 'المخزن' : 'Warehouse'}</span>
+      <strong className="min-w-0 break-words text-sm" dir="auto">{warehouse.name}</strong>
+    </div>
   );
 }
 
@@ -196,7 +184,7 @@ export function SupplierReceiptStockFields({ isAr, inputClass, onReady }: {
       )}
       {options && available && (
         <fieldset className="space-y-3">
-          <ReceivingWarehouse locations={options.locations} isAr={isAr} inputClass={inputClass} />
+          <ReceivingWarehouse warehouse={options.warehouse} isAr={isAr} />
           {rows.map((rowId, index) => (
             <StockLine
               key={rowId}

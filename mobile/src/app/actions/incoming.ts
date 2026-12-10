@@ -1,6 +1,7 @@
 'use server';
 
 import getPrisma from '@/lib/prisma';
+import { ensureDefaultWarehouse, findDefaultWarehouse } from '@/lib/default-warehouse';
 import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
 import { revalidatePath } from 'next/cache';
 
@@ -41,16 +42,11 @@ export async function getIncomingTransactions() {
     return value;
 }
 
-export async function getLocations() {
-    const key = buildCacheKey({ namespace: 'actions:locations' });
+export async function getIncomingWarehouse() {
+    const key = buildCacheKey({ namespace: 'actions:incoming:warehouse' });
     const { value } = await appCache.getOrSet(
         key,
-        async () => {
-            const prisma = getPrisma();
-            return prisma.location.findMany({
-                orderBy: { name: 'asc' }
-            });
-        },
+        () => findDefaultWarehouse(getPrisma()),
         { ttlMs: 60_000, tags: [CACHE_TAGS.LOCATIONS] }
     );
     return value;
@@ -59,18 +55,18 @@ export async function getLocations() {
 export async function createIncomingStock(data: {
     productId: string;
     quantity: number;
-    locationId: string;
     notes?: string;
 }) {
     const prisma = getPrisma();
 
     const result = await prisma.$transaction(async (tx) => {
+        const { id: locationId } = await ensureDefaultWarehouse(tx);
         // 1. Create Transaction (type: IN)
         const transaction = await tx.transaction.create({
             data: {
                 type: 'IN',
                 notes: data.notes || `Stock in from Purchase Order`,
-                toLocationId: data.locationId,
+                toLocationId: locationId,
                 items: {
                     create: {
                         productId: data.productId,
@@ -85,7 +81,7 @@ export async function createIncomingStock(data: {
             where: {
                 productId_locationId: {
                     productId: data.productId,
-                    locationId: data.locationId
+                    locationId
                 }
             },
             update: {
@@ -93,7 +89,7 @@ export async function createIncomingStock(data: {
             },
             create: {
                 productId: data.productId,
-                locationId: data.locationId,
+                locationId,
                 quantity: data.quantity
             }
         });
@@ -103,6 +99,7 @@ export async function createIncomingStock(data: {
 
     appCache.invalidateTags([
         CACHE_TAGS.INVENTORY,
+        CACHE_TAGS.LOCATIONS,
         CACHE_TAGS.PRODUCTS,
         CACHE_TAGS.DASHBOARD,
         CACHE_TAGS.TRANSACTIONS,
