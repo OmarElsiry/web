@@ -175,3 +175,54 @@ export async function cancelSaleInvoice(
     return { error: 'save_failed' };
   }
 }
+
+export type SupplierCancellationQuote = {
+  version: string; totalAmount: number; amountPaid: number; balanceBefore: number; balanceAfter: number;
+  warehouse: string | null; blocker: string | null;
+  stock: { id: string; name: string; sku: string; quantity: number; before: number; after: number }[];
+};
+
+export async function cancelSupplierReceipt(
+  receiptId: string,
+  confirmation?: { version: string; paymentAcknowledged: boolean },
+): Promise<{ error: string } | SupplierCancellationQuote | { id: string }> {
+  if (typeof receiptId !== 'string' || !receiptId || receiptId.length > 150) return { error: 'invalid_order' };
+  if (confirmation !== undefined && (
+    !confirmation || typeof confirmation.version !== 'string' || !/^[a-f0-9]{32}$/.test(confirmation.version)
+    || typeof confirmation.paymentAcknowledged !== 'boolean'
+  )) return { error: 'invalid_order' };
+
+  try {
+    const actor = await getDraftActor('supplier');
+    if (!actor) return { error: 'forbidden' };
+
+    type Result = { error: string } | SupplierCancellationQuote | { id: string };
+    const version = confirmation?.version ?? null;
+    const acknowledged = confirmation?.paymentAcknowledged ?? false;
+    let result: Result;
+    if (getDatabaseTransportMode() === 'supabase-https') {
+      const client = await createAdminClient();
+      const { data, error } = await client.rpc('cancel_supplier_receipt', {
+        p_actor: actor, p_id: receiptId, p_version: version, p_payment_acknowledged: acknowledged,
+      });
+      if (error) throw new Error(error.message);
+      result = data;
+    } else {
+      const [row] = await getPrisma().$queryRaw<{ result: Result }[]>`
+        SELECT public.cancel_supplier_receipt(${actor}::text, ${receiptId}::text, ${version}::text, ${acknowledged}::boolean) AS result`;
+      result = row.result;
+    }
+
+    if ('id' in result) {
+      appCache.invalidateTags([
+        CACHE_TAGS.INVOICES, CACHE_TAGS.CUSTOMERS, CACHE_TAGS.INVENTORY, CACHE_TAGS.PRODUCTS,
+        CACHE_TAGS.TRANSACTIONS, CACHE_TAGS.DASHBOARD, CACHE_TAGS.DEBTS, CACHE_TAGS.AUDIT,
+      ]);
+      revalidatePath('/[locale]', 'layout');
+    }
+    return result;
+  } catch (error) {
+    console.error('Supplier receipt cancellation failed', error);
+    return { error: 'save_failed' };
+  }
+}

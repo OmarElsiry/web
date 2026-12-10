@@ -6,7 +6,7 @@ import { useLocale } from 'next-intl';
 import { correctSupplierReceipt } from '@/app/actions/suppliers';
 import type { SaleInvoiceSnapshot } from '@/lib/sale-invoice-correction';
 import type { SupplierReceiptSnapshot } from '@/lib/supplier-receipt-correction';
-import { cancelSaleInvoice, correctSaleInvoice, getOrderEditorOptions, listOrderDrafts, manageOrderDraft } from '@/app/actions/order-drafts';
+import { cancelSaleInvoice, cancelSupplierReceipt, correctSaleInvoice, getOrderEditorOptions, listOrderDrafts, manageOrderDraft, type SupplierCancellationQuote } from '@/app/actions/order-drafts';
 import { getPaymentMethodLabel, normalizePaymentMethod, roundCurrency } from '@/lib/customer-payments';
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import type { OrderDraft, OrderEditorOptions, OrderKind } from '@/lib/order-draft';
@@ -16,6 +16,8 @@ const secondaryClass = 'inline-flex min-h-11 items-center justify-center gap-2 r
 const primaryClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-orange-700 px-4 text-sm font-bold text-white hover:bg-orange-800 disabled:opacity-50';
 
 const messages: Record<string, [string, string]> = {
+  supplier_receipt_stock_used: ['اتسجل بيع أو صرف لبعض الأصناف بعد التوريد. الإلغاء الكامل ممكن يخصم بضاعة تخص توريد تاني، فالتأكيد مقفول.', 'Items were sold or moved after this receipt. Cancellation is blocked because some of the current stock may come from another receipt.'],
+  supplier_cancel_acknowledgement: ['أكّد إنك هتراجع استرداد المبلغ المدفوع للمورد خارج النظام.', 'Confirm that you will handle recovering the supplier payment outside the app.'],
   invoice_edit_in_progress: ['فيه مسودة تعديل للفاتورة دي. افتح المسودة عشان تكمل أو تلغي.', 'This invoice has an open edit draft. Open the draft to finish or cancel it.'],
   cancel_payment_history: ['تعذّر عكس رصيد الفاتورة بأمان. راجع دفعات العميل ورصيده قبل الإلغاء.', 'This invoice balance cannot be reversed safely. Review the customer’s payments and balance before cancelling.'],
   cancel_payment_acknowledgement: ['أكّد مسؤوليتك عن رد المبلغ المقبوض قبل الإلغاء.', 'Confirm how you will handle the payment already received.'],
@@ -112,7 +114,9 @@ export function OrderEditing({ kind, supplierId, orderId, onClose, onChanged }: 
     }
     invalidateOrderLists();
     if (stage === 'save') setStatus(isAr ? 'تم حفظ الأوردر الجديد.' : 'The new order was saved.');
-    if (stage === 'cancel') setStatus(isAr ? 'تم إلغاء فاتورة البيع.' : 'Sale invoice cancelled.');
+    if (stage === 'cancel') setStatus(kind === 'sale'
+      ? (isAr ? 'تم إلغاء فاتورة البيع.' : 'Sale invoice cancelled.')
+      : (isAr ? 'تم إلغاء توريد المورد.' : 'Supplier receipt cancelled.'));
     if (stage === 'discard') setStatus(isAr ? 'تم إلغاء الأوردر نهائيًا.' : 'The order was cancelled.');
     const [updated] = await Promise.allSettled([listOrderDrafts(kind, supplierId), Promise.resolve().then(onChanged)]);
     if (updated.status === 'fulfilled') {
@@ -264,7 +268,7 @@ function OrderDialog({ kind, selection, onClose, onChanged }: {
   }
 
   const confirmTitle = editMode === 'cancel'
-    ? (isAr ? 'إلغاء فاتورة البيع' : 'Cancel sale invoice')
+    ? (isSale ? (isAr ? 'إلغاء فاتورة البيع' : 'Cancel sale invoice') : (isAr ? 'إلغاء توريد المورد' : 'Cancel supplier receipt'))
     : isSale
     ? (isAr ? 'تعديل فاتورة البيع' : 'Edit sale invoice')
     : (isAr ? 'تعديل توريد المورد' : 'Edit supplier receipt');
@@ -320,8 +324,9 @@ function OrderDialog({ kind, selection, onClose, onChanged }: {
         />
       )}
       {editMode === 'cancel' && (
-        <SaleCancellation
-          invoiceId={selection.id}
+        <OrderCancellation
+          kind={kind}
+          orderId={selection.id}
           locale={locale}
           working={working}
           onWorking={setWorking}
@@ -658,18 +663,21 @@ function OrderEditChoice({ kind, isAr, onChoose }: { kind: OrderKind; isAr: bool
           {copy.withdrawHint}
         </span>
       </button>
-      {sale && (
-        <button type="button" onClick={() => onChoose('cancel')} className="rounded-xl border border-red-300 p-4 text-start text-red-800 hover:bg-red-50 sm:col-span-2 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/60">
-          <strong className="block">{isAr ? 'إلغاء الفاتورة' : 'Cancel invoice'}</strong>
-          <span className="mt-1 block text-sm">{isAr ? 'إلغاء نهائي يرجّع الأصناف للمخزن ويعكس رصيد الفاتورة.' : 'Permanently cancel the invoice, return the items to stock, and reverse its balance.'}</span>
-        </button>
-      )}
+      <button type="button" onClick={() => onChoose('cancel')} className="rounded-xl border border-red-300 p-4 text-start text-red-800 hover:bg-red-50 sm:col-span-2 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/60">
+        <strong className="block">{sale ? (isAr ? 'إلغاء الفاتورة' : 'Cancel invoice') : (isAr ? 'إلغاء التوريد' : 'Cancel receipt')}</strong>
+        <span className="mt-1 block text-sm">
+          {sale
+            ? (isAr ? 'إلغاء نهائي يرجّع الأصناف للمخزن ويعكس رصيد الفاتورة.' : 'Permanently cancel the invoice, return the items to stock, and reverse its balance.')
+            : (isAr ? 'راجع أثر الإلغاء على المخزون وحساب المورد قبل التأكيد.' : 'Review the effect on stock and the supplier balance before confirming.')}
+        </span>
+      </button>
     </div>
   );
 }
 
-function SaleCancellation({ invoiceId, locale, working, onWorking, onBack, onCancelled }: {
-  invoiceId: string;
+function OrderCancellation({ kind, orderId, locale, working, onWorking, onBack, onCancelled }: {
+  kind: OrderKind;
+  orderId: string;
   locale: string;
   working: boolean;
   onWorking: (working: boolean) => void;
@@ -677,28 +685,31 @@ function SaleCancellation({ invoiceId, locale, working, onWorking, onBack, onCan
   onCancelled: () => Promise<void>;
 }) {
   const isAr = locale === 'ar';
-  const [quote, setQuote] = useState<{ version: string; totalAmount: number; amountPaid: number } | null>(null);
+  const sale = kind === 'sale';
+  const cancelOrder = sale ? cancelSaleInvoice : cancelSupplierReceipt;
+  const [quote, setQuote] = useState<SupplierCancellationQuote | { version: string; totalAmount: number; amountPaid: number } | null>(null);
+  const receipt = quote && 'stock' in quote ? quote : null;
   const [error, setError] = useState('');
   const [paymentAcknowledged, setPaymentAcknowledged] = useState(false);
   const saving = useRef(false);
 
   useEffect(() => {
     let active = true;
-    void cancelSaleInvoice(invoiceId).then((result) => {
+    void cancelOrder(orderId).then((result) => {
       if (!active) return;
       if ('version' in result) setQuote(result);
       else setError('error' in result ? result.error : 'save_failed');
     }).catch(() => { if (active) setError('save_failed'); });
     return () => { active = false; };
-  }, [invoiceId]);
+  }, [cancelOrder, orderId]);
 
   async function confirm() {
-    if (!quote || saving.current) return;
+    if (!quote || receipt?.blocker || saving.current) return;
     saving.current = true;
     onWorking(true);
     setError('');
     try {
-      const result = await cancelSaleInvoice(invoiceId, { version: quote.version, paymentAcknowledged });
+      const result = await cancelOrder(orderId, { version: quote.version, paymentAcknowledged });
       if ('error' in result) setError(result.error);
       else if ('id' in result) await onCancelled();
       else setError('save_failed');
@@ -712,28 +723,68 @@ function SaleCancellation({ invoiceId, locale, working, onWorking, onBack, onCan
 
   return (
     <div className="min-h-0 space-y-4 overflow-y-auto p-4">
-      <p className="text-sm">{isAr ? 'بعد التأكيد، الأصناف ترجع لمكان البيع، ومستحق الفاتورة يتشال من رصيد العميل. الإلغاء نهائي.' : 'Confirmation returns the items to their original stock location and removes this invoice’s debt from the customer balance. This is permanent.'}</p>
+      <p className="text-sm">{sale
+        ? (isAr ? 'بعد التأكيد، الأصناف ترجع لمكان البيع، ومستحق الفاتورة يتشال من رصيد العميل. الإلغاء نهائي.' : 'Confirmation returns the items to their original stock location and removes this invoice’s debt from the customer balance. This is permanent.')
+        : (isAr ? 'الإلغاء نهائي. الأرقام دي بتوضح الأثر المتوقع لو الإلغاء اتنفّذ.' : 'Cancellation is permanent. These figures show its expected effect if it can proceed.')}</p>
       {!quote && !error && <p role="status" className="text-sm">{isAr ? 'جاري مراجعة الفاتورة…' : 'Checking the invoice…'}</p>}
       {quote && (
         <dl className="flex flex-wrap gap-4 rounded-xl border border-neutral-200 p-3 text-sm dark:border-neutral-800">
-          <div><dt>{isAr ? 'إجمالي الفاتورة' : 'Invoice total'}</dt><dd className="font-bold">{money(quote.totalAmount, locale)}</dd></div>
-          <div><dt>{isAr ? 'المبلغ المقبوض' : 'Payment received'}</dt><dd className="font-bold">{money(quote.amountPaid, locale)}</dd></div>
+          <div><dt>{sale ? (isAr ? 'إجمالي الفاتورة' : 'Invoice total') : (isAr ? 'إجمالي التوريد' : 'Receipt total')}</dt><dd className="font-bold">{money(quote.totalAmount, locale)}</dd></div>
+          <div><dt>{sale ? (isAr ? 'المبلغ المقبوض' : 'Payment received') : (isAr ? 'المدفوع للمورد' : 'Paid to the supplier')}</dt><dd className="font-bold">{money(quote.amountPaid, locale)}</dd></div>
         </dl>
       )}
-      {quote && quote.amountPaid > 0 && (
+      {receipt && <SupplierCancellationImpact receipt={receipt} locale={locale} />}
+      {quote && !receipt?.blocker && quote.amountPaid > 0 && (
         <label className="flex min-h-11 items-center gap-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/60 dark:text-amber-100">
           <input type="checkbox" checked={paymentAcknowledged} disabled={working} onChange={(event) => setPaymentAcknowledged(event.target.checked)} />
-          <span>{isAr ? 'أؤكد إلغاء القيد وسأتولى رد المبلغ المقبوض للعميل خارج النظام.' : 'I confirm that I’ll handle returning the payment to the customer outside the app.'}</span>
+          <span>{sale
+            ? (isAr ? 'أؤكد إلغاء القيد وسأتولى رد المبلغ المقبوض للعميل خارج النظام.' : 'I confirm that I’ll handle returning the payment to the customer outside the app.')
+            : (isAr ? 'أؤكد إلغاء القيد وسأراجع استرداد المبلغ المدفوع من المورد خارج النظام.' : 'I confirm that I’ll handle recovering the supplier payment outside the app.')}</span>
         </label>
       )}
-      {error && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{(messages[error] ?? messages.save_failed)[isAr ? 0 : 1]}</p>}
+      {(error || receipt?.blocker) && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{(messages[error || receipt?.blocker || ''] ?? messages.save_failed)[isAr ? 0 : 1]}</p>}
       <div className="grid gap-2 sm:flex sm:justify-end">
         <button type="button" className={secondaryClass} disabled={working} onClick={onBack}>{isAr ? 'رجوع' : 'Go back'}</button>
-        <button type="button" onClick={() => void confirm()} disabled={working || !quote || error === 'invoice_changed' || (quote.amountPaid > 0 && !paymentAcknowledged)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-red-700 px-4 text-sm font-bold text-white hover:bg-red-800 disabled:opacity-50">
+        <button type="button" onClick={() => void confirm()} disabled={working || !quote || Boolean(receipt?.blocker) || error === 'receipt_changed' || error === 'invoice_changed' || (quote.amountPaid > 0 && !paymentAcknowledged)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-red-700 px-4 text-sm font-bold text-white hover:bg-red-800 disabled:opacity-50">
           {working && <Loader2 size={16} className="animate-spin" aria-hidden />}
-          {isAr ? 'تأكيد إلغاء الفاتورة' : 'Confirm cancellation'}
+          {sale ? (isAr ? 'تأكيد إلغاء الفاتورة' : 'Confirm cancellation') : (isAr ? 'تأكيد إلغاء التوريد' : 'Confirm receipt cancellation')}
         </button>
       </div>
+    </div>
+  );
+}
+
+function SupplierCancellationImpact({ receipt, locale }: { receipt: SupplierCancellationQuote; locale: string }) {
+  const isAr = locale === 'ar';
+  const number = new Intl.NumberFormat(locale);
+  return (
+    <div className="space-y-3">
+      <dl className="grid grid-cols-2 gap-3 rounded-xl border border-neutral-200 p-3 text-sm dark:border-neutral-800">
+        <div><dt>{isAr ? 'رصيد المورد الحالي' : 'Current supplier balance'}</dt><dd className="font-bold">{money(receipt.balanceBefore, locale)}</dd></div>
+        <div><dt>{isAr ? 'الرصيد لو تم الإلغاء' : 'Balance if cancelled'}</dt><dd className="font-bold">{money(receipt.balanceAfter, locale)}</dd></div>
+      </dl>
+      {receipt.stock.length ? (
+        <div className="overflow-x-auto rounded-xl border border-neutral-200 dark:border-neutral-800">
+          <table className="w-full text-start text-sm">
+            <caption className="px-3 py-2 text-start font-bold">{isAr ? 'المخزن' : 'Warehouse'} · {receipt.warehouse}</caption>
+            <thead className="border-y border-neutral-200 text-xs dark:border-neutral-800">
+              <tr>{(isAr ? ['الصنف', 'المتاح', 'هيتخصم', 'المتبقي'] : ['Product', 'In stock', 'Deduct', 'Remaining']).map(label =>
+                <th key={label} scope="col" className="px-3 py-2 text-start">{label}</th>
+              )}</tr>
+            </thead>
+            <tbody>
+              {receipt.stock.map(line => (
+                <tr key={line.id} className="border-b border-neutral-200 last:border-0 dark:border-neutral-800">
+                  <th scope="row" className="px-3 py-2 text-start">{line.name}<span className="block text-xs font-normal">{line.sku}</span></th>
+                  {[line.before, line.quantity, line.after].map((value, index) =>
+                    <td key={index} className="px-3 py-2 tabular-nums">{number.format(value)}</td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="text-sm">{isAr ? 'التوريد ده اتسجّل في الحساب فقط، فالمخزون هيفضل زي ما هو.' : 'This receipt was recorded in the supplier account only. Stock stays unchanged.'}</p>}
     </div>
   );
 }
