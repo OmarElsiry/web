@@ -130,3 +130,48 @@ export async function correctSaleInvoice(invoiceId: string, input?: unknown): Pr
     return { error: 'save_failed' };
   }
 }
+
+export async function cancelSaleInvoice(
+  invoiceId: string,
+  confirmation?: { version: string; paymentAcknowledged: boolean },
+): Promise<{ error: string } | { version: string; totalAmount: number; amountPaid: number } | { id: string }> {
+  if (typeof invoiceId !== 'string' || !invoiceId || invoiceId.length > 150) return { error: 'invalid_order' };
+  if (confirmation !== undefined && (
+    !confirmation || typeof confirmation.version !== 'string' || !/^[a-f0-9]{32}$/.test(confirmation.version)
+    || typeof confirmation.paymentAcknowledged !== 'boolean'
+  )) return { error: 'invalid_order' };
+
+  try {
+    const actor = await getDraftActor('sale');
+    if (!actor) return { error: 'forbidden' };
+
+    type Result = { error: string } | { version: string; totalAmount: number; amountPaid: number } | { id: string };
+    const version = confirmation?.version ?? null;
+    const acknowledged = confirmation?.paymentAcknowledged ?? false;
+    let result: Result;
+    if (getDatabaseTransportMode() === 'supabase-https') {
+      const client = await createAdminClient();
+      const { data, error } = await client.rpc('cancel_sale_invoice', {
+        p_actor: actor, p_id: invoiceId, p_version: version, p_payment_acknowledged: acknowledged,
+      });
+      if (error) throw new Error(error.message);
+      result = data;
+    } else {
+      const [row] = await getPrisma().$queryRaw<{ result: Result }[]>`
+        SELECT public.cancel_sale_invoice(${actor}::text, ${invoiceId}::text, ${version}::text, ${acknowledged}::boolean) AS result`;
+      result = row.result;
+    }
+
+    if ('id' in result) {
+      appCache.invalidateTags([
+        CACHE_TAGS.INVOICES, CACHE_TAGS.CUSTOMERS, CACHE_TAGS.INVENTORY, CACHE_TAGS.PRODUCTS,
+        CACHE_TAGS.TRANSACTIONS, CACHE_TAGS.DASHBOARD, CACHE_TAGS.DEBTS, CACHE_TAGS.AUDIT,
+      ]);
+      revalidatePath('/[locale]', 'layout');
+    }
+    return result;
+  } catch (error) {
+    console.error('Sale invoice cancellation failed', error);
+    return { error: 'save_failed' };
+  }
+}

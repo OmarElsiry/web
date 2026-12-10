@@ -6,7 +6,7 @@ import { useLocale } from 'next-intl';
 import { correctSupplierReceipt } from '@/app/actions/suppliers';
 import type { SaleInvoiceSnapshot } from '@/lib/sale-invoice-correction';
 import type { SupplierReceiptSnapshot } from '@/lib/supplier-receipt-correction';
-import { correctSaleInvoice, getOrderEditorOptions, listOrderDrafts, manageOrderDraft } from '@/app/actions/order-drafts';
+import { cancelSaleInvoice, correctSaleInvoice, getOrderEditorOptions, listOrderDrafts, manageOrderDraft } from '@/app/actions/order-drafts';
 import { getPaymentMethodLabel, normalizePaymentMethod, roundCurrency } from '@/lib/customer-payments';
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import type { OrderDraft, OrderEditorOptions, OrderKind } from '@/lib/order-draft';
@@ -16,6 +16,9 @@ const secondaryClass = 'inline-flex min-h-11 items-center justify-center gap-2 r
 const primaryClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-orange-700 px-4 text-sm font-bold text-white hover:bg-orange-800 disabled:opacity-50';
 
 const messages: Record<string, [string, string]> = {
+  invoice_edit_in_progress: ['فيه مسودة تعديل للفاتورة دي. افتح المسودة عشان تكمل أو تلغي.', 'This invoice has an open edit draft. Open the draft to finish or cancel it.'],
+  cancel_payment_history: ['تعذّر عكس رصيد الفاتورة بأمان. راجع دفعات العميل ورصيده قبل الإلغاء.', 'This invoice balance cannot be reversed safely. Review the customer’s payments and balance before cancelling.'],
+  cancel_payment_acknowledgement: ['أكّد مسؤوليتك عن رد المبلغ المقبوض قبل الإلغاء.', 'Confirm how you will handle the payment already received.'],
   forbidden: ['ليست لديك صلاحية تعديل هذا الأوردر.', 'You do not have permission to edit this order.'],
   invalid_order: ['راجع الأصناف والكميات والأسعار والمبلغ المدفوع.', 'Check the products, quantities, prices and amount paid.'],
   insufficient_stock: ['الكمية المتاحة في المخزن لا تكفي لتنفيذ الحركة.', 'There is insufficient stock for this change.'],
@@ -42,6 +45,7 @@ function invalidateOrderLists() {
     MOBILE_CACHE_TAGS.INVENTORY, MOBILE_CACHE_TAGS.PRODUCTS, MOBILE_CACHE_TAGS.DEBTS,
     MOBILE_CACHE_TAGS.DASHBOARD, MOBILE_CACHE_TAGS.ANALYTICS, MOBILE_CACHE_TAGS.PROFITS,
     MOBILE_CACHE_TAGS.SALES, MOBILE_CACHE_TAGS.INCOMING, MOBILE_CACHE_TAGS.LOGS,
+    MOBILE_CACHE_TAGS.STOCKTAKE, MOBILE_CACHE_TAGS.MOVEMENTS, MOBILE_CACHE_TAGS.STAFF,
   ]);
 }
 
@@ -67,8 +71,8 @@ export function EditReceiptButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-type OrderChange = 'begin' | 'save' | 'discard' | 'correct';
-type OrderEditMode = 'choose' | 'correct' | 'withdraw';
+type OrderChange = 'begin' | 'save' | 'discard' | 'correct' | 'cancel';
+type OrderEditMode = 'choose' | 'correct' | 'withdraw' | 'cancel';
 
 type Selection = { id: string; resume?: boolean };
 type DraftList = Awaited<ReturnType<typeof listOrderDrafts>>;
@@ -105,6 +109,7 @@ export function OrderEditing({ kind, supplierId, orderId, onClose, onChanged }: 
     }
     invalidateOrderLists();
     if (stage === 'save') setStatus(isAr ? 'تم حفظ الأوردر الجديد.' : 'The new order was saved.');
+    if (stage === 'cancel') setStatus(isAr ? 'تم إلغاء فاتورة البيع.' : 'Sale invoice cancelled.');
     if (stage === 'discard') setStatus(isAr ? 'تم إلغاء الأوردر نهائيًا.' : 'The order was cancelled.');
     const [updated] = await Promise.allSettled([listOrderDrafts(kind, supplierId), Promise.resolve().then(onChanged)]);
     if (updated.status === 'fulfilled') {
@@ -255,7 +260,9 @@ function OrderDialog({ kind, selection, onClose, onChanged }: {
     }
   }
 
-  const confirmTitle = isSale
+  const confirmTitle = editMode === 'cancel'
+    ? (isAr ? 'إلغاء فاتورة البيع' : 'Cancel sale invoice')
+    : isSale
     ? (isAr ? 'تعديل فاتورة البيع' : 'Edit sale invoice')
     : (isAr ? 'تعديل توريد المورد' : 'Edit supplier receipt');
 
@@ -305,6 +312,19 @@ function OrderDialog({ kind, selection, onClose, onChanged }: {
           onBack={() => setEditMode('choose')}
           onSaved={async () => {
             await onChanged('correct');
+            onClose();
+          }}
+        />
+      )}
+      {editMode === 'cancel' && (
+        <SaleCancellation
+          invoiceId={selection.id}
+          locale={locale}
+          working={working}
+          onWorking={setWorking}
+          onBack={() => setEditMode('choose')}
+          onCancelled={async () => {
+            await onChanged('cancel', selection.id);
             onClose();
           }}
         />
@@ -635,6 +655,82 @@ function OrderEditChoice({ kind, isAr, onChoose }: { kind: OrderKind; isAr: bool
           {copy.withdrawHint}
         </span>
       </button>
+      {sale && (
+        <button type="button" onClick={() => onChoose('cancel')} className="rounded-xl border border-red-300 p-4 text-start text-red-800 hover:bg-red-50 sm:col-span-2 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/60">
+          <strong className="block">{isAr ? 'إلغاء الفاتورة' : 'Cancel invoice'}</strong>
+          <span className="mt-1 block text-sm">{isAr ? 'إلغاء نهائي يرجّع الأصناف للمخزن ويعكس رصيد الفاتورة.' : 'Permanently cancel the invoice, return the items to stock, and reverse its balance.'}</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+function SaleCancellation({ invoiceId, locale, working, onWorking, onBack, onCancelled }: {
+  invoiceId: string;
+  locale: string;
+  working: boolean;
+  onWorking: (working: boolean) => void;
+  onBack: () => void;
+  onCancelled: () => Promise<void>;
+}) {
+  const isAr = locale === 'ar';
+  const [quote, setQuote] = useState<{ version: string; totalAmount: number; amountPaid: number } | null>(null);
+  const [error, setError] = useState('');
+  const [paymentAcknowledged, setPaymentAcknowledged] = useState(false);
+  const saving = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    void cancelSaleInvoice(invoiceId).then((result) => {
+      if (!active) return;
+      if ('version' in result) setQuote(result);
+      else setError('error' in result ? result.error : 'save_failed');
+    }).catch(() => { if (active) setError('save_failed'); });
+    return () => { active = false; };
+  }, [invoiceId]);
+
+  async function confirm() {
+    if (!quote || saving.current) return;
+    saving.current = true;
+    onWorking(true);
+    setError('');
+    try {
+      const result = await cancelSaleInvoice(invoiceId, { version: quote.version, paymentAcknowledged });
+      if ('error' in result) setError(result.error);
+      else if ('id' in result) await onCancelled();
+      else setError('save_failed');
+    } catch {
+      setError('save_failed');
+    } finally {
+      saving.current = false;
+      onWorking(false);
+    }
+  }
+
+  return (
+    <div className="min-h-0 space-y-4 overflow-y-auto p-4">
+      <p className="text-sm">{isAr ? 'بعد التأكيد، الأصناف ترجع لمكان البيع، ومستحق الفاتورة يتشال من رصيد العميل. الإلغاء نهائي.' : 'Confirmation returns the items to their original stock location and removes this invoice’s debt from the customer balance. This is permanent.'}</p>
+      {!quote && !error && <p role="status" className="text-sm">{isAr ? 'جاري مراجعة الفاتورة…' : 'Checking the invoice…'}</p>}
+      {quote && (
+        <dl className="flex flex-wrap gap-4 rounded-xl border border-neutral-200 p-3 text-sm dark:border-neutral-800">
+          <div><dt>{isAr ? 'إجمالي الفاتورة' : 'Invoice total'}</dt><dd className="font-bold">{money(quote.totalAmount, locale)}</dd></div>
+          <div><dt>{isAr ? 'المبلغ المقبوض' : 'Payment received'}</dt><dd className="font-bold">{money(quote.amountPaid, locale)}</dd></div>
+        </dl>
+      )}
+      {quote && quote.amountPaid > 0 && (
+        <label className="flex min-h-11 items-center gap-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/60 dark:text-amber-100">
+          <input type="checkbox" checked={paymentAcknowledged} disabled={working} onChange={(event) => setPaymentAcknowledged(event.target.checked)} />
+          <span>{isAr ? 'أؤكد إلغاء القيد وسأتولى رد المبلغ المقبوض للعميل خارج النظام.' : 'I confirm that I’ll handle returning the payment to the customer outside the app.'}</span>
+        </label>
+      )}
+      {error && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{(messages[error] ?? messages.save_failed)[isAr ? 0 : 1]}</p>}
+      <div className="grid gap-2 sm:flex sm:justify-end">
+        <button type="button" className={secondaryClass} disabled={working} onClick={onBack}>{isAr ? 'رجوع' : 'Go back'}</button>
+        <button type="button" onClick={() => void confirm()} disabled={working || !quote || error === 'invoice_changed' || (quote.amountPaid > 0 && !paymentAcknowledged)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-red-700 px-4 text-sm font-bold text-white hover:bg-red-800 disabled:opacity-50">
+          {working && <Loader2 size={16} className="animate-spin" aria-hidden />}
+          {isAr ? 'تأكيد إلغاء الفاتورة' : 'Confirm cancellation'}
+        </button>
+      </div>
     </div>
   );
 }
