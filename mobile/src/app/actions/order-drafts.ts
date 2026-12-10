@@ -1,0 +1,91 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import getPrisma from '@/lib/prisma';
+import { appCache, CACHE_TAGS } from '@/lib/cache';
+import { getDefaultPermissions } from '@/lib/permissions';
+import { saleDraftSchema, supplierDraftSchema, type OrderKind, type OrderDraft } from '@/lib/order-draft';
+import { runOrderRpc } from '@/lib/order-rpc';
+import { getCurrentUser } from './permissions';
+
+async function getDraftActor(kind: OrderKind) {
+  const session = await getCurrentUser();
+  if (!session) return null;
+  const actor = await getPrisma().user.findUnique({
+    where: { id: session.id },
+    select: { id: true, role: true, permissions: true },
+  });
+  const permission = kind === 'sale' ? 'invoices' : 'movements';
+  if (!actor || actor.role === 'READ_ONLY') return null;
+  const permissions = actor.permissions?.length ? actor.permissions : getDefaultPermissions(actor.role);
+  return actor.role === 'ROOT' || permissions.includes(permission) ? actor.id : null;
+}
+
+export async function listOrderDrafts(kind: OrderKind, supplierId?: string) {
+  const actor = await getDraftActor(kind);
+  if (!actor) return [];
+  const prefix = `order-draft:${kind}:`;
+  const rows = await getPrisma().auditLog.findMany({
+    where: { action: 'ORDER_EDIT_DRAFT', id: { startsWith: prefix } },
+    select: { id: true, reason: true },
+    orderBy: { timestamp: 'desc' },
+  });
+  return rows.flatMap((row) => {
+    if (!row.reason) return [];
+    const original: OrderDraft & { supplierId?: string } = JSON.parse(row.reason);
+    if (supplierId && supplierId !== original.supplierId) return [];
+    return [{
+      id: row.id.slice(prefix.length),
+      date: original.supplyDate ?? original.date,
+      name: original.name,
+      totalAmount: original.totalAmount,
+    }];
+  });
+}
+
+export async function manageOrderDraft(
+  kind: OrderKind,
+  id: string,
+  operation: 'begin' | 'read' | 'save' | 'discard',
+  input?: unknown,
+): Promise<{ error: string } | { original: OrderDraft } | { id: string }> {
+  if (!['sale', 'supplier'].includes(kind) || typeof id !== 'string' || !id || id.length > 150) {
+    return { error: 'invalid_order' };
+  }
+  try {
+    const actor = await getDraftActor(kind);
+    if (!actor) return { error: 'forbidden' };
+    const schema = kind === 'sale' ? saleDraftSchema : supplierDraftSchema;
+    const payload = operation === 'save' ? schema.safeParse(input) : null;
+    if (payload && !payload.success) return { error: 'invalid_order' };
+    const result = await runOrderRpc<{ original: OrderDraft } | { id: string }>({
+      p_actor: actor, p_kind: kind, p_id: id, p_operation: operation, p_payload: payload?.data ?? null,
+    });
+    if (!('error' in result) && operation !== 'read') {
+      appCache.invalidateTags([
+        CACHE_TAGS.PRODUCTS, CACHE_TAGS.INVENTORY, CACHE_TAGS.INVOICES, CACHE_TAGS.CUSTOMERS,
+        CACHE_TAGS.TRANSACTIONS, CACHE_TAGS.DASHBOARD, CACHE_TAGS.DEBTS, CACHE_TAGS.AUDIT, CACHE_TAGS.LOCATIONS,
+      ]);
+      revalidatePath('/[locale]', 'layout');
+    }
+    return result;
+  } catch (error) {
+    console.error('Order draft operation failed', error);
+    return { error: 'save_failed' };
+  }
+}
+
+export async function getOrderEditorOptions(kind: OrderKind) {
+  if (!(await getDraftActor(kind))) throw new Error('Forbidden');
+  const prisma = getPrisma();
+  const [products, locations] = await Promise.all([
+    prisma.product.findMany({
+      select: { id: true, name: true, sku: true, baseSellingPrice: true },
+      orderBy: { name: 'asc' },
+    }),
+    kind === 'supplier'
+      ? prisma.location.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } })
+      : [],
+  ]);
+  return { products: products.map((product) => ({ ...product, baseSellingPrice: Number(product.baseSellingPrice) })), locations };
+}

@@ -16,13 +16,13 @@ import {
   AlertTriangle,
   PackageCheck,
   XCircle,
-  Trash2,
   Calendar,
   RotateCw,
   X,
 } from 'lucide-react';
 import clsx from 'clsx';
-import { getInvoices, updateInvoice } from '@/app/actions/invoices';
+import { getInvoices } from '@/app/actions/invoices';
+import { OrderEditing } from '@/components/orders/OrderEditing';
 import { createRefund, getRefunds } from '@/app/actions/refunds';
 import { getProducts } from '@/app/actions/sales';
 import {
@@ -87,14 +87,6 @@ interface CatalogProduct {
   name: string;
   sku: string;
   baseSellingPrice: number;
-}
-
-interface EditInvoiceLine {
-  id: string;
-  productId: string;
-  name: string;
-  quantity: number;
-  unitPrice: number;
 }
 
 function escapeHtml(value: string) {
@@ -945,345 +937,6 @@ function RefundProcessSheet({
   );
 }
 
-function EditInvoiceMetaFields({
-  fields,
-  isAr,
-  onFieldChange,
-}: {
-  fields: {
-    customerName: string;
-    customerPhone: string;
-    customerAddress: string;
-    date: string;
-    paymentMethod: PaymentMethodType;
-    previousBalance: string;
-    amountPaid: string;
-  };
-  isAr: boolean;
-  onFieldChange: (k: string, v: string) => void;
-}) {
-  return (
-    <>
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="space-y-1">
-          <label htmlFor="edit-inv-name" className="text-xs font-bold text-neutral-500">
-            {isAr ? 'اسم العميل' : 'Customer Name'}
-          </label>
-          <input
-            id="edit-inv-name"
-            type="text"
-            value={fields.customerName}
-            onChange={(e) => onFieldChange('customerName', e.target.value)}
-            className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
-          />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor="edit-inv-date" className="text-xs font-bold text-neutral-500">
-            {isAr ? 'تاريخ الفاتورة' : 'Invoice Date'}
-          </label>
-          <input
-            id="edit-inv-date"
-            type="date"
-            value={fields.date}
-            onChange={(e) => onFieldChange('date', e.target.value)}
-            className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-xs"
-          />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="space-y-1">
-          <label htmlFor="edit-inv-phone" className="text-xs font-bold text-neutral-500">
-            {isAr ? 'الهاتف' : 'Phone'}
-          </label>
-          <input
-            id="edit-inv-phone"
-            type="tel"
-            dir="ltr"
-            value={fields.customerPhone}
-            onChange={(e) => onFieldChange('customerPhone', e.target.value)}
-            className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
-          />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor="edit-inv-method" className="text-xs font-bold text-neutral-500">
-            {isAr ? 'طريقة الدفع' : 'Payment Method'}
-          </label>
-          <select
-            id="edit-inv-method"
-            value={fields.paymentMethod}
-            onChange={(e) => onFieldChange('paymentMethod', e.target.value)}
-            className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
-          >
-            <option value="CASH">{isAr ? 'كاش' : 'Cash'}</option>
-            <option value="INSTAPAY">{isAr ? 'إنستاباي' : 'InstaPay'}</option>
-            <option value="CREDIT">{isAr ? 'آجل' : 'Credit'}</option>
-          </select>
-        </div>
-      </div>
-
-      <div className="space-y-1">
-        <label htmlFor="edit-inv-addr" className="text-xs font-bold text-neutral-500">
-          {isAr ? 'العنوان' : 'Address'}
-        </label>
-        <input
-          id="edit-inv-addr"
-          type="text"
-          value={fields.customerAddress}
-          onChange={(e) => onFieldChange('customerAddress', e.target.value)}
-          className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="space-y-1">
-          <label htmlFor="edit-inv-prev" className="text-xs font-bold text-neutral-500">
-            {isAr ? 'الرصيد السابق' : 'Previous Balance'}
-          </label>
-          <input
-            id="edit-inv-prev"
-            type="number"
-            value={fields.previousBalance}
-            onChange={(e) => onFieldChange('previousBalance', e.target.value)}
-            className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm font-bold m3-num"
-          />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor="edit-inv-paid" className="text-xs font-bold text-neutral-500">
-            {isAr ? 'المبلغ المدفوع' : 'Amount Paid'}
-          </label>
-          <input
-            id="edit-inv-paid"
-            type="number"
-            min={0}
-            value={fields.amountPaid}
-            onChange={(e) => onFieldChange('amountPaid', e.target.value)}
-            className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm font-bold m3-num"
-          />
-        </div>
-      </div>
-    </>
-  );
-}
-
-function EditInvoiceItemsSection({
-  editItems,
-  catalog,
-  loadingCatalog,
-  editAddProductId,
-  isAr,
-  locale,
-  onSelectAddProduct,
-  onAddEditItem,
-  onUpdateItem,
-  onRemoveItem,
-}: {
-  editItems: EditInvoiceLine[];
-  catalog: CatalogProduct[];
-  loadingCatalog: boolean;
-  editAddProductId: string;
-  isAr: boolean;
-  locale: string;
-  onSelectAddProduct: (id: string) => void;
-  onAddEditItem: () => void;
-  onUpdateItem: (id: string, updater: (x: EditInvoiceLine) => EditInvoiceLine) => void;
-  onRemoveItem: (id: string) => void;
-}) {
-  return (
-    <div className="space-y-2.5 pt-2 border-t border-neutral-200 dark:border-neutral-800">
-      <h3 className="text-xs font-bold text-neutral-500">
-        {isAr ? 'أصناف الفاتورة' : 'Invoice Line Items'} ({editItems.length})
-      </h3>
-
-      <div className="flex gap-2">
-        {loadingCatalog ? (
-          <div className="flex-1 h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800" />
-        ) : (
-          <select
-            value={editAddProductId}
-            onChange={(e) => onSelectAddProduct(e.target.value)}
-            aria-label={isAr ? 'إضافة صنف للفاتورة' : 'Add product to invoice'}
-            className="flex-1 h-10 px-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-xs"
-          >
-            {catalog.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name} ({formatEgp(p.baseSellingPrice, locale)})
-              </option>
-            ))}
-          </select>
-        )}
-        <button
-          type="button"
-          onClick={onAddEditItem}
-          className="min-h-[40px] px-3.5 rounded-xl bg-[#EA580C] text-white text-xs font-bold flex items-center gap-1 shrink-0"
-        >
-          <Plus size={14} />
-          <span>{isAr ? 'إضافة صنف' : 'Add'}</span>
-        </button>
-      </div>
-
-      <div className="space-y-2">
-        {editItems.map((line) => (
-          <div
-            key={line.id}
-            className="p-3 rounded-2xl border border-neutral-200 dark:border-neutral-800 space-y-2"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-bold truncate">{line.name}</p>
-              <button
-                type="button"
-                onClick={() => onRemoveItem(line.id)}
-                aria-label={`Remove ${line.name}`}
-                className="w-8 h-8 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center shrink-0"
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onUpdateItem(line.id, (x) => ({ ...x, quantity: Math.max(1, x.quantity - 1) }))
-                  }
-                  className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center"
-                >
-                  <Minus size={14} />
-                </button>
-                <span className="w-8 text-center text-xs font-extrabold m3-num">
-                  {line.quantity}
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onUpdateItem(line.id, (x) => ({ ...x, quantity: x.quantity + 1 }))
-                  }
-                  className="w-9 h-9 rounded-xl bg-[#EA580C] text-white flex items-center justify-center"
-                >
-                  <Plus size={14} />
-                </button>
-              </div>
-              <input
-                type="number"
-                min={0}
-                step="0.5"
-                aria-label={isAr ? `سعر ${line.name}` : `Price for ${line.name}`}
-                value={line.unitPrice}
-                onChange={(e) =>
-                  onUpdateItem(line.id, (x) => ({
-                    ...x,
-                    unitPrice: Math.max(0, Number(e.target.value) || 0),
-                  }))
-                }
-                className="h-9 px-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-xs font-bold text-center m3-num"
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function EditInvoiceSheet({
-  open,
-  invoiceId,
-  fields,
-  editItems,
-  catalog,
-  loadingCatalog,
-  editAddProductId,
-  editComputedTotal,
-  editComputedBalance,
-  savingEdit,
-  isAr,
-  locale,
-  onClose,
-  onFieldChange,
-  onSelectAddProduct,
-  onAddEditItem,
-  onUpdateItem,
-  onRemoveItem,
-  onSave,
-}: {
-  open: boolean;
-  invoiceId: string | undefined;
-  fields: {
-    customerName: string;
-    customerPhone: string;
-    customerAddress: string;
-    date: string;
-    paymentMethod: PaymentMethodType;
-    previousBalance: string;
-    amountPaid: string;
-  };
-  editItems: EditInvoiceLine[];
-  catalog: CatalogProduct[];
-  loadingCatalog: boolean;
-  editAddProductId: string;
-  editComputedTotal: number;
-  editComputedBalance: number;
-  savingEdit: boolean;
-  isAr: boolean;
-  locale: string;
-  onClose: () => void;
-  onFieldChange: (k: string, v: string) => void;
-  onSelectAddProduct: (id: string) => void;
-  onAddEditItem: () => void;
-  onUpdateItem: (id: string, updater: (x: EditInvoiceLine) => EditInvoiceLine) => void;
-  onRemoveItem: (id: string) => void;
-  onSave: () => void;
-}) {
-  const saveLabel = isAr ? 'حفظ تعديلات الفاتورة والمخزون' : 'Save Invoice & Stock Changes';
-  return (
-    <BottomSheet
-      open={open}
-      onClose={onClose}
-      title={isAr ? 'تعديل الفاتورة بالكامل' : 'Full Invoice Editor'}
-      subtitle={invoiceId ? `#${invoiceId.slice(0, 8).toUpperCase()}` : undefined}
-      footer={
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-neutral-500">
-              {isAr ? 'الإجمالي الجديد:' : 'New Total:'}{' '}
-              <strong className="text-neutral-900 dark:text-neutral-100 m3-num">
-                {formatEgp(editComputedTotal, locale)}
-              </strong>
-            </span>
-            <span className="font-extrabold text-red-600 dark:text-red-400 m3-num">
-              {isAr ? 'المتبقي:' : 'Due:'} {formatEgp(editComputedBalance, locale)}
-            </span>
-          </div>
-          <button
-            type="button"
-            disabled={savingEdit || editItems.length === 0}
-            onClick={onSave}
-            className="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-50"
-          >
-            {savingEdit ? <Loader2 size={18} className="animate-spin" /> : saveLabel}
-          </button>
-        </div>
-      }
-    >
-      <div className="space-y-4">
-        <EditInvoiceMetaFields fields={fields} isAr={isAr} onFieldChange={onFieldChange} />
-        <EditInvoiceItemsSection
-          editItems={editItems}
-          catalog={catalog}
-          loadingCatalog={loadingCatalog}
-          editAddProductId={editAddProductId}
-          isAr={isAr}
-          locale={locale}
-          onSelectAddProduct={onSelectAddProduct}
-          onAddEditItem={onAddEditItem}
-          onUpdateItem={onUpdateItem}
-          onRemoveItem={onRemoveItem}
-        />
-      </div>
-    </BottomSheet>
-  );
-}
-
 function InvoicesRefundsTabSwitch({
   activeTab,
   invoicesCount,
@@ -1391,16 +1044,6 @@ function InvoicesSearchHeader({
   );
 }
 
-const INITIAL_EDIT_FIELDS = {
-  customerName: '',
-  customerPhone: '',
-  customerAddress: '',
-  date: '',
-  paymentMethod: 'CASH' as PaymentMethodType,
-  previousBalance: '0',
-  amountPaid: '0',
-};
-
 export default function MobileInvoicesAndRefundsPage() {
   const locale = useLocale();
   const isAr = locale === 'ar';
@@ -1431,11 +1074,7 @@ export default function MobileInvoicesAndRefundsPage() {
   const [visibleCount, setVisibleCount] = useState(40);
 
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRecord | null>(null);
-  const [editOpen, setEditOpen] = useState(false);
-  const [editFields, setEditFields] = useState(INITIAL_EDIT_FIELDS);
-  const [editItems, setEditItems] = useState<EditInvoiceLine[]>([]);
-  const [editAddProductId, setEditAddProductId] = useState('');
-  const [savingEdit, setSavingEdit] = useState(false);
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
 
   const [refundOpen, setRefundOpen] = useState(false);
   const [refundInvoiceId, setRefundInvoiceId] = useState<string | undefined>(undefined);
@@ -1633,109 +1272,6 @@ export default function MobileInvoicesAndRefundsPage() {
     }
   };
 
-  const openEditSheet = async (inv: InvoiceRecord) => {
-    const d = new Date(inv.date);
-    setEditFields({
-      customerName: inv.customerName || '',
-      customerPhone: inv.customerPhone || '',
-      customerAddress: inv.customerAddress || '',
-      date: Number.isNaN(d.getTime()) ? '' : d.toISOString().split('T')[0],
-      paymentMethod: inv.paymentMethod,
-      previousBalance: String(inv.previousBalance || 0),
-      amountPaid: String(inv.amountPaid || 0),
-    });
-    setEditItems(
-      inv.items.map((it) => ({
-        id: it.id,
-        productId: it.productId,
-        name: it.product?.name || it.productId,
-        quantity: it.quantity,
-        unitPrice: it.unitPrice,
-      })),
-    );
-    setEditOpen(true);
-    const list = await ensureCatalogLoaded();
-    if (list[0]) setEditAddProductId(list[0].id);
-  };
-
-  const editComputedTotal = useMemo(
-    () => editItems.reduce((sum, it) => sum + it.quantity * it.unitPrice, 0),
-    [editItems],
-  );
-  const editComputedBalance = useMemo(
-    () =>
-      (Number(editFields.previousBalance) || 0) +
-      editComputedTotal -
-      (Number(editFields.amountPaid) || 0),
-    [editFields.previousBalance, editComputedTotal, editFields.amountPaid],
-  );
-
-  const handleAddEditItem = () => {
-    const prod = catalog.find((p) => p.id === editAddProductId);
-    if (!prod) return;
-    setEditItems((prev) => [
-      ...prev,
-      {
-        id: `new-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        productId: prod.id,
-        name: prod.name,
-        quantity: 1,
-        unitPrice: prod.baseSellingPrice,
-      },
-    ]);
-  };
-
-  const handleSaveEdit = async () => {
-    if (!selectedInvoice || savingEdit) return;
-    if (editItems.length === 0) {
-      showToast(
-        isAr ? 'يجب أن تحتوي الفاتورة على صنف واحد على الأقل.' : 'Invoice needs at least one item.',
-        'error',
-      );
-      return;
-    }
-    setSavingEdit(true);
-    try {
-      const res = await updateInvoice(selectedInvoice.id, {
-        customerName: editFields.customerName.trim(),
-        customerPhone: editFields.customerPhone.trim(),
-        customerAddress: editFields.customerAddress.trim(),
-        date: editFields.date || undefined,
-        paymentMethod: editFields.paymentMethod,
-        previousBalance: Number(editFields.previousBalance) || 0,
-        amountPaid: Number(editFields.amountPaid) || 0,
-        items: editItems.map((it) => ({
-          id: it.id,
-          productId: it.productId,
-          quantity: Math.max(1, it.quantity),
-          unitPrice: Math.max(0, it.unitPrice),
-        })),
-      });
-      if (!res.success) {
-        showToast(res.error || (isAr ? 'تعذر تحديث الفاتورة.' : 'Update failed.'), 'error');
-        return;
-      }
-
-      mobileCache.invalidateTags([
-        MOBILE_CACHE_TAGS.INVOICES,
-        MOBILE_CACHE_TAGS.INVENTORY,
-        MOBILE_CACHE_TAGS.PRODUCTS,
-        MOBILE_CACHE_TAGS.SALES,
-        MOBILE_CACHE_TAGS.CUSTOMERS,
-        MOBILE_CACHE_TAGS.DEBTS,
-        MOBILE_CACHE_TAGS.DASHBOARD,
-        MOBILE_CACHE_TAGS.ANALYTICS,
-        MOBILE_CACHE_TAGS.PROFITS,
-      ]);
-
-      setEditOpen(false);
-      setSelectedInvoice(null);
-      showToast(isAr ? 'تم تحديث الفاتورة والأصناف بنجاح.' : 'Invoice & items updated.', 'success');
-      await refreshData();
-    } finally {
-      setSavingEdit(false);
-    }
-  };
 
   return (
     <div className="space-y-4">
@@ -1760,6 +1296,8 @@ export default function MobileInvoicesAndRefundsPage() {
         onToggleDateFilter={() => setShowDateFilter((v) => !v)}
         onRefresh={() => void refreshData()}
       />
+
+      <OrderEditing kind="sale" orderId={editingOrderId} onClose={() => setEditingOrderId(null)} onChanged={refreshData} />
 
       {activeTab === 'invoices' ? (
         <InvoicesTabView
@@ -1811,7 +1349,10 @@ export default function MobileInvoicesAndRefundsPage() {
         locale={locale}
         onClose={() => setSelectedInvoice(null)}
         onOpenRefund={openInvoiceRefundSheet}
-        onOpenEdit={(inv) => void openEditSheet(inv)}
+        onOpenEdit={(inv) => {
+          setSelectedInvoice(null);
+          setEditingOrderId(inv.id);
+        }}
       />
 
       <RefundProcessSheet
@@ -1836,29 +1377,6 @@ export default function MobileInvoicesAndRefundsPage() {
         onSubmit={() => void handleSubmitRefund()}
       />
 
-      <EditInvoiceSheet
-        open={editOpen}
-        invoiceId={selectedInvoice?.id}
-        fields={editFields}
-        editItems={editItems}
-        catalog={catalog}
-        loadingCatalog={loadingCatalog}
-        editAddProductId={editAddProductId}
-        editComputedTotal={editComputedTotal}
-        editComputedBalance={editComputedBalance}
-        savingEdit={savingEdit}
-        isAr={isAr}
-        locale={locale}
-        onClose={() => setEditOpen(false)}
-        onFieldChange={(k, v) => setEditFields((prev) => ({ ...prev, [k]: v }))}
-        onSelectAddProduct={setEditAddProductId}
-        onAddEditItem={handleAddEditItem}
-        onUpdateItem={(id, updater) =>
-          setEditItems((prev) => prev.map((x) => (x.id === id ? updater(x) : x)))
-        }
-        onRemoveItem={(id) => setEditItems((prev) => prev.filter((x) => x.id !== id))}
-        onSave={() => void handleSaveEdit()}
-      />
     </div>
   );
 }

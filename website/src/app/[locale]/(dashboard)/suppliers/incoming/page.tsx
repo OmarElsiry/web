@@ -7,6 +7,7 @@ import { getSupplierReceiptHistory, getSuppliersOverview, type SupplierOverviewI
 import { SupplierPayablesLink } from '@/components/suppliers/SupplierPaymentActions';
 import { RecordSupplyModal } from '@/components/suppliers/SupplierModals';
 import { useSupplierResource } from '@/components/suppliers/useSupplierResource';
+import { EditReceiptButton, OrderEditing } from '@/components/orders/OrderEditing';
 import { Link } from '@/i18n/routing';
 
 export default function SupplierReceiptsPage() {
@@ -14,6 +15,7 @@ export default function SupplierReceiptsPage() {
   const isAr = locale === 'ar';
   const { data: receipts, loadError, refresh } = useSupplierResource(getSupplierReceiptHistory);
   const [receiptSuppliers, setReceiptSuppliers] = useState<SupplierOverviewItem[] | null>(null);
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [openingReceipt, setOpeningReceipt] = useState(false);
   const [openError, setOpenError] = useState(false);
   const money = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EGP' });
@@ -61,6 +63,7 @@ export default function SupplierReceiptsPage() {
           }}
         />
       )}
+      <OrderEditing kind="supplier" orderId={editingOrderId} onClose={() => setEditingOrderId(null)} onChanged={refresh} />
       {loadError && (
         <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm">
           {isAr ? 'تعذر تحميل التوريدات.' : 'Could not load supplier receipts.'}{' '}
@@ -72,8 +75,8 @@ export default function SupplierReceiptsPage() {
       {Boolean(receipts?.length) && (
         <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
           {receipts?.map((receipt) => (
-            <li key={receipt.id}>
-              <Link href={`/suppliers/${encodeURIComponent(receipt.supplierId)}`} className="flex flex-wrap items-start justify-between gap-3 rounded-xl px-4 py-3 text-sm hover:bg-secondary/60">
+            <li key={receipt.id} className="flex flex-wrap items-center gap-1 pe-3">
+              <Link href={`/suppliers/${encodeURIComponent(receipt.supplierId)}`} className="flex min-w-[14rem] flex-1 flex-wrap items-start justify-between gap-3 rounded-xl px-4 py-3 text-sm hover:bg-secondary/60">
                 <span className="min-w-0">
                   <span className="block break-words font-bold">{receipt.supplierName}</span>
                   <span className="block text-xs text-muted-foreground">
@@ -87,6 +90,7 @@ export default function SupplierReceiptsPage() {
                   <span className="text-xs text-muted-foreground">{isAr ? 'مدفوع عند الاستلام' : 'Paid at receipt'} {money.format(receipt.amountPaid)}</span>
                 </span>
               </Link>
+              <div className="ms-4 pb-2 sm:ms-0 sm:pb-0"><EditReceiptButton onClick={() => setEditingOrderId(receipt.id)} /></div>
             </li>
           ))}
         </ul>

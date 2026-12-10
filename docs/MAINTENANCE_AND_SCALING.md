@@ -33,6 +33,8 @@ Two idempotent, zero-downtime SQL migrations are included in `/supabase/migratio
 
 Before deploying supplier receipt or payment changes, apply [004_supplier_ledger_transactions.sql](../supabase/migrations/004_supplier_ledger_transactions.sql) and [005_supplier_full_payment_confirmation.sql](../supabase/migrations/005_supplier_full_payment_confirmation.sql) in order to the shared Supabase database as the database owner. Both apps call its function to record the ledger entry, update the balance, and apply any linked inventory receipt in one transaction. The migrations preserve existing supplier balances and history. The second migration verifies the amount shown to the operator under the same row lock used to record a full settlement. In HTTPS mode, the server needs a service-role key to call the function.
 
+Before deploying order editing, apply [008_order_edit_drafts.sql](../supabase/migrations/008_order_edit_drafts.sql) after migration 007. It installs transactional functions for sales, order drafts, and customer payments on the shared database. Apply the migration as the database owner before deploying either app. The regression test [order_edit_drafts.sql](../supabase/tests/order_edit_drafts.sql) is for a disposable local database.
+
 ---
 
 ## 3. Server-Side LRU Caching & Mutation Invalidation

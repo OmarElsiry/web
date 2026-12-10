@@ -4,10 +4,9 @@ import getPrisma from '@/lib/prisma';
 import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
 import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/app/actions/permissions';
+import { runOrderRpc } from '@/lib/order-rpc';
 import {
-    buildPaymentAuditDetails,
     extractCustomerPaymentsFromAuditLogs,
-    serializePaymentMetadata,
     validateCustomerPayment,
     type CustomerPaymentRecord,
     type PaymentMethod,
@@ -279,81 +278,35 @@ export async function recordCustomerPayment(input: {
     const prisma = getPrisma();
 
     try {
-        const result = await prisma.$transaction(async (tx) => {
-            const customer = await tx.customer.findUnique({
-                where: { id: input.customerId },
-            });
+        const customer = await prisma.customer.findUnique({ where: { id: input.customerId } });
+        if (!customer) return { success: false as const, error: 'Customer not found.' };
 
-            if (!customer) {
-                return { ok: false as const, error: 'Customer not found.' };
-            }
-
-            const validation = validateCustomerPayment({
-                currentBalance: Number(customer.balance) || 0,
-                amount: Number(input.amount),
-                method: input.method,
-                notes: input.notes,
-            });
-
-            if (!validation.valid) {
-                return { ok: false as const, error: validation.errorAr };
-            }
-
-            await tx.customer.update({
-                where: { id: customer.id },
-                data: { balance: validation.remainingBalance },
-            });
-
-            // Resolve a valid public.User row for FK integrity on AuditLog
-            let auditUserId: string | undefined;
-            const localUser = await tx.user.findUnique({ where: { id: currentUser.id } });
-            if (localUser) {
-                auditUserId = localUser.id;
-            } else {
-                const fallbackAdmin = await tx.user.findFirst({ where: { role: 'ROOT' } });
-                auditUserId = fallbackAdmin?.id;
-            }
-
-            const metadata = {
-                kind: 'CUSTOMER_PAYMENT' as const,
-                customerId: customer.id,
-                customerName: customer.name,
-                amount: validation.normalizedAmount,
-                previousBalance: validation.previousBalance,
-                remainingBalance: validation.remainingBalance,
-                method: validation.method,
-                notes: validation.notes,
-            };
-
-            if (auditUserId) {
-                await tx.auditLog.create({
-                    data: {
-                        action: 'CUSTOMER_PAYMENT',
-                        details: buildPaymentAuditDetails(metadata),
-                        reason: serializePaymentMetadata(metadata),
-                        userId: auditUserId,
-                        status: true,
-                    },
-                });
-            }
-
-            return {
-                ok: true as const,
-                payment: {
-                    customerId: customer.id,
-                    customerName: customer.name,
-                    previousBalance: validation.previousBalance,
-                    amountPaid: validation.normalizedAmount,
-                    remainingBalance: validation.remainingBalance,
-                    method: validation.method,
-                    notes: validation.notes,
-                    isFullSettlement: validation.isFullSettlement,
-                },
-            };
+        const validation = validateCustomerPayment({
+            currentBalance: Number(customer.balance),
+            amount: Number(input.amount),
+            method: input.method,
+            notes: input.notes,
         });
+        if (!validation.valid) return { success: false as const, error: validation.errorAr };
 
-        if (!result.ok) {
-            return { success: false as const, error: result.error };
+        const result = await runOrderRpc<{
+            customerId: string; customerName: string; previousBalance: number; amountPaid: number;
+            remainingBalance: number; method: PaymentMethod; notes: string; isFullSettlement: boolean;
+        }>({
+            p_actor: currentUser.id,
+            p_payload: {
+                customerId: customer.id, amount: validation.normalizedAmount, previousBalance: validation.previousBalance,
+                method: validation.method, notes: validation.notes,
+            },
+            payment: true,
+        });
+        if ('error' in result) {
+            return {
+                success: false as const,
+                error: result.error === 'balance_changed'
+                    ? 'رصيد العميل اتغيّر. حدّث الرصيد وراجع الدفعة قبل التسجيل.'
+                    : 'تعذر تسجيل الدفعة. يرجى المحاولة مرة أخرى.',
+            };
         }
 
         appCache.invalidateTags([
@@ -368,7 +321,7 @@ export async function recordCustomerPayment(input: {
         revalidatePath('/dashboard');
         revalidatePath('/logs');
 
-        return { success: true as const, payment: result.payment };
+        return { success: true as const, payment: result };
     } catch (err) {
         console.error('Failed to record customer payment:', err);
         return {

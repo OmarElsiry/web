@@ -46,7 +46,8 @@ test('website startup preserves routing and cookies when Supabase renews a sessi
   assert.equal(startup.headers.get('location'), `${origin}/en`);
   assert.equal(startup.headers.get('cache-control'), 'private, no-store');
   const renewed = startup.cookies.get(cookieName);
-  assert.ok(renewed?.value.startsWith('base64-'));
+  assert.ok(renewed);
+  assert.ok(renewed.value.startsWith('base64-'));
   assert.notEqual(renewed.value, expired);
 
   const reload = await open('/', renewed.value);

@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import { getSupplierDetail } from '@/app/actions/suppliers';
+import { OrderEditing } from '@/components/orders/OrderEditing';
 import { SupplierDetail } from '@/components/suppliers/SupplierDetail';
 import { PaySupplierModal, RecordSupplyModal } from '@/components/suppliers/SupplierModals';
 import { Link } from '@/i18n/routing';
@@ -16,6 +17,7 @@ export default function SupplierPage() {
   const currency = isAr ? 'ج.م' : 'EGP';
   const load = useCallback(() => getSupplierDetail(supplierId), [supplierId]);
   const { data: detail, loadError, refresh } = useSupplierResource(load);
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [activeForm, setActiveForm] = useState<'supply' | 'payment' | null>(null);
   const suppliers = useMemo(() => detail ? [detail.supplier] : [], [detail]);
 
@@ -45,11 +47,13 @@ export default function SupplierPage() {
       )}
       {detail?.supplier.id === supplierId && (
         <>
+          <OrderEditing key={supplierId} kind="supplier" supplierId={supplierId} orderId={editingOrderId} onClose={() => setEditingOrderId(null)} onChanged={refresh} />
           <SupplierDetail
             detail={detail}
             isAr={isAr}
             locale={locale}
             currency={currency}
+            onEditReceipt={setEditingOrderId}
             onOpenSupply={() => setActiveForm('supply')}
             onOpenPayment={() => setActiveForm('payment')}
           />

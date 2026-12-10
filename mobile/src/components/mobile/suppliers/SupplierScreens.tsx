@@ -1,6 +1,7 @@
 'use client';
 
 import { type ReactNode, useState, useTransition } from 'react';
+import { EditReceiptButton, OrderEditing } from '@/components/orders/OrderEditing';
 import { useLocale } from 'next-intl';
 import { supplierCopy } from './supplier-copy';
 import { ChevronLeft, ChevronRight, CircleHelp, PackagePlus, Pencil, Plus, Search, Truck, Wallet } from 'lucide-react';
@@ -276,7 +277,7 @@ export function SupplierDirectory({ overview, payables = false }: { overview: Su
   );
 }
 
-function EntryCard({ entry, showSupplier = false }: { entry: SupplierLedgerEntry; showSupplier?: boolean }) {
+function EntryCard({ entry, showSupplier = false, onEdit }: { entry: SupplierLedgerEntry; showSupplier?: boolean; onEdit: () => void }) {
   const locale = useLocale();
   const isAr = locale === 'ar';
   const copy = supplierCopy(locale);
@@ -322,6 +323,7 @@ function EntryCard({ entry, showSupplier = false }: { entry: SupplierLedgerEntry
           <div><dt className="inline text-neutral-600 dark:text-neutral-300">{copy.balanceAfterEntry}</dt><dd className="inline font-bold">{formatEgp(entry.balanceAfter, locale)}</dd></div>
         )}
       </dl>
+      {receipt && <EditReceiptButton onClick={onEdit} />}
     </article>
   );
 }
@@ -337,6 +339,7 @@ export function SupplierReceipts({
   const copy = supplierCopy(locale);
   const router = useRouter();
   const [edit, setEdit] = useState<SupplierEdit | null>(null);
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [saved, setSaved] = useState(false);
   const search = query.trim().toLocaleLowerCase(locale);
@@ -346,6 +349,7 @@ export function SupplierReceipts({
     <div className="space-y-4">
       <h1 className="sr-only">{copy.incomingStock}</h1>
       <SupplierNav active="receipts" />
+      <OrderEditing kind="supplier" orderId={editingOrderId} onClose={() => setEditingOrderId(null)} onChanged={() => router.refresh()} />
       {saved && <SaveNotice text={copy.savedReceipt} />}
       {!overview || !receipts ? <LoadError /> : (
         <>
@@ -355,7 +359,7 @@ export function SupplierReceipts({
           <SearchField value={query} onChange={setQuery} label={copy.searchSuppliersOrGoods} />
           {filtered?.length ? (
             <div className="grid gap-2 sm:grid-cols-2">
-              {filtered.map((entry) => <EntryCard key={entry.entryId} entry={entry} showSupplier />)}
+              {filtered.map((entry) => <EntryCard key={entry.entryId} entry={entry} showSupplier onEdit={() => setEditingOrderId(entry.id)} />)}
             </div>
           ) : (
             <EmptyState>{search ? (copy.noMatchingReceipts) : (copy.noReceiptsRecordedYet)}</EmptyState>
@@ -386,6 +390,7 @@ export function SupplierStatement({ detail }: { detail: SupplierDetailPayload | 
   const router = useRouter();
   const [filter, setFilter] = useState<(typeof filters)[number]>('all');
   const [edit, setEdit] = useState<SupplierEdit | null>(null);
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [saved, setSaved] = useState('');
 
   if (!detail) {
@@ -442,6 +447,7 @@ export function SupplierStatement({ detail }: { detail: SupplierDetailPayload | 
       </div>
       <section className="space-y-2" aria-labelledby="supplier-history">
         <h2 id="supplier-history" className="text-base font-bold">{copy.statement}</h2>
+        <OrderEditing key={supplier.id} kind="supplier" supplierId={supplier.id} orderId={editingOrderId} onClose={() => setEditingOrderId(null)} onChanged={() => router.refresh()} />
         <div className="flex flex-wrap gap-2">
           {filters.map((value) => (
             <button
@@ -457,7 +463,7 @@ export function SupplierStatement({ detail }: { detail: SupplierDetailPayload | 
         </div>
         {filtered.length ? (
           <div className="grid gap-2 sm:grid-cols-2">
-            {filtered.map((entry) => <EntryCard key={entry.entryId} entry={entry} />)}
+            {filtered.map((entry) => <EntryCard key={entry.entryId} entry={entry} onEdit={() => setEditingOrderId(entry.id)} />)}
           </div>
         ) : (
           <EmptyState>{copy.noEntriesToShow}</EmptyState>

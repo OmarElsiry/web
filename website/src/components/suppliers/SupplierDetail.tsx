@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Clock,
 } from 'lucide-react';
+import { EditReceiptButton } from '@/components/orders/OrderEditing';
 import clsx from 'clsx';
 import type { SupplierDetailPayload, SupplierOverviewItem } from '@/app/actions/suppliers';
 import type { SupplierLedgerEntry } from '@/lib/supplier-ledger';
@@ -293,6 +294,7 @@ export function SupplierDetail({
   isAr,
   locale,
   currency,
+  onEditReceipt,
   onOpenSupply,
   onOpenPayment,
 }: {
@@ -300,6 +302,7 @@ export function SupplierDetail({
   isAr: boolean;
   locale: string;
   currency: string;
+  onEditReceipt: (id: string) => void;
   onOpenSupply: (supplier: SupplierOverviewItem) => void;
   onOpenPayment: (supplier: SupplierOverviewItem) => void;
 }) {
@@ -336,8 +339,9 @@ export function SupplierDetail({
         ) : (
           <ol className="space-y-2">
             {entries.map((entry) => (
-              <li key={entry.id}>
+              <li key={entry.id} className="space-y-1">
                 <LedgerEntryCard entry={entry} isAr={isAr} locale={locale} currency={currency} />
+                {entry.kind === 'SUPPLIER_SUPPLY' && <EditReceiptButton onClick={() => onEditReceipt(entry.id)} />}
               </li>
             ))}
           </ol>

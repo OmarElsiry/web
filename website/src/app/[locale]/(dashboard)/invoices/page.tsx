@@ -3,11 +3,11 @@
 import { useState, useEffect, useCallback, useMemo, useDeferredValue, memo } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations, useLocale } from 'next-intl';
-import { FileText, Calendar, Loader2, X, Printer, RefreshCcw, Pencil, Save, AlertCircle, Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
-import { getInvoices, updateInvoice } from '@/app/actions/invoices';
+import { FileText, Calendar, Loader2, X, Printer, RefreshCcw, Pencil, Eye, EyeOff } from 'lucide-react';
+import { getInvoices } from '@/app/actions/invoices';
+import { OrderEditing } from '@/components/orders/OrderEditing';
 import { printElement } from '@/components/ui/PrintExport';
 import clsx from 'clsx';
-import { getProducts } from '@/app/actions/sales';
 import { useRouter } from '@/i18n/routing';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { sliceVisibleItems } from '@/lib/mobile-erp';
@@ -115,6 +115,7 @@ export default function InvoicesPage() {
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
     const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
+    const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
     const [showRefundModal, setShowRefundModal] = useState(false);
 
     useEffect(() => {
@@ -188,8 +189,7 @@ export default function InvoicesPage() {
         setSelectedInvoice(null);
         refreshInvoices();
     }, [refreshInvoices]);
-    const handleInvoiceSaved = useCallback(async () => {
-        setSelectedInvoice(null);
+    const refreshOrders = useCallback(async () => {
         const data = await getInvoices();
         setInvoices(data as unknown as Invoice[]);
     }, []);
@@ -289,6 +289,8 @@ export default function InvoicesPage() {
                 </div>
             )}
 
+            <OrderEditing kind="sale" orderId={editingOrderId} onClose={() => setEditingOrderId(null)} onChanged={refreshOrders} />
+
             {/* List */}
             <div className="space-y-3">
                 {loading ? (
@@ -371,7 +373,10 @@ export default function InvoicesPage() {
                     onClose={handleCloseModal}
                     onOpenPrintTab={handleOpenPrintTab}
                     onOpenRefundModal={handleOpenRefundModal}
-                    onSaved={handleInvoiceSaved}
+                    onEdit={() => {
+                        setEditingOrderId(selectedInvoice.id);
+                        setSelectedInvoice(null);
+                    }}
                 />
             )}
 
@@ -397,16 +402,6 @@ export default function InvoicesPage() {
     );
 }
 
-interface EditItemRow {
-    id: string;
-    productId: string;
-    name: string;
-    sku: string;
-    quantity: number;
-    unitPrice: number;
-    isNew?: boolean;
-}
-
 function InvoiceDetailsModal({
     selectedInvoice,
     isRtl,
@@ -416,7 +411,7 @@ function InvoiceDetailsModal({
     onClose,
     onOpenPrintTab,
     onOpenRefundModal,
-    onSaved,
+    onEdit,
 }: {
     selectedInvoice: Invoice;
     isRtl: boolean;
@@ -426,24 +421,9 @@ function InvoiceDetailsModal({
     onClose: () => void;
     onOpenPrintTab: () => void;
     onOpenRefundModal: () => void;
-    onSaved: () => Promise<void>;
+    onEdit: () => void;
 }) {
-    const [isEditing, setIsEditing] = useState(false);
-    const [editItems, setEditItems] = useState<EditItemRow[]>([]);
-    const [editBuyer, setEditBuyer] = useState({ name: '', phone: '', address: '' });
-    const [editPayment, setEditPayment] = useState('');
-    const [editAmountPaid, setEditAmountPaid] = useState(0);
-    const [editDate, setEditDate] = useState('');
-    const [editPreviousBalance, setEditPreviousBalance] = useState(0);
-    const [editSaving, setEditSaving] = useState(false);
-    const [editError, setEditError] = useState<string | null>(null);
-
-    const [availableProducts, setAvailableProducts] = useState<any[]>([]);
-    const [productsLoaded, setProductsLoaded] = useState(false);
-    const [showProductSearch, setShowProductSearch] = useState(false);
-    const [productSearchQuery, setProductSearchQuery] = useState('');
-    const deferredProductSearch = useDeferredValue(productSearchQuery);
-
+    const [customizingFields, setCustomizingFields] = useState(false);
     const [hiddenFields, setHiddenFields] = useState<string[]>([]);
     const [showHiddenFields, setShowHiddenFields] = useState(false);
 
@@ -461,116 +441,24 @@ function InvoiceDetailsModal({
         isVisible: isFieldVisible(id) || alwaysShow,
         isHiddenOverride: hiddenFields.includes(id) && showHiddenFields && !alwaysShow,
         isHidden: hiddenFields.includes(id),
-        isEditing,
+        isEditing: customizingFields,
         isRtl,
         onToggle: toggleFieldVisibility,
-    }), [isFieldVisible, hiddenFields, showHiddenFields, isEditing, isRtl, toggleFieldVisibility]);
-
-    const handleStartEdit = useCallback(() => {
-        if (!productsLoaded) {
-            setProductsLoaded(true);
-            getProducts()
-                .then(prods => setAvailableProducts(prods))
-                .catch(() => setAvailableProducts([]));
-        }
-        setEditItems(selectedInvoice.items?.map(it => ({
-            id: it.id,
-            productId: it.productId,
-            name: it.product.name,
-            sku: it.product.sku,
-            quantity: it.quantity,
-            unitPrice: it.unitPrice,
-        })) || []);
-        setEditBuyer({
-            name: selectedInvoice.customerName || '',
-            phone: selectedInvoice.customerPhone || '',
-            address: selectedInvoice.customerAddress || '',
-        });
-        setEditPayment(selectedInvoice.paymentMethod);
-        setEditAmountPaid(selectedInvoice.amountPaid || 0);
-        setEditDate(selectedInvoice.date ? new Date(selectedInvoice.date).toISOString().slice(0, 16) : '');
-        setEditPreviousBalance(selectedInvoice.previousBalance || 0);
-        setEditError(null);
-        setIsEditing(true);
-        setShowHiddenFields(true);
-    }, [selectedInvoice, productsLoaded]);
-
-    const handleCancelEdit = useCallback(() => {
-        setIsEditing(false);
-        setEditError(null);
-        setShowHiddenFields(false);
-    }, []);
-
-    const handleEditItemChange = useCallback((itemId: string, field: 'quantity' | 'unitPrice', value: number) => {
-        setEditItems(prev => prev.map(it => it.id === itemId ? { ...it, [field]: value } : it));
-    }, []);
-
-    const handleRemoveEditItem = useCallback((itemId: string) => {
-        setEditItems(prev => prev.filter(it => it.id !== itemId));
-    }, []);
-
-    const handleAddEditItem = useCallback((product: any) => {
-        const newItem: EditItemRow = {
-            id: 'new-' + Date.now(),
-            productId: product.id,
-            name: product.name,
-            sku: product.sku,
-            quantity: 1,
-            unitPrice: product.baseSellingPrice || 0,
-            isNew: true,
-        };
-        setEditItems(prev => [...prev, newItem]);
-        setProductSearchQuery('');
-        setShowProductSearch(false);
-    }, []);
-
-    const editTotal = useMemo(
-        () => editItems.reduce((s, it) => s + it.quantity * it.unitPrice, 0),
-        [editItems],
-    );
-
-    const filteredProducts = useMemo(() => {
-        if (!deferredProductSearch) return [];
-        const q = deferredProductSearch.toLowerCase();
-        return availableProducts.filter(p => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)).slice(0, 10);
-    }, [availableProducts, deferredProductSearch]);
-
-    const handleSaveEdit = useCallback(async () => {
-        setEditSaving(true);
-        setEditError(null);
-        const result = await updateInvoice(selectedInvoice.id, {
-            customerName: editBuyer.name,
-            customerPhone: editBuyer.phone,
-            customerAddress: editBuyer.address,
-            paymentMethod: editPayment as 'CASH' | 'CREDIT' | 'INSTAPAY',
-            amountPaid: editAmountPaid,
-            previousBalance: editPreviousBalance,
-            date: editDate ? new Date(editDate) : undefined,
-            items: editItems,
-        });
-        if (result.success) {
-            setIsEditing(false);
-            setShowHiddenFields(false);
-            await onSaved();
-        } else {
-            setEditError(result.error || t('errors.updateFailed'));
-        }
-        setEditSaving(false);
-    }, [selectedInvoice.id, editBuyer, editPayment, editAmountPaid, editPreviousBalance, editDate, editItems, onSaved, t]);
+    }), [isFieldVisible, hiddenFields, showHiddenFields, customizingFields, isRtl, toggleFieldVisibility]);
 
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape' && !editSaving) {
+            if (event.key === 'Escape') {
                 onClose();
             }
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [editSaving, onClose]);
+    }, [onClose]);
 
     const handleBackdropClick = useCallback(() => {
-        if (!editSaving) onClose();
-    }, [editSaving, onClose]);
+        onClose();
+    }, [onClose]);
 
     const shortId = selectedInvoice.id.slice(0, 8).toUpperCase();
     const formattedDate = new Date(selectedInvoice.date).toLocaleDateString(locale, {
@@ -583,7 +471,7 @@ function InvoiceDetailsModal({
         <div
             role="dialog"
             aria-modal="true"
-            aria-label={isEditing ? t('details.editOrder', { defaultValue: 'Edit Invoice' }) : t('details.title')}
+            aria-label={t('details.title')}
             data-testid="invoice-details-modal"
             onClick={handleBackdropClick}
             className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-black/60 zone-fade-in"
@@ -596,19 +484,22 @@ function InvoiceDetailsModal({
                 <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 border-b border-border/50 flex items-center justify-between gap-2 bg-muted/20 shrink-0">
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
                         <h3 className="text-sm sm:text-base font-black text-foreground truncate">
-                            {isEditing ? t('details.editOrder', { defaultValue: 'Edit Invoice' }) : t('details.title')}
+                            {t('details.title')}
                         </h3>
                         <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-secondary text-muted-foreground shrink-0">
                             #{shortId}
                         </span>
-                        {!isEditing && (
-                            <span className="text-[11px] font-semibold text-muted-foreground tabular-nums whitespace-nowrap">
+                        <span className="text-[11px] font-semibold text-muted-foreground tabular-nums whitespace-nowrap">
                                 {formattedDate}
-                            </span>
-                        )}
+                        </span>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                        {!isEditing && hiddenFields.length > 0 && (
+                        <button type="button" aria-pressed={customizingFields} aria-label={isRtl ? 'تخصيص الحقول المعروضة' : 'Customize displayed fields'}
+                            onClick={() => setCustomizingFields((value) => !value)}
+                            className="flex h-8 w-8 items-center justify-center rounded-full border border-border hover:bg-secondary">
+                            <Eye size={16} aria-hidden />
+                        </button>
+                        {hiddenFields.length > 0 && (
                             <label className="hidden sm:flex items-center gap-1.5 text-[11px] font-bold bg-secondary px-2 py-1 rounded-lg border border-border/50 cursor-pointer">
                                 <input
                                     type="checkbox"
@@ -636,132 +527,62 @@ function InvoiceDetailsModal({
                     data-testid="invoice-details-scroll"
                     className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain touch-scroll px-3.5 py-3 sm:px-5 sm:py-4 space-y-3"
                 >
-                    {isEditing && (
-                        <div className="bg-background border border-border/60 rounded-xl px-3 py-2">
-                            <FieldWrapper id="date" label={t('details.date')} {...getFieldProps('date', true)} alwaysShow>
-                                <input
-                                    type="datetime-local"
-                                    value={editDate}
-                                    onChange={e => setEditDate(e.target.value)}
-                                    className="w-full bg-secondary/30 border border-border/50 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-bold outline-none focus:border-primary/50"
-                                />
-                            </FieldWrapper>
-                        </div>
-                    )}
-
                     <InvoiceDetailsCustomerMeta
                         selectedInvoice={selectedInvoice}
-                        isEditing={isEditing}
-                        editBuyer={editBuyer}
-                        editPayment={editPayment}
                         isFieldVisible={isFieldVisible}
                         getFieldProps={getFieldProps}
                         t={t}
-                        onBuyerChange={setEditBuyer}
-                        onPaymentChange={setEditPayment}
                     />
 
                     <InvoiceDetailsItemsSection
                         selectedInvoice={selectedInvoice}
-                        isEditing={isEditing}
-                        editItems={editItems}
                         isRtl={isRtl}
                         locale={locale}
                         currency={currency}
                         t={t}
-                        productSearchQuery={productSearchQuery}
-                        showProductSearch={showProductSearch}
-                        filteredProducts={filteredProducts}
-                        onEditItemChange={handleEditItemChange}
-                        onRemoveEditItem={handleRemoveEditItem}
-                        onAddEditItem={handleAddEditItem}
-                        onProductSearchChange={(val) => {
-                            setProductSearchQuery(val);
-                            setShowProductSearch(true);
-                        }}
-                        onFocusProductSearch={() => setShowProductSearch(true)}
                     />
 
                     <InvoiceDetailsFinancialsSection
                         selectedInvoice={selectedInvoice}
-                        isEditing={isEditing}
-                        editTotal={editTotal}
-                        editAmountPaid={editAmountPaid}
-                        editPreviousBalance={editPreviousBalance}
                         locale={locale}
                         currency={currency}
                         t={t}
                         isFieldVisible={isFieldVisible}
                         getFieldProps={getFieldProps}
-                        onAmountPaidChange={setEditAmountPaid}
-                        onPreviousBalanceChange={setEditPreviousBalance}
                     />
 
-                    {isEditing && (
-                        <div className="p-2.5 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-700 dark:text-amber-400 text-xs font-bold flex items-center gap-2">
-                            <AlertCircle size={16} className="shrink-0" />
-                            <span>{t('details.editWarning', { defaultValue: 'You are directly editing this invoice. Financials will be recalculated upon save.' })}</span>
-                        </div>
-                    )}
-                    {editError && (
-                        <div className="p-2.5 bg-red-500/10 border border-red-500/20 rounded-xl text-red-600 text-xs font-bold flex items-center gap-2">
-                            <AlertCircle size={16} className="shrink-0" />
-                            <span>{editError}</span>
-                        </div>
-                    )}
                 </div>
 
                 {/* Compact Single-Row Sticky Footer */}
                 <div className="px-3 py-2.5 sm:px-4 sm:py-3 border-t border-border/50 bg-background shrink-0">
-                    {isEditing ? (
-                        <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2">
+                    <div className="grid grid-cols-3 sm:flex sm:items-center sm:justify-between gap-2">
+                        <div className="contents sm:flex sm:items-center sm:gap-2">
                             <button
                                 type="button"
-                                onClick={handleCancelEdit}
-                                className="h-9 px-3.5 text-xs bg-background border border-border/60 hover:bg-secondary rounded-xl font-bold transition-colors whitespace-nowrap"
+                                onClick={onEdit}
+                                className="h-9 flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 text-xs bg-secondary hover:bg-secondary/80 text-foreground rounded-xl font-bold transition-colors whitespace-nowrap"
                             >
-                                {t('details.cancelEdit', { defaultValue: 'Cancel' })}
+                                <Pencil size={14} />
+                                <span className="truncate">{t('details.editOrder')}</span>
                             </button>
                             <button
                                 type="button"
-                                onClick={handleSaveEdit}
-                                disabled={editSaving}
-                                className="h-9 flex items-center justify-center gap-1.5 px-4 text-xs bg-primary text-primary-foreground rounded-xl font-black transition-colors hover:bg-primary/90 shadow-sm disabled:opacity-50 whitespace-nowrap"
+                                onClick={onOpenRefundModal}
+                                className="h-9 flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 text-xs bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl font-bold transition-colors whitespace-nowrap"
                             >
-                                {editSaving ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />}
-                                {editSaving ? t('details.saving', { defaultValue: 'Saving...' }) : t('details.saveChanges', { defaultValue: 'Save Invoice' })}
-                            </button>
-                        </div>
-                    ) : (
-                        <div className="grid grid-cols-3 sm:flex sm:items-center sm:justify-between gap-2">
-                            <div className="contents sm:flex sm:items-center sm:gap-2">
-                                <button
-                                    type="button"
-                                    onClick={handleStartEdit}
-                                    className="h-9 flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 text-xs bg-secondary hover:bg-secondary/80 text-foreground rounded-xl font-bold transition-colors whitespace-nowrap"
-                                >
-                                    <Pencil size={14} />
-                                    <span className="truncate">{t('details.editOrder')}</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={onOpenRefundModal}
-                                    className="h-9 flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 text-xs bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl font-bold transition-colors whitespace-nowrap"
-                                >
-                                    <RefreshCcw size={14} />
-                                    <span className="truncate">{t('details.refund')}</span>
-                                </button>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={onOpenPrintTab}
-                                className="h-9 flex items-center justify-center gap-1.5 px-2.5 sm:px-4 text-xs bg-primary text-primary-foreground rounded-xl font-black transition-colors hover:bg-primary/90 shadow-sm whitespace-nowrap"
-                            >
-                                <FileText size={14} />
-                                <span className="truncate">{t('details.officialInvoice', { defaultValue: 'Official PDF' })}</span>
+                                <RefreshCcw size={14} />
+                                <span className="truncate">{t('details.refund')}</span>
                             </button>
                         </div>
-                    )}
+                        <button
+                            type="button"
+                            onClick={onOpenPrintTab}
+                            className="h-9 flex items-center justify-center gap-1.5 px-2.5 sm:px-4 text-xs bg-primary text-primary-foreground rounded-xl font-black transition-colors hover:bg-primary/90 shadow-sm whitespace-nowrap"
+                        >
+                            <FileText size={14} />
+                            <span className="truncate">{t('details.officialInvoice', { defaultValue: 'Official PDF' })}</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -770,26 +591,16 @@ function InvoiceDetailsModal({
 
 function InvoiceDetailsCustomerMeta({
     selectedInvoice,
-    isEditing,
-    editBuyer,
-    editPayment,
     isFieldVisible,
     getFieldProps,
     t,
-    onBuyerChange,
-    onPaymentChange,
 }: {
     selectedInvoice: Invoice;
-    isEditing: boolean;
-    editBuyer: { name: string; phone: string; address: string };
-    editPayment: string;
     isFieldVisible: (id: string) => boolean;
     getFieldProps: (id: string, alwaysShow?: boolean) => Omit<FieldWrapperProps, 'id' | 'label' | 'children' | 'alwaysShow'>;
     t: ReturnType<typeof useTranslations>;
-    onBuyerChange: React.Dispatch<React.SetStateAction<{ name: string; phone: string; address: string }>>;
-    onPaymentChange: (val: string) => void;
 }) {
-    const showAddress = isEditing || (isFieldVisible('customerAddress') && Boolean(selectedInvoice.customerAddress));
+    const showAddress = isFieldVisible('customerAddress') && Boolean(selectedInvoice.customerAddress);
 
     return (
         <div
@@ -799,42 +610,24 @@ function InvoiceDetailsCustomerMeta({
             {/* Row 1: Name & Phone side-by-side */}
             <div data-testid="invoice-meta-name" className="min-w-0">
                 <FieldWrapper id="customerName" label={t('details.name')} {...getFieldProps('customerName', true)} alwaysShow>
-                    {isEditing ? (
-                        <input
-                            type="text"
-                            value={editBuyer.name}
-                            onChange={e => onBuyerChange(p => ({ ...p, name: e.target.value }))}
-                            className="w-full bg-secondary/30 border border-border/50 rounded-lg px-2.5 py-1 text-xs sm:text-sm font-bold outline-none focus:border-primary/50"
-                        />
-                    ) : (
-                        <div className="font-bold text-xs sm:text-sm text-foreground truncate">
-                            {selectedInvoice.customerName || t('walkInCustomer')}
-                        </div>
-                    )}
+                    <div className="font-bold text-xs sm:text-sm text-foreground truncate">
+                        {selectedInvoice.customerName || t('walkInCustomer')}
+                    </div>
                 </FieldWrapper>
             </div>
 
-            {(isFieldVisible('customerPhone') || isEditing) && (
+            {isFieldVisible('customerPhone') && (
                 <div data-testid="invoice-meta-phone" className="min-w-0">
                     <FieldWrapper id="customerPhone" label={t('details.phone')} {...getFieldProps('customerPhone')}>
-                        {isEditing ? (
-                            <input
-                                type="text"
-                                value={editBuyer.phone}
-                                onChange={e => onBuyerChange(p => ({ ...p, phone: e.target.value }))}
-                                className="w-full bg-secondary/30 border border-border/50 rounded-lg px-2.5 py-1 text-xs sm:text-sm font-medium outline-none focus:border-primary/50"
-                            />
-                        ) : (
-                            <div className="font-semibold text-xs sm:text-sm text-foreground tabular-nums truncate">
-                                {selectedInvoice.customerPhone || '-'}
-                            </div>
-                        )}
+                        <div className="font-semibold text-xs sm:text-sm text-foreground tabular-nums truncate">
+                            {selectedInvoice.customerPhone || '-'}
+                        </div>
                     </FieldWrapper>
                 </div>
             )}
 
             {/* Row 2: Salesperson & Payment Method side-by-side */}
-            {(isFieldVisible('salesperson') || isEditing) && (
+            {isFieldVisible('salesperson') && (
                 <div data-testid="invoice-meta-seller" className="min-w-0 pt-1.5 border-t border-border/40">
                     <FieldWrapper id="salesperson" label={t('details.salesperson')} {...getFieldProps('salesperson')}>
                         <div className="font-semibold text-xs sm:text-sm text-foreground truncate">
@@ -846,21 +639,9 @@ function InvoiceDetailsCustomerMeta({
 
             <div data-testid="invoice-meta-payment" className="min-w-0 pt-1.5 border-t border-border/40">
                 <FieldWrapper id="paymentMethod" label={t('details.payment')} {...getFieldProps('paymentMethod', true)} alwaysShow>
-                    {isEditing ? (
-                        <select
-                            value={editPayment}
-                            onChange={e => onPaymentChange(e.target.value)}
-                            className="w-full bg-secondary/30 border border-border/50 rounded-lg px-2 py-1 text-xs sm:text-sm font-bold outline-none focus:border-primary/50"
-                        >
-                            <option value="CASH">CASH</option>
-                            <option value="CREDIT">CREDIT</option>
-                            <option value="INSTAPAY">INSTAPAY</option>
-                        </select>
-                    ) : (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-secondary text-foreground font-bold text-[11px]">
-                            {selectedInvoice.paymentMethod}
-                        </span>
-                    )}
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-secondary text-foreground font-bold text-[11px]">
+                        {selectedInvoice.paymentMethod}
+                    </span>
                 </FieldWrapper>
             </div>
 
@@ -868,18 +649,9 @@ function InvoiceDetailsCustomerMeta({
             {showAddress && (
                 <div data-testid="invoice-meta-address" className="col-span-2 min-w-0 pt-1.5 border-t border-border/40">
                     <FieldWrapper id="customerAddress" label={t('details.address')} {...getFieldProps('customerAddress')}>
-                        {isEditing ? (
-                            <input
-                                type="text"
-                                value={editBuyer.address}
-                                onChange={e => onBuyerChange(p => ({ ...p, address: e.target.value }))}
-                                className="w-full bg-secondary/30 border border-border/50 rounded-lg px-2.5 py-1 text-xs sm:text-sm font-medium outline-none focus:border-primary/50"
-                            />
-                        ) : (
-                            <div className="font-medium text-xs text-muted-foreground truncate">
-                                {selectedInvoice.customerAddress}
-                            </div>
-                        )}
+                        <div className="font-medium text-xs text-muted-foreground truncate">
+                            {selectedInvoice.customerAddress}
+                        </div>
                     </FieldWrapper>
                 </div>
             )}
@@ -889,38 +661,18 @@ function InvoiceDetailsCustomerMeta({
 
 function InvoiceDetailsItemsSection({
     selectedInvoice,
-    isEditing,
-    editItems,
     isRtl,
     locale,
     currency,
     t,
-    productSearchQuery,
-    showProductSearch,
-    filteredProducts,
-    onEditItemChange,
-    onRemoveEditItem,
-    onAddEditItem,
-    onProductSearchChange,
-    onFocusProductSearch,
 }: {
     selectedInvoice: Invoice;
-    isEditing: boolean;
-    editItems: EditItemRow[];
     isRtl: boolean;
     locale: string;
     currency: string;
     t: ReturnType<typeof useTranslations>;
-    productSearchQuery: string;
-    showProductSearch: boolean;
-    filteredProducts: any[];
-    onEditItemChange: (itemId: string, field: 'quantity' | 'unitPrice', value: number) => void;
-    onRemoveEditItem: (itemId: string) => void;
-    onAddEditItem: (product: any) => void;
-    onProductSearchChange: (val: string) => void;
-    onFocusProductSearch: () => void;
 }) {
-    const rows = isEditing ? editItems : selectedInvoice.items;
+    const rows = selectedInvoice.items;
     const itemCount = rows?.length ?? 0;
 
     return (
@@ -942,16 +694,15 @@ function InvoiceDetailsItemsSection({
                             <th className="px-2 py-2 text-center w-14 sm:w-20">{t('details.qty')}</th>
                             <th className={clsx("px-2 py-2 w-20 sm:w-24", isRtl ? "text-left" : "text-right")}>{t('details.price')}</th>
                             <th className={clsx("px-2.5 py-2 w-20 sm:w-24", isRtl ? "text-left" : "text-right")}>{t('details.subtotal')}</th>
-                            {isEditing && <th className="px-1.5 py-2 w-8 text-center"></th>}
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-border/30">
-                        {rows?.map((item: any) => {
+                        {rows?.map((item) => {
                             const qty = item.quantity;
                             const price = item.unitPrice;
-                            const subtotal = isEditing ? qty * price : item.subtotal;
-                            const name = isEditing ? item.name : item.product.name;
-                            const sku = isEditing ? item.sku : item.product.sku;
+                            const subtotal = item.subtotal;
+                            const name = item.product.name;
+                            const sku = item.product.sku;
 
                             return (
                                 <tr key={item.id} className="hover:bg-muted/10 transition-colors">
@@ -960,87 +711,18 @@ function InvoiceDetailsItemsSection({
                                         {sku && <div className="text-[10px] text-muted-foreground uppercase">{sku}</div>}
                                     </td>
                                     <td className="px-2 py-2 text-center tabular-nums">
-                                        {isEditing ? (
-                                            <input
-                                                type="number"
-                                                min={1}
-                                                value={qty}
-                                                onChange={e => onEditItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)}
-                                                className="w-14 p-1 bg-secondary/30 border border-border/50 rounded-lg text-center text-xs font-black outline-none focus:border-primary/50 tabular-nums mx-auto"
-                                            />
-                                        ) : <span className="font-black">{qty.toLocaleString(locale)}</span>}
+                                        <span className="font-black">{qty.toLocaleString(locale)}</span>
                                     </td>
                                     <td className={clsx("px-2 py-2 tabular-nums whitespace-nowrap", isRtl ? "text-left" : "text-right")}>
-                                        {isEditing ? (
-                                            <input
-                                                type="number"
-                                                min={0}
-                                                step={0.01}
-                                                value={price}
-                                                onChange={e => onEditItemChange(item.id, 'unitPrice', parseFloat(e.target.value) || 0)}
-                                                className="w-18 p-1 bg-secondary/30 border border-border/50 rounded-lg text-right text-xs font-bold outline-none focus:border-primary/50 tabular-nums"
-                                            />
-                                        ) : <span className="font-semibold text-muted-foreground">{price.toLocaleString(locale)}</span>}
+                                        <span className="font-semibold text-muted-foreground">{price.toLocaleString(locale)}</span>
                                     </td>
                                     <td className={clsx("px-2.5 py-2 font-black tabular-nums whitespace-nowrap", isRtl ? "text-left" : "text-right")}>
                                         {subtotal.toLocaleString(locale)} <span className="text-[10px] font-semibold text-muted-foreground">{currency}</span>
                                     </td>
-                                    {isEditing && (
-                                        <td className="px-1.5 py-2 text-center">
-                                            <button type="button" onClick={() => onRemoveEditItem(item.id)} className="p-1 text-muted-foreground hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
-                                                <Trash2 size={14} />
-                                            </button>
-                                        </td>
-                                    )}
                                 </tr>
                             );
                         })}
 
-                        {isEditing && (
-                            <tr className="bg-secondary/10">
-                                <td colSpan={5} className="p-2.5">
-                                    <div className="relative w-full max-w-md">
-                                        <div className="flex items-center gap-2">
-                                            <div className="p-1.5 bg-primary/10 rounded-lg text-primary">
-                                                <Plus size={14} strokeWidth={3} />
-                                            </div>
-                                            <input
-                                                type="text"
-                                                placeholder={t('searchPlaceholder', { defaultValue: 'Search product to add...' })}
-                                                value={productSearchQuery}
-                                                onChange={(e) => onProductSearchChange(e.target.value)}
-                                                onFocus={onFocusProductSearch}
-                                                className="w-full bg-transparent outline-none text-xs sm:text-sm font-bold placeholder:text-muted-foreground/50 py-1"
-                                            />
-                                        </div>
-                                        {showProductSearch && productSearchQuery && (
-                                            <div className="absolute top-full left-0 right-0 mt-1.5 bg-card border border-border/50 rounded-xl shadow-lg overflow-hidden z-50">
-                                                {filteredProducts.length > 0 ? (
-                                                    <div className="max-h-[160px] overflow-y-auto p-1.5">
-                                                        {filteredProducts.map(product => (
-                                                            <button
-                                                                type="button"
-                                                                key={product.id}
-                                                                onClick={() => onAddEditItem(product)}
-                                                                className="w-full flex items-center justify-between p-2 hover:bg-secondary rounded-lg transition-colors text-start"
-                                                            >
-                                                                <div className="min-w-0">
-                                                                    <div className="font-bold text-xs truncate">{product.name}</div>
-                                                                    <div className="text-[10px] text-muted-foreground">{product.sku}</div>
-                                                                </div>
-                                                                <div className="font-black text-xs text-primary shrink-0">{currency} {product.baseSellingPrice?.toLocaleString(locale)}</div>
-                                                            </button>
-                                                        ))}
-                                                    </div>
-                                                ) : (
-                                                    <div className="p-3 text-center text-muted-foreground text-xs">{t('noResults', { defaultValue: 'No products found' })}</div>
-                                                )}
-                                            </div>
-                                        )}
-                                    </div>
-                                </td>
-                            </tr>
-                        )}
                     </tbody>
                 </table>
             </div>
@@ -1050,37 +732,23 @@ function InvoiceDetailsItemsSection({
 
 function InvoiceDetailsFinancialsSection({
     selectedInvoice,
-    isEditing,
-    editTotal,
-    editAmountPaid,
-    editPreviousBalance,
     locale,
     currency,
     t,
     isFieldVisible,
     getFieldProps,
-    onAmountPaidChange,
-    onPreviousBalanceChange,
 }: {
     selectedInvoice: Invoice;
-    isEditing: boolean;
-    editTotal: number;
-    editAmountPaid: number;
-    editPreviousBalance: number;
     locale: string;
     currency: string;
     t: ReturnType<typeof useTranslations>;
     isFieldVisible: (id: string) => boolean;
     getFieldProps: (id: string, alwaysShow?: boolean) => Omit<FieldWrapperProps, 'id' | 'label' | 'children' | 'alwaysShow'>;
-    onAmountPaidChange: (val: number) => void;
-    onPreviousBalanceChange: (val: number) => void;
 }) {
-    const displayedTotal = isEditing ? editTotal : Number(selectedInvoice.totalAmount);
-    const displayedPaid = isEditing ? editAmountPaid : Number(selectedInvoice.amountPaid || 0);
-    const displayedPrev = isEditing ? editPreviousBalance : Number(selectedInvoice.previousBalance || 0);
-    const displayedBalance = isEditing
-        ? editPreviousBalance + editTotal - editAmountPaid
-        : Number(selectedInvoice.currentBalance || 0);
+    const displayedTotal = Number(selectedInvoice.totalAmount);
+    const displayedPaid = Number(selectedInvoice.amountPaid || 0);
+    const displayedPrev = Number(selectedInvoice.previousBalance || 0);
+    const displayedBalance = Number(selectedInvoice.currentBalance || 0);
 
     return (
         <div
@@ -1098,51 +766,29 @@ function InvoiceDetailsFinancialsSection({
             </div>
 
             {/* Amount Paid */}
-            {(isFieldVisible('amountPaid') || isEditing) && (
+            {isFieldVisible('amountPaid') && (
                 <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-xl px-2.5 py-2">
                     <FieldWrapper id="amountPaid" label={t('details.amountPaid', { defaultValue: 'AMOUNT PAID' })} {...getFieldProps('amountPaid')}>
-                        {isEditing ? (
-                            <input
-                                type="number"
-                                min={0}
-                                step={0.01}
-                                value={editAmountPaid}
-                                onChange={e => onAmountPaidChange(Number(e.target.value))}
-                                className="w-full p-1 bg-background border border-border/50 rounded-lg text-xs font-black outline-none focus:border-primary/50 tabular-nums text-emerald-600"
-                            />
-                        ) : (
-                            <div className="text-sm sm:text-base font-black text-emerald-600 tabular-nums">
-                                {displayedPaid.toLocaleString(locale)} <span className="text-[10px] font-semibold">{currency}</span>
-                            </div>
-                        )}
+                        <div className="text-sm sm:text-base font-black text-emerald-600 tabular-nums">
+                            {displayedPaid.toLocaleString(locale)} <span className="text-[10px] font-semibold">{currency}</span>
+                        </div>
                     </FieldWrapper>
                 </div>
             )}
 
             {/* Previous Balance */}
-            {(isFieldVisible('previousBalance') || isEditing) && (
+            {isFieldVisible('previousBalance') && (
                 <div className="bg-muted/20 border border-border/50 rounded-xl px-2.5 py-2">
                     <FieldWrapper id="previousBalance" label={t('details.previousBalance', { defaultValue: 'PREV BALANCE' })} {...getFieldProps('previousBalance')}>
-                        {isEditing ? (
-                            <input
-                                type="number"
-                                min={0}
-                                step={0.01}
-                                value={editPreviousBalance}
-                                onChange={e => onPreviousBalanceChange(Number(e.target.value))}
-                                className="w-full p-1 bg-background border border-border/50 rounded-lg text-xs font-black outline-none focus:border-primary/50 tabular-nums text-orange-600"
-                            />
-                        ) : (
-                            <div className="text-sm sm:text-base font-bold text-muted-foreground tabular-nums">
-                                {displayedPrev.toLocaleString(locale)} <span className="text-[10px] font-semibold">{currency}</span>
-                            </div>
-                        )}
+                        <div className="text-sm sm:text-base font-bold text-muted-foreground tabular-nums">
+                            {displayedPrev.toLocaleString(locale)} <span className="text-[10px] font-semibold">{currency}</span>
+                        </div>
                     </FieldWrapper>
                 </div>
             )}
 
             {/* Current Balance */}
-            {(isFieldVisible('currentBalance') || isEditing) && (
+            {isFieldVisible('currentBalance') && (
                 <div
                     className={clsx(
                         "rounded-xl px-2.5 py-2 border",

@@ -1,0 +1,563 @@
+'use client';
+
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { FilePenLine, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { useLocale } from 'next-intl';
+import { getOrderEditorOptions, listOrderDrafts, manageOrderDraft } from '@/app/actions/order-drafts';
+import { getPaymentMethodLabel, normalizePaymentMethod, roundCurrency } from '@/lib/customer-payments';
+import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
+import type { OrderDraft, OrderEditorOptions, OrderKind } from '@/lib/order-draft';
+
+const fieldClass = 'min-h-11 w-full min-w-0 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-950 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white';
+const secondaryClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-neutral-300 px-3 text-sm font-bold hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800';
+const primaryClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-orange-700 px-4 text-sm font-bold text-white hover:bg-orange-800 disabled:opacity-50';
+
+const messages: Record<string, [string, string]> = {
+  forbidden: ['ليست لديك صلاحية تعديل هذا الأوردر.', 'You do not have permission to edit this order.'],
+  invalid_order: ['راجع الأصناف والكميات والأسعار والمبلغ المدفوع.', 'Check the products, quantities, prices and amount paid.'],
+  insufficient_stock: ['الكمية المتاحة في المخزن لا تكفي لتنفيذ الحركة.', 'There is insufficient stock for this change.'],
+  has_refunds: ['الفاتورة مرتبطة بمرتجع مسجّل. يلزم تسوية المرتجع قبل إلغاء الفاتورة للتعديل.', 'This invoice has a recorded refund. The refund must be resolved before the invoice can be withdrawn for editing.'],
+  sale_movement_missing: ['تعذّر تحديد حركة المخزون الأصلية لهذه الفاتورة.', 'The original stock movement for this invoice could not be identified.'],
+  receipt_movement_missing: ['تعذّر العثور على حركة الاستلام الأصلية.', 'The original stock receipt could not be found.'],
+  supplier_already_paid: ['إلغاء التوريد سيجعل المدفوع للمورد أكبر من المستحق. راجع الدفعات المرتبطة به أولًا.', 'Withdrawing this receipt would leave the supplier overpaid. Review the recorded payments first.'],
+  order_missing: ['الأوردر غير موجود. حدّث القائمة.', 'This order no longer exists. Refresh the list.'],
+  draft_closed: ['تم إنهاء المسودة بالفعل. حدّث القائمة.', 'This draft has already been closed. Refresh the list.'],
+  contact_missing: ['حساب العميل أو المورد غير موجود.', 'The customer or supplier account could not be found.'],
+  contact_exists: ['يوجد حساب عميل بنفس الاسم ورقم الهاتف بالفعل.', 'A customer account already uses this name and phone number.'],
+  name_required: ['أدخل اسم العميل أو المورد.', 'Enter the customer or supplier name.'],
+  balance_limit: ['الرصيد يتجاوز الحد المسموح به.', 'The balance exceeds the supported limit.'],
+  save_failed: ['تعذّر تنفيذ العملية. حاول مرة أخرى.', 'The operation could not be completed. Try again.'],
+};
+
+function invalidateOrderLists() {
+  mobileCache.invalidateTags([
+    MOBILE_CACHE_TAGS.INVOICES, MOBILE_CACHE_TAGS.CUSTOMERS,
+    MOBILE_CACHE_TAGS.INVENTORY, MOBILE_CACHE_TAGS.PRODUCTS, MOBILE_CACHE_TAGS.DEBTS,
+    MOBILE_CACHE_TAGS.DASHBOARD, MOBILE_CACHE_TAGS.ANALYTICS, MOBILE_CACHE_TAGS.PROFITS,
+    MOBILE_CACHE_TAGS.SALES, MOBILE_CACHE_TAGS.INCOMING, MOBILE_CACHE_TAGS.LOGS,
+  ]);
+}
+
+export function EditReceiptButton({ onClick }: { onClick: () => void }) {
+  const isAr = useLocale() === 'ar';
+  return (
+    <button type="button" className={secondaryClass} onClick={onClick}>
+      <FilePenLine aria-hidden size={16} /> {isAr ? 'تعديل التوريد' : 'Edit receipt'}
+    </button>
+  );
+}
+
+type Selection = { id: string; resume?: boolean };
+type DraftList = Awaited<ReturnType<typeof listOrderDrafts>>;
+
+export function OrderEditing({ kind, supplierId, orderId, onClose, onChanged }: {
+  kind: OrderKind;
+  supplierId?: string;
+  orderId: string | null;
+  onClose: () => void;
+  onChanged: () => void | Promise<void>;
+}) {
+  const locale = useLocale();
+  const isAr = locale === 'ar';
+  const [drafts, setDrafts] = useState<DraftList>([]);
+  const [draftError, setDraftError] = useState(false);
+  const [resuming, setResuming] = useState<Selection | null>(null);
+  const [status, setStatus] = useState('');
+  const selection = resuming ?? (orderId ? { id: orderId } : null);
+
+  useEffect(() => {
+    let active = true;
+    void listOrderDrafts(kind, supplierId)
+      .then((rows) => { if (active) setDrafts(rows); })
+      .catch(() => { if (active) setDraftError(true); });
+    return () => { active = false; };
+  }, [kind, supplierId]);
+
+  async function changed(stage: 'begin' | 'save' | 'discard', id?: string) {
+    invalidateOrderLists();
+    if (stage === 'save') setStatus(isAr ? 'تم حفظ الأوردر الجديد.' : 'The new order was saved.');
+    if (stage === 'discard') setStatus(isAr ? 'تم إلغاء الأوردر نهائيًا.' : 'The order was cancelled.');
+    const [updated] = await Promise.allSettled([listOrderDrafts(kind, supplierId), Promise.resolve().then(onChanged)]);
+    if (updated.status === 'fulfilled') {
+      setDrafts(updated.value);
+      setDraftError(false);
+    } else {
+      if (id && stage !== 'begin') setDrafts((rows) => rows.filter((row) => row.id !== id));
+      setDraftError(true);
+    }
+  }
+
+  return (
+    <>
+      <div aria-live="polite">{status && <p className="mb-2 text-sm font-semibold text-green-700 dark:text-green-400">{status}</p>}</div>
+      {draftError && <p role="status" className="mb-2 text-sm">{isAr ? 'تعذّر تحميل المسودات. حدّث الصفحة للمحاولة مرة أخرى.' : 'Could not load drafts. Refresh the page to try again.'}</p>}
+      {drafts.length > 0 && (
+        <section aria-label={isAr ? 'مسودات التعديل' : 'Edit drafts'} className="mb-3 space-y-2 rounded-2xl border border-orange-400/50 p-3">
+          <h2 className="text-sm font-bold">{isAr ? 'مسودات التعديل' : 'Edit drafts'}</h2>
+          <ul className="space-y-1">
+            {drafts.map((draft) => (
+              <li key={draft.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span>
+                  {draft.name || (isAr ? 'عميل نقدي' : 'Walk-in customer')}{' · '}
+                  {formatOrderDate(draft.date, locale)}{' · '}{money(draft.totalAmount, locale)}
+                </span>
+                <button type="button" className={secondaryClass} onClick={() => setResuming({ id: draft.id, resume: true })}>
+                  <FilePenLine aria-hidden size={16} /> {isAr ? 'استكمال التعديل' : 'Resume editing'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {selection && (
+        <OrderDialog
+          key={selection.id}
+          kind={kind}
+          selection={selection}
+          onChanged={changed}
+          onClose={() => {
+            setResuming(null);
+            onClose();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function formatOrderDate(value: string, locale: string) {
+  const date = new Date(/Z$|[+-]\d\d:\d\d$/.test(value) ? value : value + 'Z');
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' }).format(date);
+}
+
+function money(value: number, locale: string) {
+  return new Intl.NumberFormat(locale, { style: 'currency', currency: 'EGP', maximumFractionDigits: 2 }).format(value);
+}
+
+function OrderDialog({ kind, selection, onClose, onChanged }: {
+  kind: OrderKind;
+  selection: Selection;
+  onClose: () => void;
+  onChanged: (stage: 'begin' | 'save' | 'discard', id?: string) => Promise<void>;
+}) {
+  const locale = useLocale();
+  const isAr = locale === 'ar';
+  const isSale = kind === 'sale';
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const originalFocus = useRef<HTMLElement | null>(null);
+  const titleId = useId();
+  const [original, setOriginal] = useState<OrderDraft | null>(null);
+  const [options, setOptions] = useState<OrderEditorOptions | null>(null);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState('');
+  const [discarding, setDiscarding] = useState(false);
+  const errorText = error && (messages[error] ?? messages.save_failed)[isAr ? 0 : 1];
+
+  useEffect(() => {
+    const element = dialogRef.current;
+    if (!element) return;
+    originalFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    element.showModal();
+    return () => {
+      element.close();
+      if (originalFocus.current?.isConnected) originalFocus.current.focus({ preventScroll: true });
+    };
+  }, []);
+
+  const draftId = selection.id;
+  const resume = selection.resume;
+  useEffect(() => {
+    if (!resume) return;
+    let active = true;
+    void Promise.all([manageOrderDraft(kind, draftId, 'read'), getOrderEditorOptions(kind)])
+      .then(([result, catalog]) => {
+        if (!active) return;
+        if ('original' in result) {
+          setOriginal(result.original);
+          setOptions(catalog);
+        } else {
+          setError('error' in result ? result.error : 'save_failed');
+        }
+      })
+      .catch(() => { if (active) setError('save_failed'); });
+    return () => { active = false; };
+  }, [kind, draftId, resume]);
+
+  async function begin() {
+    if (working) return;
+    setWorking(true);
+    setError('');
+    try {
+      // Load choices before withdrawing the order so a load error leaves it intact.
+      const catalog = await getOrderEditorOptions(kind);
+      const result = await manageOrderDraft(kind, selection.id, 'begin');
+      if (!('original' in result)) {
+        setError('error' in result ? result.error : 'save_failed');
+        return;
+      }
+      setOriginal(result.original);
+      setOptions(catalog);
+      await onChanged('begin', selection.id);
+    } catch {
+      setError('save_failed');
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function finish(operation: 'save' | 'discard', input?: object) {
+    if (working) return;
+    setWorking(true);
+    setError('');
+    try {
+      const result = await manageOrderDraft(kind, selection.id, operation, input);
+      if ('error' in result) {
+        setError(result.error);
+        return;
+      }
+      await onChanged(operation, selection.id);
+      onClose();
+    } catch {
+      setError('save_failed');
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  const confirmTitle = isSale
+    ? (isAr ? 'تعديل فاتورة البيع' : 'Edit sale invoice')
+    : (isAr ? 'تعديل توريد المورد' : 'Edit supplier receipt');
+
+  function requestClose() {
+    if (!working) onClose();
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      dir={isAr ? 'rtl' : 'ltr'}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        requestClose();
+      }}
+      className="fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%-1rem)] max-w-3xl overflow-hidden rounded-2xl border border-neutral-300 bg-white p-0 text-neutral-950 shadow-xl backdrop:bg-black/65 open:flex open:flex-col dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+    >
+      <header className="flex shrink-0 items-start justify-between gap-3 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+        <div>
+          <h2 id={titleId} className="text-lg font-bold">{confirmTitle}</h2>
+          {original && <p className="text-sm text-neutral-600 dark:text-neutral-300">{formatOrderDate(original.supplyDate ?? original.date, locale)}</p>}
+        </div>
+        <button type="button" className={secondaryClass} disabled={working} onClick={requestClose} aria-label={isAr ? 'إغلاق' : 'Close'}>
+          <X aria-hidden size={18} />
+        </button>
+      </header>
+      {original && options ? (
+        <OrderForm
+          kind={kind}
+          original={original}
+          options={options}
+          locale={locale}
+          working={working}
+          errorText={errorText}
+          discarding={discarding}
+          onDiscarding={setDiscarding}
+          onSave={(input) => void finish('save', input)}
+          onDiscard={() => void finish('discard')}
+        />
+      ) : (
+        <StartOrderEdit
+          isAr={isAr}
+          resume={resume}
+          working={working}
+          errorText={errorText}
+          onBegin={() => void begin()}
+          onClose={requestClose}
+        />
+      )}
+    </dialog>
+  );
+}
+
+function StartOrderEdit({ isAr, resume, working, errorText, onBegin, onClose }: {
+  isAr: boolean;
+  resume?: boolean;
+  working: boolean;
+  errorText: string;
+  onBegin: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="min-h-0 space-y-4 overflow-y-auto p-4">
+      {!resume && (
+        <>
+          <p className="text-sm">{isAr
+            ? 'بدء التعديل هيلغي الأوردر الحالي ويرجّع أثره على المخزون والحساب. هتفتح مسودة بنفس البيانات والتاريخ. الحفظ هيعمل أوردر جديد، والتجاهل هيلغي الأوردر نهائيًا.'
+            : 'Starting the edit withdraws the current order and reverses its stock and balance changes. The draft opens with the original details and date. Save creates a new order. Discard cancels it permanently.'}</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" className={secondaryClass} disabled={working} onClick={onClose}>{isAr ? 'رجوع' : 'Go back'}</button>
+            <button type="button" className={primaryClass} disabled={working} onClick={onBegin}>
+              {working && <Loader2 aria-hidden size={16} className="animate-spin" />}
+              {isAr ? 'تأكيد وبدء التعديل' : 'Confirm and start editing'}
+            </button>
+          </div>
+        </>
+      )}
+      {resume && !errorText && <p role="status">{isAr ? 'جاري فتح المسودة…' : 'Opening draft…'}</p>}
+      {errorText && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{errorText}</p>}
+    </div>
+  );
+}
+
+type EditLine = { key: number; productId: string; quantity: string; unitPrice: string };
+
+function OrderForm({ kind, original, options, locale, working, errorText, discarding, onDiscarding, onSave, onDiscard }: {
+  kind: OrderKind;
+  original: OrderDraft;
+  options: OrderEditorOptions;
+  locale: string;
+  working: boolean;
+  errorText: string;
+  discarding: boolean;
+  onDiscarding: (value: boolean) => void;
+  onSave: (input: object) => void;
+  onDiscard: () => void;
+}) {
+  const isAr = locale === 'ar';
+  const isSale = kind === 'sale';
+  const formId = useId();
+  const nextKey = useRef(original.items.length);
+  const [lines, setLines] = useState<EditLine[]>(() => original.items.map((item, key) => ({
+    key, productId: item.productId, quantity: String(item.quantity), unitPrice: item.unitPrice == null ? '' : String(item.unitPrice),
+  })));
+  const [paid, setPaid] = useState(String(original.amountPaid));
+  const [manualTotal, setManualTotal] = useState(String(original.totalAmount));
+  const allPriced = lines.length > 0 && lines.every((line) => line.unitPrice.trim() !== '');
+  const calculatedTotal = roundCurrency(lines.reduce((sum, line) => sum + roundCurrency(Number(line.quantity) * Number(line.unitPrice)), 0));
+  const total = isSale || allPriced ? calculatedTotal : Number(manualTotal);
+
+  function updateLine(key: number, change: Partial<EditLine>) {
+    setLines((rows) => rows.map((line) => line.key === key ? { ...line, ...change } : line));
+  }
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (working || discarding) return;
+    const fields = new FormData(event.currentTarget);
+    const text = (key: string) => String(fields.get(key) ?? '');
+    onSave({
+      name: text('name'), phone: text('phone'), address: text('address'),
+      method: text('method'), amountPaid: Number(paid), totalAmount: total,
+      locationId: text('locationId') || null, itemsSummary: text('itemsSummary'), notes: text('notes'),
+      items: lines.map((line) => ({
+        productId: line.productId, quantity: Number(line.quantity),
+        unitPrice: line.unitPrice === '' ? null : Number(line.unitPrice),
+      })),
+    });
+  }
+
+  return (
+    <>
+      <form id={formId} className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4" onSubmit={save}>
+        <p className="rounded-xl bg-orange-50 px-3 py-2 text-sm text-orange-950 dark:bg-orange-950/60 dark:text-orange-100">
+          {isAr
+            ? 'الأوردر الأصلي اتلغى. احفظ لإنشاء أوردر جديد، أو أغلق للرجوع للمسودة لاحقًا. إغلاق الصفحة لا يحفظ تغييرات الحقول.'
+            : 'The original order was withdrawn. Save to create a new order, or close to resume the original draft later. Closing does not save field changes.'}
+        </p>
+        <OrderContactFields
+          kind={kind} original={original} options={options} hasItems={lines.length > 0}
+          disabled={working || discarding} isAr={isAr}
+        />
+        <OrderItemFields
+          isSale={isSale} isAr={isAr} disabled={working || discarding} lines={lines}
+          products={options.products} updateLine={updateLine}
+          addLine={() => {
+            const key = nextKey.current++;
+            setLines((rows) => [...rows, { key, productId: '', quantity: '1', unitPrice: '' }]);
+          }}
+          removeLine={(key) => setLines((rows) => rows.filter((row) => row.key !== key))}
+        />
+        <fieldset disabled={working || discarding} className="grid min-w-0 gap-3 sm:grid-cols-2">
+          {!isSale && (
+            <>
+              <label className="grid gap-1 text-sm font-semibold">
+                {isAr ? 'وصف البضاعة' : 'Goods description'}
+                <input name="itemsSummary" maxLength={1000} defaultValue={original.itemsSummary ?? ''} className={fieldClass} />
+              </label>
+              <label className="grid gap-1 text-sm font-semibold">
+                {isAr ? 'ملاحظات' : 'Notes'}
+                <input name="notes" maxLength={1000} defaultValue={original.notes ?? ''} className={fieldClass} />
+              </label>
+              {!allPriced && (
+                <label className="grid gap-1 text-sm font-semibold">
+                  {isAr ? 'قيمة التوريد' : 'Receipt total'}
+                  <input type="number" inputMode="decimal" min="0.01" step="0.01" required value={manualTotal} onChange={(event) => setManualTotal(event.target.value)} className={fieldClass} />
+                </label>
+              )}
+            </>
+          )}
+          <label className="grid gap-1 text-sm font-semibold">
+            {isAr ? 'المبلغ المدفوع' : 'Amount paid'}
+            <input type="number" inputMode="decimal" required min="0" max={isSale ? undefined : total} step="0.01" value={paid} onChange={(event) => setPaid(event.target.value)} className={fieldClass} />
+          </label>
+        </fieldset>
+      </form>
+      <OrderFormFooter
+        locale={locale} formId={formId} total={total} due={roundCurrency(total - Number(paid))}
+        emptySale={isSale && lines.length === 0} working={working} errorText={errorText}
+        discarding={discarding} onDiscarding={onDiscarding} onDiscard={onDiscard}
+      />
+    </>
+  );
+}
+
+function OrderContactFields({ kind, original, options, hasItems, disabled, isAr }: {
+  kind: OrderKind;
+  original: OrderDraft;
+  options: OrderEditorOptions;
+  hasItems: boolean;
+  disabled: boolean;
+  isAr: boolean;
+}) {
+  const isSale = kind === 'sale';
+  return (
+    <fieldset disabled={disabled} className="grid min-w-0 gap-3 sm:grid-cols-2">
+      <label className="grid gap-1 text-sm font-semibold">
+        {isSale ? (isAr ? 'اسم العميل' : 'Customer name') : (isAr ? 'اسم المورد' : 'Supplier name')}
+        <input name="name" required={!isSale} maxLength={200} defaultValue={original.name ?? ''} className={fieldClass} />
+      </label>
+      <label className="grid gap-1 text-sm font-semibold">
+        {isAr ? 'رقم الموبايل' : 'Phone number'}
+        <input name="phone" type="tel" dir="ltr" maxLength={60} defaultValue={original.phone ?? ''} className={fieldClass} />
+      </label>
+      <label className="grid gap-1 text-sm font-semibold">
+        {isAr ? 'العنوان' : 'Address'}
+        <input name="address" maxLength={300} defaultValue={original.address ?? ''} className={fieldClass} />
+      </label>
+      <label className="grid gap-1 text-sm font-semibold">
+        {isAr ? 'طريقة الدفع' : 'Payment method'}
+        <select name="method" defaultValue={original.method} className={fieldClass}>
+          {(isSale ? ['CASH', 'INSTAPAY', 'CREDIT'] : ['CASH', 'INSTAPAY', 'TRANSFER', 'OTHER']).map((method) => (
+            <option key={method} value={method}>
+              {method === 'CREDIT' ? (isAr ? 'آجل' : 'Credit') : getPaymentMethodLabel(normalizePaymentMethod(method), isAr)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!isSale && hasItems && (
+        <label className="grid gap-1 text-sm font-semibold">
+          {isAr ? 'المخزن' : 'Stock location'}
+          <select name="locationId" defaultValue={original.locationId ?? ''} className={fieldClass}>
+            <option value="">{isAr ? 'المخزن الرئيسي' : 'Main warehouse'}</option>
+            {options.locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+          </select>
+        </label>
+      )}
+    </fieldset>
+  );
+}
+
+function OrderItemFields({ isSale, isAr, disabled, lines, products, updateLine, addLine, removeLine }: {
+  isSale: boolean;
+  isAr: boolean;
+  disabled: boolean;
+  lines: EditLine[];
+  products: OrderEditorOptions['products'];
+  updateLine: (key: number, change: Partial<EditLine>) => void;
+  addLine: () => void;
+  removeLine: (key: number) => void;
+}) {
+  return (
+    <fieldset disabled={disabled} className="min-w-0 space-y-2">
+      <legend className="mb-2 text-sm font-bold">{isAr ? 'الأصناف' : 'Items'}</legend>
+      {lines.map((line, index) => (
+        <fieldset key={line.key} aria-label={isAr ? `الصنف ${index + 1}` : `Item ${index + 1}`} className="grid min-w-0 grid-cols-[1fr_1fr_auto] items-end gap-2 rounded-xl border border-neutral-200 p-2 sm:grid-cols-[minmax(0,2fr)_1fr_1fr_auto] dark:border-neutral-800">
+          <label className="col-span-3 grid min-w-0 gap-1 text-xs font-semibold sm:col-span-1">
+            {isAr ? 'المنتج' : 'Product'}
+            <select
+              required
+              value={line.productId}
+              onChange={(event) => {
+                const product = products.find((entry) => entry.id === event.target.value);
+                updateLine(line.key, { productId: event.target.value, unitPrice: isSale && product ? String(product.baseSellingPrice) : '' });
+              }}
+              className={fieldClass}
+            >
+              <option value="">{isAr ? 'اختر منتجًا' : 'Choose a product'}</option>
+              {products.map((product) => <option key={product.id} value={product.id}>{product.name} ({product.sku})</option>)}
+            </select>
+          </label>
+          <label className="grid min-w-0 gap-1 text-xs font-semibold">
+            {isAr ? 'الكمية' : 'Quantity'}
+            <input type="number" inputMode="numeric" required min="1" step="1" value={line.quantity} onChange={(event) => updateLine(line.key, { quantity: event.target.value })} className={fieldClass} />
+          </label>
+          <label className="grid min-w-0 gap-1 text-xs font-semibold">
+            {isAr ? 'سعر الوحدة' : 'Unit price'}
+            <input type="number" inputMode="decimal" required={isSale} min="0" step="any" value={line.unitPrice} onChange={(event) => updateLine(line.key, { unitPrice: event.target.value })} className={fieldClass} />
+          </label>
+          <button type="button" className={secondaryClass} aria-label={isAr ? `حذف الصنف ${index + 1}` : `Remove item ${index + 1}`} onClick={() => removeLine(line.key)}>
+            <Trash2 aria-hidden size={16} />
+          </button>
+        </fieldset>
+      ))}
+      <button
+        type="button"
+        disabled={lines.length >= (isSale ? 500 : 50)}
+        className={secondaryClass}
+        onClick={addLine}
+      >
+        <Plus aria-hidden size={16} /> {isAr ? 'إضافة صنف' : 'Add item'}
+      </button>
+    </fieldset>
+  );
+}
+
+function OrderFormFooter({ locale, formId, total, due, emptySale, working, errorText, discarding, onDiscarding, onDiscard }: {
+  locale: string;
+  formId: string;
+  total: number;
+  due: number;
+  emptySale: boolean;
+  working: boolean;
+  errorText: string;
+  discarding: boolean;
+  onDiscarding: (value: boolean) => void;
+  onDiscard: () => void;
+}) {
+  const isAr = locale === 'ar';
+  return (
+    <footer className="shrink-0 space-y-2 border-t border-neutral-200 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-neutral-800">
+      {errorText && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{errorText}</p>}
+      {!discarding && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm" aria-live="polite">
+            <span>{isAr ? 'الإجمالي' : 'Total'} <strong>{money(total, locale)}</strong></span>
+            <span>{isAr ? 'المتبقي على الأوردر' : 'Order balance'} <strong>{money(due, locale)}</strong></span>
+          </div>
+          <div className="grid gap-2 sm:flex sm:justify-end">
+            <button type="button" disabled={working} className={secondaryClass + ' text-red-700 dark:text-red-300'} onClick={() => onDiscarding(true)}>
+              {isAr ? 'تجاهل وإلغاء الأوردر' : 'Discard and cancel order'}
+            </button>
+            <button type="submit" form={formId} disabled={working || emptySale} className={primaryClass}>
+              {working && <Loader2 aria-hidden size={16} className="animate-spin" />}
+              {isAr ? 'تأكيد وحفظ أوردر جديد' : 'Confirm and save new order'}
+            </button>
+          </div>
+        </>
+      )}
+      {discarding && (
+        <div className="space-y-2">
+          <p role="status" className="text-sm">{isAr ? 'سيُلغى الأوردر نهائيًا وتُغلق المسودة.' : 'This will permanently cancel the order and close the draft.'}</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" disabled={working} className={secondaryClass} onClick={() => onDiscarding(false)}>{isAr ? 'متابعة التعديل' : 'Keep editing'}</button>
+            <button type="button" disabled={working} className={primaryClass + ' bg-red-700 hover:bg-red-800'} onClick={onDiscard}>
+              {working && <Loader2 aria-hidden size={16} className="animate-spin" />}
+              {isAr ? 'تأكيد إلغاء الأوردر' : 'Confirm cancellation'}
+            </button>
+          </div>
+        </div>
+      )}
+    </footer>
+  );
+}
