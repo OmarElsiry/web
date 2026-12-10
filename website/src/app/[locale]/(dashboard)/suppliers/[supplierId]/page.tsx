@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import { getSupplierDetail } from '@/app/actions/suppliers';
 import { OrderEditing } from '@/components/orders/OrderEditing';
+import { PaymentCorrectionDialog, paymentCorrectionNotice } from '@/components/payments/PaymentCorrectionDialog';
 import { SupplierDetail } from '@/components/suppliers/SupplierDetail';
 import { PaySupplierModal, RecordSupplyModal } from '@/components/suppliers/SupplierModals';
 import { Link } from '@/i18n/routing';
@@ -18,6 +19,8 @@ export default function SupplierPage() {
   const load = useCallback(() => getSupplierDetail(supplierId), [supplierId]);
   const { data: detail, loadError, refresh } = useSupplierResource(load);
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  const [correctingPaymentId, setCorrectingPaymentId] = useState<string | null>(null);
+  const [paymentNotice, setPaymentNotice] = useState('');
   const [activeForm, setActiveForm] = useState<'supply' | 'payment' | null>(null);
   const suppliers = useMemo(() => detail ? [detail.supplier] : [], [detail]);
 
@@ -48,16 +51,31 @@ export default function SupplierPage() {
       {detail?.supplier.id === supplierId && (
         <>
           <OrderEditing key={supplierId} kind="supplier" supplierId={supplierId} orderId={editingOrderId} onClose={() => setEditingOrderId(null)} onChanged={refresh} />
+          {paymentNotice && <p role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{paymentNotice}</p>}
           <SupplierDetail
             detail={detail}
             isAr={isAr}
             locale={locale}
             currency={currency}
             onEditReceipt={setEditingOrderId}
+            onCorrectPayment={setCorrectingPaymentId}
             onOpenSupply={() => setActiveForm('supply')}
             onOpenPayment={() => setActiveForm('payment')}
           />
-          {activeForm === 'supply' && (
+          {correctingPaymentId && (
+            <PaymentCorrectionDialog
+              key={correctingPaymentId}
+              kind="supplier"
+              paymentId={correctingPaymentId}
+              onClose={() => setCorrectingPaymentId(null)}
+              onSaved={(_, operation) => {
+                setCorrectingPaymentId(null);
+                setPaymentNotice(paymentCorrectionNotice(operation, isAr));
+                refresh();
+              }}
+            />
+          )}
+          {activeForm === 'supply'  && (
             <RecordSupplyModal
               isOpen
               isAr={isAr}

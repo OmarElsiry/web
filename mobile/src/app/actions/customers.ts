@@ -3,6 +3,7 @@
 import getPrisma from '@/lib/prisma';
 import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
 import { revalidatePath } from 'next/cache';
+import { extractCustomerPaymentsFromAuditLogs } from '@/lib/customer-payments';
 
 export async function searchCustomers(query: string) {
     if (!query || query.length < 2) return [];
@@ -75,6 +76,13 @@ export async function getCustomerProfile(id: string) {
 
     if (!customer) throw new Error("Customer not found");
 
+    const paymentLogs = await prisma.auditLog.findMany({
+        where: { action: 'CUSTOMER_PAYMENT', status: true, reason: { contains: id } },
+        orderBy: [{ timestamp: 'desc' }, { id: 'desc' }],
+        take: 250,
+        include: { user: { select: { name: true, username: true } } },
+    });
+
     return {
         profile: {
             id: customer.id,
@@ -87,6 +95,7 @@ export async function getCustomerProfile(id: string) {
             parentName: customer.parent?.name,
             joinedAt: customer.createdAt
         },
+        payments: extractCustomerPaymentsFromAuditLogs(paymentLogs, customer.id),
         invoices: customer.invoices.map(inv => ({
             id: inv.id,
             date: inv.date,

@@ -252,7 +252,7 @@ export async function getSupplierReceiptStockOptions() {
 
   const prisma = getPrisma();
   const [products, warehouse, categories] = await Promise.all([
-    prisma.product.findMany({ select: { id: true, name: true, sku: true }, orderBy: { name: 'asc' } }),
+    prisma.product.findMany({ where: { archivedAt: null }, select: { id: true, name: true, sku: true }, orderBy: { name: 'asc' } }),
     findDefaultWarehouse(prisma),
     profile.canCreateProducts
       ? prisma.category.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } })

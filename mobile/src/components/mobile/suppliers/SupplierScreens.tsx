@@ -2,6 +2,8 @@
 
 import { type ReactNode, useState, useTransition } from 'react';
 import { EditReceiptButton, OrderEditing } from '@/components/orders/OrderEditing';
+import { PaymentCorrectionButton, PaymentCorrectionDialog, paymentCorrectionNotice } from '@/components/payments/PaymentCorrectionDialog';
+import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import { useLocale } from 'next-intl';
 import { matchesSupplier, normalizeSupplierSearch, SupplierAvatar, SupplierSearchToolbar } from './SupplierPicker';
 import { supplierCopy } from './supplier-copy';
@@ -309,7 +311,7 @@ function EntryCard({ entry, showSupplier = false, onEdit }: { entry: SupplierLed
           <div><dt className="inline text-neutral-600 dark:text-neutral-300">{copy.balanceAfterEntry}</dt><dd className="inline font-bold">{formatEgp(entry.balanceAfter, locale)}</dd></div>
         )}
       </dl>
-      {receipt && <EditReceiptButton onClick={onEdit} />}
+      {receipt ? <EditReceiptButton onClick={onEdit} /> : <PaymentCorrectionButton onClick={onEdit} />}
     </article>
   );
 }
@@ -377,6 +379,7 @@ export function SupplierStatement({ detail }: { detail: SupplierDetailPayload | 
   const [filter, setFilter] = useState<(typeof filters)[number]>('all');
   const [edit, setEdit] = useState<SupplierEdit | null>(null);
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  const [correctingPaymentId, setCorrectingPaymentId] = useState<string | null>(null);
   const [saved, setSaved] = useState('');
 
   if (!detail) {
@@ -449,12 +452,31 @@ export function SupplierStatement({ detail }: { detail: SupplierDetailPayload | 
         </div>
         {filtered.length ? (
           <div className="grid gap-2 sm:grid-cols-2">
-            {filtered.map((entry) => <EntryCard key={entry.entryId} entry={entry} onEdit={() => setEditingOrderId(entry.id)} />)}
+            {filtered.map((entry) => (
+              <EntryCard key={entry.entryId} entry={entry} onEdit={() => {
+                if (entry.kind === 'SUPPLIER_SUPPLY') setEditingOrderId(entry.id);
+                else setCorrectingPaymentId(entry.id);
+              }} />
+            ))}
           </div>
         ) : (
           <EmptyState>{copy.noEntriesToShow}</EmptyState>
         )}
       </section>
+      {correctingPaymentId && (
+        <PaymentCorrectionDialog
+          key={correctingPaymentId}
+          kind="supplier"
+          paymentId={correctingPaymentId}
+          onClose={() => setCorrectingPaymentId(null)}
+          onSaved={(_, operation) => {
+            setCorrectingPaymentId(null);
+            setSaved(paymentCorrectionNotice(operation, locale === 'ar'));
+            mobileCache.invalidateTags([MOBILE_CACHE_TAGS.DASHBOARD, MOBILE_CACHE_TAGS.DEBTS, MOBILE_CACHE_TAGS.LOGS]);
+            router.refresh();
+          }}
+        />
+      )}
       {edit && (
         <SupplierEditor
           edit={edit}

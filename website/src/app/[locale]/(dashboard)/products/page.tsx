@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback, useDeferredValue } fr
 import { Package, Plus, RefreshCcw, Loader2, X, Check, Edit, Trash2, AlertCircle, FolderPlus, Settings, ArrowUpDown, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, ChevronDown, MapPin } from 'lucide-react';
 import { getUnifiedProducts, getCategories, createProduct, updateProduct, createCategory, deleteCategory, deleteProduct } from '@/app/actions/inventory';
 import clsx from 'clsx';
+import { ArchivedProducts } from '@/components/ArchivedProducts';
 import { useTranslations, useLocale } from 'next-intl';
 import { SearchInput } from '@/components/ui/SearchInput';
 
@@ -226,7 +227,7 @@ export default function ProductsPage() {
         try {
             const result = await deleteProduct(target.id);
             if (!result.success) {
-                setProductDeleteError(result.error || t('errors.productDeleteFailed'));
+                setProductDeleteError(result.error === 'product_has_stock' ? (isRtl ? 'صفّر رصيد الصنف قبل أرشفته.' : 'The product must have zero stock before archiving.') : (isRtl ? 'تعذر أرشفة الصنف.' : 'Could not archive this product.'));
             } else {
                 await fetchData();
             }
@@ -235,7 +236,7 @@ export default function ProductsPage() {
         } finally {
             setLoading(false);
         }
-    }, [pendingDelete, fetchData, t]);
+    }, [pendingDelete, fetchData, isRtl, t]);
 
     const handleSort = useCallback((field: SortField) => {
         if (sortField === field) {
@@ -367,6 +368,7 @@ export default function ProductsPage() {
                 </div>
             </div>
 
+            <ArchivedProducts onRestore={fetchData} />
             {productDeleteError && (
                 <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm flex items-center gap-2">
                     <AlertCircle size={18} className="shrink-0" />
@@ -479,7 +481,7 @@ export default function ProductsPage() {
                                                 <td className={clsx("px-4 py-3", isRtl ? "text-left" : "text-right")}>
                                                     <div className={clsx("flex items-center gap-1", isRtl ? "justify-start" : "justify-end")}>
                                                         <button data-id={p.id} onClick={handleEditProductClick} className="p-2 hover:bg-secondary rounded-lg text-muted-foreground hover:text-foreground" aria-label="Edit product"><Edit size={14} /></button>
-                                                        <button data-id={p.id} onClick={handleDeleteProductClick} className="p-2 hover:bg-red-50 rounded-lg text-red-400 hover:text-red-600 transition-colors" aria-label="Delete product"><Trash2 size={14} /></button>
+                                                        <button data-id={p.id} onClick={handleDeleteProductClick} className="p-2 hover:bg-red-50 rounded-lg text-red-400 hover:text-red-600 transition-colors" aria-label={isRtl ? "أرشفة الصنف" : "Archive product"}><Trash2 size={14} /></button>
                                                     </div>
                                                 </td>
                                             </tr>
@@ -878,14 +880,14 @@ function ConfirmDeleteProductModal({
                 <h3 className="text-lg font-bold">
                     {pendingDelete.type === 'category'
                         ? isRtl ? 'حذف الفئة' : 'Delete Category'
-                        : isRtl ? 'حذف المنتج' : 'Delete Product'}
+                        : isRtl ? 'أرشفة الصنف' : 'Archive Product'}
                 </h3>
                 <p className="text-sm text-muted-foreground">
                     {pendingDelete.type === 'category'
                         ? t('manageCategories.deleteConfirm')
                         : isRtl
-                          ? `هل أنت متأكد من حذف "${pendingDelete.label}"؟`
-                          : `Are you sure you want to delete "${pendingDelete.label}"?`}
+                          ? `أرشفة "${pendingDelete.label}" مع الاحتفاظ بحركاته؟`
+                          : `Archive "${pendingDelete.label}" and keep its history?`}
                 </p>
                 <div className="flex justify-end gap-2 pt-2">
                     <button
@@ -900,7 +902,7 @@ function ConfirmDeleteProductModal({
                         onClick={onConfirm}
                         className="px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-700"
                     >
-                        {isRtl ? 'حذف' : 'Delete'}
+                        {pendingDelete.type === 'product' ? (isRtl ? 'أرشفة' : 'Archive') : (isRtl ? 'حذف' : 'Delete')}
                     </button>
                 </div>
             </div>

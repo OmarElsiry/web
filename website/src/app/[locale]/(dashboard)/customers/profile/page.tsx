@@ -14,6 +14,7 @@ import clsx from 'clsx';
 import { useTranslations, useLocale } from 'next-intl';
 import { sliceVisibleItems } from '@/lib/mobile-erp';
 import { RecordPaymentModal } from '@/components/customers/RecordPaymentModal';
+import { PaymentCorrectionButton, PaymentCorrectionDialog, paymentCorrectionNotice } from '@/components/payments/PaymentCorrectionDialog';
 import { getPaymentMethodLabel, type CustomerPaymentRecord } from '@/lib/customer-payments';
 
 const PAGE_SIZE = 20;
@@ -79,6 +80,8 @@ function ProfileContent() {
     const [loading, setLoading] = useState(() => Boolean(id));
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
     const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+    const [correctingPaymentId, setCorrectingPaymentId] = useState<string | null>(null);
+    const [paymentNotice, setPaymentNotice] = useState('');
 
     const refreshProfile = useCallback(async () => {
         if (!id) return;
@@ -280,7 +283,9 @@ function ProfileContent() {
                         )}
                     </div>
 
+                    {paymentNotice && <p role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{paymentNotice}</p>}
                     <CustomerPaymentHistoryCard
+                        onCorrect={setCorrectingPaymentId}
                         payments={payments}
                         totalDebtPayments={totalDebtPayments}
                         locale={locale}
@@ -396,6 +401,19 @@ function ProfileContent() {
                 t={t}
             />
 
+            {correctingPaymentId && (
+                <PaymentCorrectionDialog
+                    key={correctingPaymentId}
+                    kind="customer"
+                    paymentId={correctingPaymentId}
+                    onClose={() => setCorrectingPaymentId(null)}
+                    onSaved={({ balance }, operation) => {
+                        setCorrectingPaymentId(null);
+                        setPaymentNotice(paymentCorrectionNotice(operation, isRtl));
+                        handlePaymentRecorded({ remainingBalance: balance });
+                    }}
+                />
+            )}
             {paymentModalOpen && (
                 <RecordPaymentModal
                     customer={{ id: profile.id, name: profile.name, balance: profile.balance }}
@@ -410,12 +428,14 @@ function ProfileContent() {
 }
 
 function CustomerPaymentHistoryCard({
+    onCorrect,
     payments,
     totalDebtPayments,
     locale,
     currency,
     isRtl,
 }: {
+    onCorrect: (id: string) => void;
     payments: CustomerPaymentRecord[];
     totalDebtPayments: number;
     locale: string;
@@ -470,7 +490,7 @@ function CustomerPaymentHistoryCard({
                                     </span>
                                 </span>
                                 <span>
-                                    {new Date(payment.recordedAt).toLocaleDateString(locale, {
+                                    {new Date(payment.eventDate ?? payment.recordedAt).toLocaleDateString(locale, {
                                         day: 'numeric',
                                         month: 'short',
                                         year: 'numeric',
@@ -482,9 +502,12 @@ function CustomerPaymentHistoryCard({
                                     {payment.notes}
                                 </p>
                             )}
-                            <p className="text-[10px] text-muted-foreground/80">
-                                {isRtl ? `بواسطة: ${payment.recordedBy}` : `By: ${payment.recordedBy}`}
-                            </p>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-[10px] text-muted-foreground/80">
+                                    {isRtl ? `بواسطة: ${payment.recordedBy}` : `By: ${payment.recordedBy}`}
+                                </p>
+                                <PaymentCorrectionButton onClick={() => onCorrect(payment.id)} />
+                            </div>
                         </div>
                     ))}
                 </div>
@@ -629,7 +652,7 @@ function PrintablePaymentsTable({
                 {payments.map((p, idx) => (
                     <tr key={p.id}>
                         <td className="text-center font-bold">{(idx + 1).toLocaleString(locale)}</td>
-                        <td className="font-bold">{new Date(p.recordedAt).toLocaleDateString(locale)}</td>
+                        <td className="font-bold">{new Date(p.eventDate ?? p.recordedAt).toLocaleDateString(locale)}</td>
                         <td>{getPaymentMethodLabel(p.method, isRtl)}</td>
                         <td className={clsx('text-green-700 font-bold', alignClass)}>
                             {p.amount.toLocaleString(locale, { minimumFractionDigits: 2 })}

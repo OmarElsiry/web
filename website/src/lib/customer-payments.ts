@@ -11,6 +11,7 @@ export interface CustomerPaymentMetadata {
   remainingBalance: number;
   method: PaymentMethod;
   notes: string;
+  eventDate?: string | null;
 }
 
 export interface CustomerPaymentRecord {
@@ -22,6 +23,7 @@ export interface CustomerPaymentRecord {
   remainingBalance: number;
   method: PaymentMethod;
   notes: string;
+  eventDate?: string | null;
   recordedAt: string;
   recordedBy: string;
 }
@@ -157,7 +159,7 @@ export function parsePaymentMetadata(raw: string | null | undefined): CustomerPa
   if (!trimmed.startsWith('{')) return null;
 
   try {
-    const parsed = JSON.parse(trimmed) as Partial<CustomerPaymentMetadata>;
+    const parsed = JSON.parse(trimmed) as Partial<CustomerPaymentMetadata> & { paymentDate?: unknown };
     if (
       parsed.kind !== 'CUSTOMER_PAYMENT' ||
       typeof parsed.customerId !== 'string' ||
@@ -187,6 +189,7 @@ export function parsePaymentMetadata(raw: string | null | undefined): CustomerPa
       remainingBalance,
       method: normalizePaymentMethod(parsed.method),
       notes: typeof parsed.notes === 'string' ? parsed.notes : '',
+      ...(typeof parsed.paymentDate === 'string' ? { eventDate: parsed.paymentDate } : {}),
     };
   } catch {
     return null;
@@ -220,6 +223,7 @@ export function extractCustomerPaymentsFromAuditLogs(
       remainingBalance: meta.remainingBalance,
       method: meta.method,
       notes: meta.notes,
+      ...(meta.eventDate ? { eventDate: meta.eventDate } : {}),
       recordedAt,
       recordedBy: log.user?.name || log.user?.username || 'System',
     });

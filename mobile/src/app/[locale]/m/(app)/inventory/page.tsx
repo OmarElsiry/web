@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { ArchivedProducts } from '@/components/ArchivedProducts';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -90,6 +91,9 @@ interface StocktakeItem {
   category: string;
   price: number;
   stock: number;
+  warehouseId: string | null;
+  inventoryId: string | null;
+  revision: number | null;
 }
 
 interface MovementRow {
@@ -278,7 +282,7 @@ function InventoryProductCard({
           <button
             type="button"
             onClick={() => onDelete(product)}
-            aria-label={`Delete ${product.name}`}
+            aria-label={`Archive ${product.name}`}
             className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/40 flex items-center justify-center text-red-600 dark:text-red-400"
           >
             <Trash2 size={15} />
@@ -1753,13 +1757,13 @@ function ConfirmDeleteProductSheet({
   onConfirm: () => void;
 }) {
   const promptText = isAr
-    ? `هل أنت متأكد من حذف الصنف "${product?.name}"؟ لا يمكن التراجع عن هذا الإجراء.`
-    : `Are you sure you want to delete "${product?.name}"? This cannot be undone.`;
+    ? `أرشفة الصنف "${product?.name}" مع الاحتفاظ بحركاته؟`
+    : `Archive "${product?.name}"? Its movement history will be kept.`;
   return (
     <BottomSheet
       open={!!product}
       onClose={onClose}
-      title={isAr ? 'تأكيد حذف الصنف' : 'Confirm Product Deletion'}
+      title={isAr ? 'تأكيد أرشفة الصنف' : 'Confirm Product Archive'}
       footer={
         <div className="grid grid-cols-2 gap-2.5">
           <button
@@ -1774,7 +1778,7 @@ function ConfirmDeleteProductSheet({
             onClick={onConfirm}
             className="h-12 rounded-2xl bg-red-600 text-white text-xs font-bold"
           >
-            {isAr ? 'حذف نهائياً' : 'Delete'}
+            {isAr ? 'أرشفة' : 'Archive'}
           </button>
         </div>
       }
@@ -2103,11 +2107,11 @@ export default function MobileInventoryHubPage() {
     const res = await deleteProduct(confirmDeleteProduct.id);
     setConfirmDeleteProduct(null);
     if (!res.success) {
-      showToast(res.error || (isAr ? 'تعذر حذف الصنف.' : 'Cannot delete product.'), 'error');
+      showToast(res.error === 'product_has_stock' ? (isAr ? 'صفّر رصيد الصنف قبل أرشفته.' : 'The product must have zero stock before archiving.') : (isAr ? 'تعذر أرشفة الصنف.' : 'Could not archive this product.'), 'error');
       return;
     }
     invalidateAllInventory();
-    showToast(isAr ? 'تم حذف الصنف.' : 'Product deleted.', 'success');
+    showToast(isAr ? 'تمت أرشفة الصنف.' : 'Product archived.', 'success');
     await reloadProducts(true);
   };
 
@@ -2167,6 +2171,7 @@ export default function MobileInventoryHubPage() {
     }
   };
 
+  const stocktakeRequest = useRef<{ key: string; id: string } | null>(null);
   const defaultReason = isAr ? 'جرد موبايل' : 'Mobile stocktake';
   const pendingStockAdjustments = useMemo(
     () =>
@@ -2177,6 +2182,8 @@ export default function MobileInventoryHubPage() {
           name: item.name,
           actualStock: countedMap[item.id],
           currentStock: item.stock,
+          inventoryId: item.inventoryId,
+          revision: item.revision,
           diff: countedMap[item.id] - item.stock,
           reason: stocktakeReason.trim() || defaultReason,
         })),
@@ -2187,14 +2194,25 @@ export default function MobileInventoryHubPage() {
     if (pendingStockAdjustments.length === 0 || savingStocktake) return;
     setSavingStocktake(true);
     try {
-      await reconcileStock(
-        pendingStockAdjustments.map(({ productId, actualStock, currentStock, reason }) => ({
-          productId,
-          actualStock,
-          currentStock,
-          reason,
-        })),
-      );
+      const warehouseId = stocktakeItems[0]?.warehouseId ?? null;
+      const adjustments = pendingStockAdjustments.map(({ productId, actualStock, currentStock, reason, inventoryId, revision }) => ({
+        productId, actualStock, currentStock, reason, inventoryId, revision,
+      }));
+      const key = JSON.stringify({ warehouseId, adjustments });
+      if (stocktakeRequest.current?.key !== key) stocktakeRequest.current = { key, id: crypto.randomUUID() };
+      const result = await reconcileStock({ requestId: stocktakeRequest.current.id, warehouseId, adjustments });
+      if (!result.success) {
+        if (result.error === 'stale_stocktake') {
+          setConfirmStocktakeOpen(false);
+          setCountedMap({});
+          invalidateAllInventory();
+          await reloadStocktake(true);
+          showToast(isAr ? 'المخزون اتغيّر. راجع الكميات وأعد العد.' : 'Stock changed. Review quantities and count again.', 'error');
+          return;
+        }
+        throw new Error(result.error);
+      }
+      stocktakeRequest.current = null;
       invalidateAllInventory();
       setConfirmStocktakeOpen(false);
       setCountedMap({});
@@ -2427,6 +2445,10 @@ export default function MobileInventoryHubPage() {
         onConfirm={() => void handleReconcileStock()}
       />
 
+      {activeTab === 'products' && <ArchivedProducts onRestore={async () => {
+        invalidateAllInventory();
+        await reloadProducts(true);
+      }} />}
       <ConfirmDeleteProductSheet
         product={confirmDeleteProduct}
         isAr={isAr}

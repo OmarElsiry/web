@@ -3,7 +3,9 @@
 import { ensureDefaultWarehouse } from '@/lib/default-warehouse';
 import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
 import { normalizeError } from '@/lib/errors';
-import getPrisma from '@/lib/prisma';
+import getPrisma, { getDatabaseTransportMode } from '@/lib/prisma';
+import { getCurrentUser } from './permissions';
+import { createAdminClient } from '@/lib/supabase/server';
 import { productInputSchema } from '@/lib/security';
 import { revalidatePath } from 'next/cache';
 
@@ -110,39 +112,15 @@ export async function deleteCategory(id: string) {
   }
   const prisma = getPrisma();
   try {
-    const products = await prisma.product.findMany({
-      where: { categoryId: id },
-      include: {
-        _count: {
-          select: { transactionItems: true, invoiceItems: true, refundItems: true },
-        },
-      },
-    });
-
-    const hasSalesUsage = products.some(
-      (p) => p._count.invoiceItems > 0 || p._count.refundItems > 0,
-    );
-
-    if (hasSalesUsage) {
-      return {
-        success: false,
-        error: 'Cannot delete: some products are used in invoices or refunds.',
-      };
+    const productCount = await prisma.product.count({ where: { categoryId: id } });
+    if (productCount > 0) {
+      return { success: false, error: 'Move products to another category before deleting this category.' };
     }
-
-    await prisma.$transaction(async (tx) => {
-      const productIds = products.map((p) => p.id);
-      if (productIds.length > 0) {
-        await tx.transactionItem.deleteMany({ where: { productId: { in: productIds } } });
-        await tx.inventory.deleteMany({ where: { productId: { in: productIds } } });
-        await tx.product.deleteMany({ where: { categoryId: id } });
-      }
-      await tx.category.delete({ where: { id } });
-    });
+    await prisma.category.delete({ where: { id } });
 
     try {
       const { logActivity } = await import('./audit');
-      await logActivity('DELETE_CATEGORY', `Deleted category ID: ${id} along with its products`);
+      await logActivity('DELETE_CATEGORY', `Deleted category ID: ${id}`);
     } catch (e) {
       console.error('Audit log failed', e);
     }
@@ -270,13 +248,14 @@ export async function createProduct(data: {
   }
 }
 
-export async function getUnifiedProducts() {
-  const key = buildCacheKey({ namespace: 'products:unified' });
+export async function getUnifiedProducts(archived = false) {
+  const key = buildCacheKey({ namespace: 'products:unified', query: { archived } });
   const { value } = await appCache.getOrSet(
     key,
     async () => {
       const prisma = getPrisma();
       const products = await prisma.product.findMany({
+        where: { archivedAt: archived ? { not: null } : null },
         include: {
           category: true,
           inventoryItems: {
@@ -405,54 +384,37 @@ export async function updateProduct(
   }
 }
 
-export async function deleteProduct(id: string) {
-  if (!id?.trim()) {
-    return { success: false, error: 'Invalid product ID.' };
+export async function setProductArchive(id: string, archive: boolean) {
+  if (typeof id !== 'string' || !id || id.length > 200 || typeof archive !== 'boolean') {
+    return { success: false, error: 'invalid_product' };
   }
-  const prisma = getPrisma();
+  const actor = await getCurrentUser();
+  if (!actor) return { success: false, error: 'forbidden' };
   try {
-    const product = await prisma.product.findUnique({
-      where: { id },
-      include: {
-        _count: {
-          select: {
-            transactionItems: true,
-            invoiceItems: true,
-            refundItems: true,
-          },
-        },
-      },
-    });
-
-    if (!product) return { success: false, error: 'Product not found.' };
-
-    if (product._count.invoiceItems > 0 || product._count.refundItems > 0) {
-      return {
-        success: false,
-        error: 'Cannot delete: product is used in invoices or refunds.',
-      };
+    let result: { id: string } | { error: string };
+    if (getDatabaseTransportMode() === 'supabase-https') {
+      const admin = await createAdminClient();
+      const { data, error } = await admin.rpc('set_product_archive', { p_actor: actor.id, p_product: id, p_archive: archive });
+      if (error) throw error;
+      result = data;
+    } else {
+      const [row] = await getPrisma().$queryRaw<{ result: typeof result }[]>`
+        SELECT public.set_product_archive(${actor.id}::text, ${id}::text, ${archive}::boolean) AS result`;
+      result = row.result;
     }
-
-    await prisma.$transaction(async (tx) => {
-      await tx.transactionItem.deleteMany({ where: { productId: id } });
-      await tx.inventory.deleteMany({ where: { productId: id } });
-      await tx.product.delete({ where: { id } });
-    });
-
-    try {
-      const { logActivity } = await import('./audit');
-      await logActivity('DELETE_PRODUCT', `Deleted product "${product.name}" (${product.sku})`);
-    } catch (e) {
-      console.error('Audit log failed', e);
-    }
-
+    if ('error' in result) return { success: false, error: result.error };
     invalidateInventoryCaches();
-    safeRevalidate(['/products', '/inventory', '/sales', '/dashboard']);
-
+    appCache.invalidateTags([CACHE_TAGS.AUDIT, CACHE_TAGS.TRANSACTIONS]);
+    revalidatePath('/[locale]', 'layout');
     return { success: true };
-  } catch {
-    return { success: false, error: 'Failed to delete product.' };
+  } catch (error) {
+    console.error('Could not change product archive state', error);
+    return { success: false, error: 'archive_failed' };
   }
+}
+
+export async function deleteProduct(id: string) {
+  return setProductArchive(id, true);
 }
 
 export async function bulkAdjustProductPrices(percent: number, targetTier: 'ALL' | 'BASE' = 'ALL') {
@@ -466,6 +428,7 @@ export async function bulkAdjustProductPrices(percent: number, targetTier: 'ALL'
 
   try {
     const products = await prisma.product.findMany({
+      where: { archivedAt: null },
       select: {
         id: true,
         baseSellingPrice: true,

@@ -86,7 +86,7 @@ export async function getCustomerProfile(id: string) {
     let payments: CustomerPaymentRecord[] = [];
     try {
         const paymentLogs = await prisma.auditLog.findMany({
-            where: { action: 'CUSTOMER_PAYMENT' },
+            where: { action: 'CUSTOMER_PAYMENT', status: true, reason: { contains: id } },
             orderBy: { timestamp: 'desc' },
             take: 250,
             include: {

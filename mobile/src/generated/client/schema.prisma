@@ -70,19 +70,20 @@ model Category {
 }
 
 model Product {
-  id                   String   @id @default(uuid())
+  id                   String    @id @default(uuid())
   name                 String
-  sku                  String   @unique
+  sku                  String    @unique
   categoryId           String
-  category             Category @relation(fields: [categoryId], references: [id])
+  category             Category  @relation(fields: [categoryId], references: [id])
   costPrice            Decimal
   baseSellingPrice     Decimal
-  retailPrice          Decimal  @default(0) // قطاعي
-  lowestRetailPrice    Decimal  @default(0) // اقل قطاعي
-  wholesalePrice       Decimal  @default(0) // جملة
-  lowestWholesalePrice Decimal  @default(0) // اقل جملة
-  unit                 String   @default("piece") // piece, kg, carton
+  retailPrice          Decimal   @default(0) // قطاعي
+  lowestRetailPrice    Decimal   @default(0) // اقل قطاعي
+  wholesalePrice       Decimal   @default(0) // جملة
+  lowestWholesalePrice Decimal   @default(0) // اقل جملة
+  unit                 String    @default("piece") // piece, kg, carton
   image                String?
+  archivedAt           DateTime?
 
   // New Fields for Refund System
   defectiveStock Int @default(0)
@@ -116,6 +117,7 @@ model Inventory {
   locationId String
   location   Location @relation(fields: [locationId], references: [id])
   quantity   Int      @default(0)
+  revision   Int      @default(0)
 
   @@unique([productId, locationId])
   @@index([locationId])

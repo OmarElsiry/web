@@ -154,6 +154,7 @@ exports.Prisma.ProductScalarFieldEnum = {
   lowestWholesalePrice: 'lowestWholesalePrice',
   unit: 'unit',
   image: 'image',
+  archivedAt: 'archivedAt',
   defectiveStock: 'defectiveStock',
   totalRefunded: 'totalRefunded'
 };
@@ -168,7 +169,8 @@ exports.Prisma.InventoryScalarFieldEnum = {
   id: 'id',
   productId: 'productId',
   locationId: 'locationId',
-  quantity: 'quantity'
+  quantity: 'quantity',
+  revision: 'revision'
 };
 
 exports.Prisma.TransactionScalarFieldEnum = {

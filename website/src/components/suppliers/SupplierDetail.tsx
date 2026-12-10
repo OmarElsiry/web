@@ -13,6 +13,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { EditReceiptButton } from '@/components/orders/OrderEditing';
+import { PaymentCorrectionButton } from '@/components/payments/PaymentCorrectionDialog';
 import clsx from 'clsx';
 import type { SupplierDetailPayload, SupplierOverviewItem } from '@/app/actions/suppliers';
 import type { SupplierLedgerEntry } from '@/lib/supplier-ledger';
@@ -295,6 +296,7 @@ export function SupplierDetail({
   locale,
   currency,
   onEditReceipt,
+  onCorrectPayment,
   onOpenSupply,
   onOpenPayment,
 }: {
@@ -303,6 +305,7 @@ export function SupplierDetail({
   locale: string;
   currency: string;
   onEditReceipt: (id: string) => void;
+  onCorrectPayment: (id: string) => void;
   onOpenSupply: (supplier: SupplierOverviewItem) => void;
   onOpenPayment: (supplier: SupplierOverviewItem) => void;
 }) {
@@ -341,7 +344,9 @@ export function SupplierDetail({
             {entries.map((entry) => (
               <li key={entry.id} className="space-y-1">
                 <LedgerEntryCard entry={entry} isAr={isAr} locale={locale} currency={currency} />
-                {entry.kind === 'SUPPLIER_SUPPLY' && <EditReceiptButton onClick={() => onEditReceipt(entry.id)} />}
+                {entry.kind === 'SUPPLIER_SUPPLY'
+                  ? <EditReceiptButton onClick={() => onEditReceipt(entry.id)} />
+                  : <PaymentCorrectionButton onClick={() => onCorrectPayment(entry.id)} />}
               </li>
             ))}
           </ol>

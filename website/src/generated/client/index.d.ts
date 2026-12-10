@@ -5112,6 +5112,7 @@ export namespace Prisma {
     lowestWholesalePrice: Decimal | null
     unit: string | null
     image: string | null
+    archivedAt: Date | null
     defectiveStock: number | null
     totalRefunded: number | null
   }
@@ -5129,6 +5130,7 @@ export namespace Prisma {
     lowestWholesalePrice: Decimal | null
     unit: string | null
     image: string | null
+    archivedAt: Date | null
     defectiveStock: number | null
     totalRefunded: number | null
   }
@@ -5146,6 +5148,7 @@ export namespace Prisma {
     lowestWholesalePrice: number
     unit: number
     image: number
+    archivedAt: number
     defectiveStock: number
     totalRefunded: number
     _all: number
@@ -5187,6 +5190,7 @@ export namespace Prisma {
     lowestWholesalePrice?: true
     unit?: true
     image?: true
+    archivedAt?: true
     defectiveStock?: true
     totalRefunded?: true
   }
@@ -5204,6 +5208,7 @@ export namespace Prisma {
     lowestWholesalePrice?: true
     unit?: true
     image?: true
+    archivedAt?: true
     defectiveStock?: true
     totalRefunded?: true
   }
@@ -5221,6 +5226,7 @@ export namespace Prisma {
     lowestWholesalePrice?: true
     unit?: true
     image?: true
+    archivedAt?: true
     defectiveStock?: true
     totalRefunded?: true
     _all?: true
@@ -5325,6 +5331,7 @@ export namespace Prisma {
     lowestWholesalePrice: Decimal
     unit: string
     image: string | null
+    archivedAt: Date | null
     defectiveStock: number
     totalRefunded: number
     _count: ProductCountAggregateOutputType | null
@@ -5361,6 +5368,7 @@ export namespace Prisma {
     lowestWholesalePrice?: boolean
     unit?: boolean
     image?: boolean
+    archivedAt?: boolean
     defectiveStock?: boolean
     totalRefunded?: boolean
     category?: boolean | CategoryDefaultArgs<ExtArgs>
@@ -5384,6 +5392,7 @@ export namespace Prisma {
     lowestWholesalePrice?: boolean
     unit?: boolean
     image?: boolean
+    archivedAt?: boolean
     defectiveStock?: boolean
     totalRefunded?: boolean
     category?: boolean | CategoryDefaultArgs<ExtArgs>
@@ -5402,6 +5411,7 @@ export namespace Prisma {
     lowestWholesalePrice?: boolean
     unit?: boolean
     image?: boolean
+    archivedAt?: boolean
     defectiveStock?: boolean
     totalRefunded?: boolean
     category?: boolean | CategoryDefaultArgs<ExtArgs>
@@ -5420,11 +5430,12 @@ export namespace Prisma {
     lowestWholesalePrice?: boolean
     unit?: boolean
     image?: boolean
+    archivedAt?: boolean
     defectiveStock?: boolean
     totalRefunded?: boolean
   }
 
-  export type ProductOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "sku" | "categoryId" | "costPrice" | "baseSellingPrice" | "retailPrice" | "lowestRetailPrice" | "wholesalePrice" | "lowestWholesalePrice" | "unit" | "image" | "defectiveStock" | "totalRefunded", ExtArgs["result"]["product"]>
+  export type ProductOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "sku" | "categoryId" | "costPrice" | "baseSellingPrice" | "retailPrice" | "lowestRetailPrice" | "wholesalePrice" | "lowestWholesalePrice" | "unit" | "image" | "archivedAt" | "defectiveStock" | "totalRefunded", ExtArgs["result"]["product"]>
   export type ProductInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     category?: boolean | CategoryDefaultArgs<ExtArgs>
     inventoryItems?: boolean | Product$inventoryItemsArgs<ExtArgs>
@@ -5462,6 +5473,7 @@ export namespace Prisma {
       lowestWholesalePrice: Prisma.Decimal
       unit: string
       image: string | null
+      archivedAt: Date | null
       defectiveStock: number
       totalRefunded: number
     }, ExtArgs["result"]["product"]>
@@ -5904,6 +5916,7 @@ export namespace Prisma {
     readonly lowestWholesalePrice: FieldRef<"Product", 'Decimal'>
     readonly unit: FieldRef<"Product", 'String'>
     readonly image: FieldRef<"Product", 'String'>
+    readonly archivedAt: FieldRef<"Product", 'DateTime'>
     readonly defectiveStock: FieldRef<"Product", 'Int'>
     readonly totalRefunded: FieldRef<"Product", 'Int'>
   }
@@ -7540,10 +7553,12 @@ export namespace Prisma {
 
   export type InventoryAvgAggregateOutputType = {
     quantity: number | null
+    revision: number | null
   }
 
   export type InventorySumAggregateOutputType = {
     quantity: number | null
+    revision: number | null
   }
 
   export type InventoryMinAggregateOutputType = {
@@ -7551,6 +7566,7 @@ export namespace Prisma {
     productId: string | null
     locationId: string | null
     quantity: number | null
+    revision: number | null
   }
 
   export type InventoryMaxAggregateOutputType = {
@@ -7558,6 +7574,7 @@ export namespace Prisma {
     productId: string | null
     locationId: string | null
     quantity: number | null
+    revision: number | null
   }
 
   export type InventoryCountAggregateOutputType = {
@@ -7565,16 +7582,19 @@ export namespace Prisma {
     productId: number
     locationId: number
     quantity: number
+    revision: number
     _all: number
   }
 
 
   export type InventoryAvgAggregateInputType = {
     quantity?: true
+    revision?: true
   }
 
   export type InventorySumAggregateInputType = {
     quantity?: true
+    revision?: true
   }
 
   export type InventoryMinAggregateInputType = {
@@ -7582,6 +7602,7 @@ export namespace Prisma {
     productId?: true
     locationId?: true
     quantity?: true
+    revision?: true
   }
 
   export type InventoryMaxAggregateInputType = {
@@ -7589,6 +7610,7 @@ export namespace Prisma {
     productId?: true
     locationId?: true
     quantity?: true
+    revision?: true
   }
 
   export type InventoryCountAggregateInputType = {
@@ -7596,6 +7618,7 @@ export namespace Prisma {
     productId?: true
     locationId?: true
     quantity?: true
+    revision?: true
     _all?: true
   }
 
@@ -7690,6 +7713,7 @@ export namespace Prisma {
     productId: string
     locationId: string
     quantity: number
+    revision: number
     _count: InventoryCountAggregateOutputType | null
     _avg: InventoryAvgAggregateOutputType | null
     _sum: InventorySumAggregateOutputType | null
@@ -7716,6 +7740,7 @@ export namespace Prisma {
     productId?: boolean
     locationId?: boolean
     quantity?: boolean
+    revision?: boolean
     product?: boolean | ProductDefaultArgs<ExtArgs>
     location?: boolean | LocationDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["inventory"]>
@@ -7725,6 +7750,7 @@ export namespace Prisma {
     productId?: boolean
     locationId?: boolean
     quantity?: boolean
+    revision?: boolean
     product?: boolean | ProductDefaultArgs<ExtArgs>
     location?: boolean | LocationDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["inventory"]>
@@ -7734,6 +7760,7 @@ export namespace Prisma {
     productId?: boolean
     locationId?: boolean
     quantity?: boolean
+    revision?: boolean
     product?: boolean | ProductDefaultArgs<ExtArgs>
     location?: boolean | LocationDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["inventory"]>
@@ -7743,9 +7770,10 @@ export namespace Prisma {
     productId?: boolean
     locationId?: boolean
     quantity?: boolean
+    revision?: boolean
   }
 
-  export type InventoryOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "productId" | "locationId" | "quantity", ExtArgs["result"]["inventory"]>
+  export type InventoryOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "productId" | "locationId" | "quantity" | "revision", ExtArgs["result"]["inventory"]>
   export type InventoryInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     product?: boolean | ProductDefaultArgs<ExtArgs>
     location?: boolean | LocationDefaultArgs<ExtArgs>
@@ -7770,6 +7798,7 @@ export namespace Prisma {
       productId: string
       locationId: string
       quantity: number
+      revision: number
     }, ExtArgs["result"]["inventory"]>
     composites: {}
   }
@@ -8199,6 +8228,7 @@ export namespace Prisma {
     readonly productId: FieldRef<"Inventory", 'String'>
     readonly locationId: FieldRef<"Inventory", 'String'>
     readonly quantity: FieldRef<"Inventory", 'Int'>
+    readonly revision: FieldRef<"Inventory", 'Int'>
   }
     
 
@@ -21393,6 +21423,7 @@ export namespace Prisma {
     lowestWholesalePrice: 'lowestWholesalePrice',
     unit: 'unit',
     image: 'image',
+    archivedAt: 'archivedAt',
     defectiveStock: 'defectiveStock',
     totalRefunded: 'totalRefunded'
   };
@@ -21413,7 +21444,8 @@ export namespace Prisma {
     id: 'id',
     productId: 'productId',
     locationId: 'locationId',
-    quantity: 'quantity'
+    quantity: 'quantity',
+    revision: 'revision'
   };
 
   export type InventoryScalarFieldEnum = (typeof InventoryScalarFieldEnum)[keyof typeof InventoryScalarFieldEnum]
@@ -21905,6 +21937,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFilter<"Product"> | Decimal | DecimalJsLike | number | string
     unit?: StringFilter<"Product"> | string
     image?: StringNullableFilter<"Product"> | string | null
+    archivedAt?: DateTimeNullableFilter<"Product"> | Date | string | null
     defectiveStock?: IntFilter<"Product"> | number
     totalRefunded?: IntFilter<"Product"> | number
     category?: XOR<CategoryScalarRelationFilter, CategoryWhereInput>
@@ -21927,6 +21960,7 @@ export namespace Prisma {
     lowestWholesalePrice?: SortOrder
     unit?: SortOrder
     image?: SortOrderInput | SortOrder
+    archivedAt?: SortOrderInput | SortOrder
     defectiveStock?: SortOrder
     totalRefunded?: SortOrder
     category?: CategoryOrderByWithRelationInput
@@ -21952,6 +21986,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFilter<"Product"> | Decimal | DecimalJsLike | number | string
     unit?: StringFilter<"Product"> | string
     image?: StringNullableFilter<"Product"> | string | null
+    archivedAt?: DateTimeNullableFilter<"Product"> | Date | string | null
     defectiveStock?: IntFilter<"Product"> | number
     totalRefunded?: IntFilter<"Product"> | number
     category?: XOR<CategoryScalarRelationFilter, CategoryWhereInput>
@@ -21974,6 +22009,7 @@ export namespace Prisma {
     lowestWholesalePrice?: SortOrder
     unit?: SortOrder
     image?: SortOrderInput | SortOrder
+    archivedAt?: SortOrderInput | SortOrder
     defectiveStock?: SortOrder
     totalRefunded?: SortOrder
     _count?: ProductCountOrderByAggregateInput
@@ -21999,6 +22035,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalWithAggregatesFilter<"Product"> | Decimal | DecimalJsLike | number | string
     unit?: StringWithAggregatesFilter<"Product"> | string
     image?: StringNullableWithAggregatesFilter<"Product"> | string | null
+    archivedAt?: DateTimeNullableWithAggregatesFilter<"Product"> | Date | string | null
     defectiveStock?: IntWithAggregatesFilter<"Product"> | number
     totalRefunded?: IntWithAggregatesFilter<"Product"> | number
   }
@@ -22062,6 +22099,7 @@ export namespace Prisma {
     productId?: StringFilter<"Inventory"> | string
     locationId?: StringFilter<"Inventory"> | string
     quantity?: IntFilter<"Inventory"> | number
+    revision?: IntFilter<"Inventory"> | number
     product?: XOR<ProductScalarRelationFilter, ProductWhereInput>
     location?: XOR<LocationScalarRelationFilter, LocationWhereInput>
   }
@@ -22071,6 +22109,7 @@ export namespace Prisma {
     productId?: SortOrder
     locationId?: SortOrder
     quantity?: SortOrder
+    revision?: SortOrder
     product?: ProductOrderByWithRelationInput
     location?: LocationOrderByWithRelationInput
   }
@@ -22084,6 +22123,7 @@ export namespace Prisma {
     productId?: StringFilter<"Inventory"> | string
     locationId?: StringFilter<"Inventory"> | string
     quantity?: IntFilter<"Inventory"> | number
+    revision?: IntFilter<"Inventory"> | number
     product?: XOR<ProductScalarRelationFilter, ProductWhereInput>
     location?: XOR<LocationScalarRelationFilter, LocationWhereInput>
   }, "id" | "productId_locationId">
@@ -22093,6 +22133,7 @@ export namespace Prisma {
     productId?: SortOrder
     locationId?: SortOrder
     quantity?: SortOrder
+    revision?: SortOrder
     _count?: InventoryCountOrderByAggregateInput
     _avg?: InventoryAvgOrderByAggregateInput
     _max?: InventoryMaxOrderByAggregateInput
@@ -22108,6 +22149,7 @@ export namespace Prisma {
     productId?: StringWithAggregatesFilter<"Inventory"> | string
     locationId?: StringWithAggregatesFilter<"Inventory"> | string
     quantity?: IntWithAggregatesFilter<"Inventory"> | number
+    revision?: IntWithAggregatesFilter<"Inventory"> | number
   }
 
   export type TransactionWhereInput = {
@@ -23073,6 +23115,7 @@ export namespace Prisma {
     lowestWholesalePrice?: Decimal | DecimalJsLike | number | string
     unit?: string
     image?: string | null
+    archivedAt?: Date | string | null
     defectiveStock?: number
     totalRefunded?: number
     category: CategoryCreateNestedOneWithoutProductsInput
@@ -23095,6 +23138,7 @@ export namespace Prisma {
     lowestWholesalePrice?: Decimal | DecimalJsLike | number | string
     unit?: string
     image?: string | null
+    archivedAt?: Date | string | null
     defectiveStock?: number
     totalRefunded?: number
     inventoryItems?: InventoryUncheckedCreateNestedManyWithoutProductInput
@@ -23115,6 +23159,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     unit?: StringFieldUpdateOperationsInput | string
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     category?: CategoryUpdateOneRequiredWithoutProductsNestedInput
@@ -23137,6 +23182,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     unit?: StringFieldUpdateOperationsInput | string
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     inventoryItems?: InventoryUncheckedUpdateManyWithoutProductNestedInput
@@ -23158,6 +23204,7 @@ export namespace Prisma {
     lowestWholesalePrice?: Decimal | DecimalJsLike | number | string
     unit?: string
     image?: string | null
+    archivedAt?: Date | string | null
     defectiveStock?: number
     totalRefunded?: number
   }
@@ -23174,6 +23221,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     unit?: StringFieldUpdateOperationsInput | string
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
   }
@@ -23191,6 +23239,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     unit?: StringFieldUpdateOperationsInput | string
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
   }
@@ -23252,6 +23301,7 @@ export namespace Prisma {
   export type InventoryCreateInput = {
     id?: string
     quantity?: number
+    revision?: number
     product: ProductCreateNestedOneWithoutInventoryItemsInput
     location: LocationCreateNestedOneWithoutInventoryInput
   }
@@ -23261,11 +23311,13 @@ export namespace Prisma {
     productId: string
     locationId: string
     quantity?: number
+    revision?: number
   }
 
   export type InventoryUpdateInput = {
     id?: StringFieldUpdateOperationsInput | string
     quantity?: IntFieldUpdateOperationsInput | number
+    revision?: IntFieldUpdateOperationsInput | number
     product?: ProductUpdateOneRequiredWithoutInventoryItemsNestedInput
     location?: LocationUpdateOneRequiredWithoutInventoryNestedInput
   }
@@ -23275,6 +23327,7 @@ export namespace Prisma {
     productId?: StringFieldUpdateOperationsInput | string
     locationId?: StringFieldUpdateOperationsInput | string
     quantity?: IntFieldUpdateOperationsInput | number
+    revision?: IntFieldUpdateOperationsInput | number
   }
 
   export type InventoryCreateManyInput = {
@@ -23282,11 +23335,13 @@ export namespace Prisma {
     productId: string
     locationId: string
     quantity?: number
+    revision?: number
   }
 
   export type InventoryUpdateManyMutationInput = {
     id?: StringFieldUpdateOperationsInput | string
     quantity?: IntFieldUpdateOperationsInput | number
+    revision?: IntFieldUpdateOperationsInput | number
   }
 
   export type InventoryUncheckedUpdateManyInput = {
@@ -23294,6 +23349,7 @@ export namespace Prisma {
     productId?: StringFieldUpdateOperationsInput | string
     locationId?: StringFieldUpdateOperationsInput | string
     quantity?: IntFieldUpdateOperationsInput | number
+    revision?: IntFieldUpdateOperationsInput | number
   }
 
   export type TransactionCreateInput = {
@@ -24364,6 +24420,17 @@ export namespace Prisma {
     name?: SortOrder
   }
 
+  export type DateTimeNullableFilter<$PrismaModel = never> = {
+    equals?: Date | string | DateTimeFieldRefInput<$PrismaModel> | null
+    in?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel> | null
+    notIn?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel> | null
+    lt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    lte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    not?: NestedDateTimeNullableFilter<$PrismaModel> | Date | string | null
+  }
+
   export type IntFilter<$PrismaModel = never> = {
     equals?: number | IntFieldRefInput<$PrismaModel>
     in?: number[] | ListIntFieldRefInput<$PrismaModel>
@@ -24433,6 +24500,7 @@ export namespace Prisma {
     lowestWholesalePrice?: SortOrder
     unit?: SortOrder
     image?: SortOrder
+    archivedAt?: SortOrder
     defectiveStock?: SortOrder
     totalRefunded?: SortOrder
   }
@@ -24461,6 +24529,7 @@ export namespace Prisma {
     lowestWholesalePrice?: SortOrder
     unit?: SortOrder
     image?: SortOrder
+    archivedAt?: SortOrder
     defectiveStock?: SortOrder
     totalRefunded?: SortOrder
   }
@@ -24478,6 +24547,7 @@ export namespace Prisma {
     lowestWholesalePrice?: SortOrder
     unit?: SortOrder
     image?: SortOrder
+    archivedAt?: SortOrder
     defectiveStock?: SortOrder
     totalRefunded?: SortOrder
   }
@@ -24491,6 +24561,20 @@ export namespace Prisma {
     lowestWholesalePrice?: SortOrder
     defectiveStock?: SortOrder
     totalRefunded?: SortOrder
+  }
+
+  export type DateTimeNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: Date | string | DateTimeFieldRefInput<$PrismaModel> | null
+    in?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel> | null
+    notIn?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel> | null
+    lt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    lte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    not?: NestedDateTimeNullableWithAggregatesFilter<$PrismaModel> | Date | string | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedDateTimeNullableFilter<$PrismaModel>
+    _max?: NestedDateTimeNullableFilter<$PrismaModel>
   }
 
   export type IntWithAggregatesFilter<$PrismaModel = never> = {
@@ -24574,10 +24658,12 @@ export namespace Prisma {
     productId?: SortOrder
     locationId?: SortOrder
     quantity?: SortOrder
+    revision?: SortOrder
   }
 
   export type InventoryAvgOrderByAggregateInput = {
     quantity?: SortOrder
+    revision?: SortOrder
   }
 
   export type InventoryMaxOrderByAggregateInput = {
@@ -24585,6 +24671,7 @@ export namespace Prisma {
     productId?: SortOrder
     locationId?: SortOrder
     quantity?: SortOrder
+    revision?: SortOrder
   }
 
   export type InventoryMinOrderByAggregateInput = {
@@ -24592,10 +24679,12 @@ export namespace Prisma {
     productId?: SortOrder
     locationId?: SortOrder
     quantity?: SortOrder
+    revision?: SortOrder
   }
 
   export type InventorySumOrderByAggregateInput = {
     quantity?: SortOrder
+    revision?: SortOrder
   }
 
   export type EnumTransactionTypeFilter<$PrismaModel = never> = {
@@ -25444,6 +25533,10 @@ export namespace Prisma {
     connectOrCreate?: RefundItemCreateOrConnectWithoutProductInput | RefundItemCreateOrConnectWithoutProductInput[]
     createMany?: RefundItemCreateManyProductInputEnvelope
     connect?: RefundItemWhereUniqueInput | RefundItemWhereUniqueInput[]
+  }
+
+  export type NullableDateTimeFieldUpdateOperationsInput = {
+    set?: Date | string | null
   }
 
   export type IntFieldUpdateOperationsInput = {
@@ -26491,6 +26584,31 @@ export namespace Prisma {
     _max?: NestedDateTimeFilter<$PrismaModel>
   }
 
+  export type NestedDateTimeNullableFilter<$PrismaModel = never> = {
+    equals?: Date | string | DateTimeFieldRefInput<$PrismaModel> | null
+    in?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel> | null
+    notIn?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel> | null
+    lt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    lte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    not?: NestedDateTimeNullableFilter<$PrismaModel> | Date | string | null
+  }
+
+  export type NestedDateTimeNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: Date | string | DateTimeFieldRefInput<$PrismaModel> | null
+    in?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel> | null
+    notIn?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel> | null
+    lt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    lte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    not?: NestedDateTimeNullableWithAggregatesFilter<$PrismaModel> | Date | string | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedDateTimeNullableFilter<$PrismaModel>
+    _max?: NestedDateTimeNullableFilter<$PrismaModel>
+  }
+
   export type NestedIntWithAggregatesFilter<$PrismaModel = never> = {
     equals?: number | IntFieldRefInput<$PrismaModel>
     in?: number[] | ListIntFieldRefInput<$PrismaModel>
@@ -26869,6 +26987,7 @@ export namespace Prisma {
     lowestWholesalePrice?: Decimal | DecimalJsLike | number | string
     unit?: string
     image?: string | null
+    archivedAt?: Date | string | null
     defectiveStock?: number
     totalRefunded?: number
     inventoryItems?: InventoryCreateNestedManyWithoutProductInput
@@ -26889,6 +27008,7 @@ export namespace Prisma {
     lowestWholesalePrice?: Decimal | DecimalJsLike | number | string
     unit?: string
     image?: string | null
+    archivedAt?: Date | string | null
     defectiveStock?: number
     totalRefunded?: number
     inventoryItems?: InventoryUncheckedCreateNestedManyWithoutProductInput
@@ -26939,6 +27059,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFilter<"Product"> | Decimal | DecimalJsLike | number | string
     unit?: StringFilter<"Product"> | string
     image?: StringNullableFilter<"Product"> | string | null
+    archivedAt?: DateTimeNullableFilter<"Product"> | Date | string | null
     defectiveStock?: IntFilter<"Product"> | number
     totalRefunded?: IntFilter<"Product"> | number
   }
@@ -26961,6 +27082,7 @@ export namespace Prisma {
   export type InventoryCreateWithoutProductInput = {
     id?: string
     quantity?: number
+    revision?: number
     location: LocationCreateNestedOneWithoutInventoryInput
   }
 
@@ -26968,6 +27090,7 @@ export namespace Prisma {
     id?: string
     locationId: string
     quantity?: number
+    revision?: number
   }
 
   export type InventoryCreateOrConnectWithoutProductInput = {
@@ -27099,6 +27222,7 @@ export namespace Prisma {
     productId?: StringFilter<"Inventory"> | string
     locationId?: StringFilter<"Inventory"> | string
     quantity?: IntFilter<"Inventory"> | number
+    revision?: IntFilter<"Inventory"> | number
   }
 
   export type TransactionItemUpsertWithWhereUniqueWithoutProductInput = {
@@ -27186,6 +27310,7 @@ export namespace Prisma {
   export type InventoryCreateWithoutLocationInput = {
     id?: string
     quantity?: number
+    revision?: number
     product: ProductCreateNestedOneWithoutInventoryItemsInput
   }
 
@@ -27193,6 +27318,7 @@ export namespace Prisma {
     id?: string
     productId: string
     quantity?: number
+    revision?: number
   }
 
   export type InventoryCreateOrConnectWithoutLocationInput = {
@@ -27343,6 +27469,7 @@ export namespace Prisma {
     lowestWholesalePrice?: Decimal | DecimalJsLike | number | string
     unit?: string
     image?: string | null
+    archivedAt?: Date | string | null
     defectiveStock?: number
     totalRefunded?: number
     category: CategoryCreateNestedOneWithoutProductsInput
@@ -27364,6 +27491,7 @@ export namespace Prisma {
     lowestWholesalePrice?: Decimal | DecimalJsLike | number | string
     unit?: string
     image?: string | null
+    archivedAt?: Date | string | null
     defectiveStock?: number
     totalRefunded?: number
     transactionItems?: TransactionItemUncheckedCreateNestedManyWithoutProductInput
@@ -27420,6 +27548,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     unit?: StringFieldUpdateOperationsInput | string
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     category?: CategoryUpdateOneRequiredWithoutProductsNestedInput
@@ -27441,6 +27570,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     unit?: StringFieldUpdateOperationsInput | string
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     transactionItems?: TransactionItemUncheckedUpdateManyWithoutProductNestedInput
@@ -27752,6 +27882,7 @@ export namespace Prisma {
     lowestWholesalePrice?: Decimal | DecimalJsLike | number | string
     unit?: string
     image?: string | null
+    archivedAt?: Date | string | null
     defectiveStock?: number
     totalRefunded?: number
     category: CategoryCreateNestedOneWithoutProductsInput
@@ -27773,6 +27904,7 @@ export namespace Prisma {
     lowestWholesalePrice?: Decimal | DecimalJsLike | number | string
     unit?: string
     image?: string | null
+    archivedAt?: Date | string | null
     defectiveStock?: number
     totalRefunded?: number
     inventoryItems?: InventoryUncheckedCreateNestedManyWithoutProductInput
@@ -27841,6 +27973,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     unit?: StringFieldUpdateOperationsInput | string
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     category?: CategoryUpdateOneRequiredWithoutProductsNestedInput
@@ -27862,6 +27995,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     unit?: StringFieldUpdateOperationsInput | string
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     inventoryItems?: InventoryUncheckedUpdateManyWithoutProductNestedInput
@@ -28466,6 +28600,7 @@ export namespace Prisma {
     lowestWholesalePrice?: Decimal | DecimalJsLike | number | string
     unit?: string
     image?: string | null
+    archivedAt?: Date | string | null
     defectiveStock?: number
     totalRefunded?: number
     category: CategoryCreateNestedOneWithoutProductsInput
@@ -28487,6 +28622,7 @@ export namespace Prisma {
     lowestWholesalePrice?: Decimal | DecimalJsLike | number | string
     unit?: string
     image?: string | null
+    archivedAt?: Date | string | null
     defectiveStock?: number
     totalRefunded?: number
     inventoryItems?: InventoryUncheckedCreateNestedManyWithoutProductInput
@@ -28569,6 +28705,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     unit?: StringFieldUpdateOperationsInput | string
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     category?: CategoryUpdateOneRequiredWithoutProductsNestedInput
@@ -28590,6 +28727,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     unit?: StringFieldUpdateOperationsInput | string
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     inventoryItems?: InventoryUncheckedUpdateManyWithoutProductNestedInput
@@ -28854,6 +28992,7 @@ export namespace Prisma {
     lowestWholesalePrice?: Decimal | DecimalJsLike | number | string
     unit?: string
     image?: string | null
+    archivedAt?: Date | string | null
     defectiveStock?: number
     totalRefunded?: number
     category: CategoryCreateNestedOneWithoutProductsInput
@@ -28875,6 +29014,7 @@ export namespace Prisma {
     lowestWholesalePrice?: Decimal | DecimalJsLike | number | string
     unit?: string
     image?: string | null
+    archivedAt?: Date | string | null
     defectiveStock?: number
     totalRefunded?: number
     inventoryItems?: InventoryUncheckedCreateNestedManyWithoutProductInput
@@ -28939,6 +29079,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     unit?: StringFieldUpdateOperationsInput | string
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     category?: CategoryUpdateOneRequiredWithoutProductsNestedInput
@@ -28960,6 +29101,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     unit?: StringFieldUpdateOperationsInput | string
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     inventoryItems?: InventoryUncheckedUpdateManyWithoutProductNestedInput
@@ -29345,6 +29487,7 @@ export namespace Prisma {
     lowestWholesalePrice?: Decimal | DecimalJsLike | number | string
     unit?: string
     image?: string | null
+    archivedAt?: Date | string | null
     defectiveStock?: number
     totalRefunded?: number
   }
@@ -29361,6 +29504,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     unit?: StringFieldUpdateOperationsInput | string
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     inventoryItems?: InventoryUpdateManyWithoutProductNestedInput
@@ -29381,6 +29525,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     unit?: StringFieldUpdateOperationsInput | string
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     inventoryItems?: InventoryUncheckedUpdateManyWithoutProductNestedInput
@@ -29401,6 +29546,7 @@ export namespace Prisma {
     lowestWholesalePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     unit?: StringFieldUpdateOperationsInput | string
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
   }
@@ -29409,6 +29555,7 @@ export namespace Prisma {
     id?: string
     locationId: string
     quantity?: number
+    revision?: number
   }
 
   export type TransactionItemCreateManyProductInput = {
@@ -29436,6 +29583,7 @@ export namespace Prisma {
   export type InventoryUpdateWithoutProductInput = {
     id?: StringFieldUpdateOperationsInput | string
     quantity?: IntFieldUpdateOperationsInput | number
+    revision?: IntFieldUpdateOperationsInput | number
     location?: LocationUpdateOneRequiredWithoutInventoryNestedInput
   }
 
@@ -29443,12 +29591,14 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     locationId?: StringFieldUpdateOperationsInput | string
     quantity?: IntFieldUpdateOperationsInput | number
+    revision?: IntFieldUpdateOperationsInput | number
   }
 
   export type InventoryUncheckedUpdateManyWithoutProductInput = {
     id?: StringFieldUpdateOperationsInput | string
     locationId?: StringFieldUpdateOperationsInput | string
     quantity?: IntFieldUpdateOperationsInput | number
+    revision?: IntFieldUpdateOperationsInput | number
   }
 
   export type TransactionItemUpdateWithoutProductInput = {
@@ -29521,6 +29671,7 @@ export namespace Prisma {
     id?: string
     productId: string
     quantity?: number
+    revision?: number
   }
 
   export type TransactionCreateManyFromLocationInput = {
@@ -29546,6 +29697,7 @@ export namespace Prisma {
   export type InventoryUpdateWithoutLocationInput = {
     id?: StringFieldUpdateOperationsInput | string
     quantity?: IntFieldUpdateOperationsInput | number
+    revision?: IntFieldUpdateOperationsInput | number
     product?: ProductUpdateOneRequiredWithoutInventoryItemsNestedInput
   }
 
@@ -29553,12 +29705,14 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     productId?: StringFieldUpdateOperationsInput | string
     quantity?: IntFieldUpdateOperationsInput | number
+    revision?: IntFieldUpdateOperationsInput | number
   }
 
   export type InventoryUncheckedUpdateManyWithoutLocationInput = {
     id?: StringFieldUpdateOperationsInput | string
     productId?: StringFieldUpdateOperationsInput | string
     quantity?: IntFieldUpdateOperationsInput | number
+    revision?: IntFieldUpdateOperationsInput | number
   }
 
   export type TransactionUpdateWithoutFromLocationInput = {

@@ -32,6 +32,8 @@ import { formatEgp, formatShortDate, sliceVisibleItems } from '@/lib/mobile-erp'
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import { printHtmlDocument } from '@/components/ui/PrintExport';
 import { BottomSheet } from '@/components/mobile/BottomSheet';
+import { PaymentCorrectionButton, PaymentCorrectionDialog, paymentCorrectionNotice } from '@/components/payments/PaymentCorrectionDialog';
+import { getPaymentMethodLabel, type PaymentMethod } from '@/lib/customer-payments';
 import { useMobileToast } from '@/components/mobile/ToastProvider';
 import { SearchInput } from '@/components/ui/SearchInput';
 
@@ -52,6 +54,14 @@ interface CustomerProfileData {
     address: string;
     balance: number;
   };
+  payments?: {
+    id: string;
+    amount: number;
+    method: PaymentMethod;
+    recordedAt: string;
+    eventDate?: string | null;
+    notes: string;
+  }[];
   invoices: {
     id: string;
     date: string | Date;
@@ -642,11 +652,13 @@ function CustomerProfileBody({
   profileData,
   isAr,
   locale,
+  onCorrectPayment,
 }: {
   loading: boolean;
   profileData: CustomerProfileData | null;
   isAr: boolean;
   locale: string;
+  onCorrectPayment: (id: string) => void;
 }) {
   if (loading) {
     return (
@@ -667,6 +679,22 @@ function CustomerProfileBody({
           {formatEgp(profileData.profile.balance, locale)}
         </span>
       </div>
+
+      <section className="space-y-2">
+        <h3 className="text-sm font-bold">{isAr ? 'دفعات العميل' : 'Customer payments'}</h3>
+        {profileData.payments?.length ? profileData.payments.map((payment) => (
+          <div key={payment.id} className="space-y-2 rounded-xl border border-neutral-200 p-3 text-sm dark:border-neutral-800">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong>{formatEgp(payment.amount, locale)}</strong>
+              <span className="text-xs text-neutral-500 dark:text-neutral-400">
+                {getPaymentMethodLabel(payment.method, isAr)} · {formatShortDate(payment.eventDate ?? payment.recordedAt, locale)}
+              </span>
+            </div>
+            {payment.notes && <p className="break-words text-xs text-neutral-600 dark:text-neutral-300">{payment.notes}</p>}
+            <PaymentCorrectionButton onClick={() => onCorrectPayment(payment.id)} />
+          </div>
+        )) : <p className="text-xs text-neutral-500">{isAr ? 'لا توجد دفعات مستقلة لهذا العميل.' : 'No standalone payments for this customer.'}</p>}
+      </section>
 
       <div className="space-y-2">
         <h3 className="text-xs font-bold text-neutral-500">
@@ -710,6 +738,7 @@ function CustomerProfileSheet({
   locale,
   onClose,
   onPrint,
+  onCorrectPayment,
 }: {
   open: boolean;
   loading: boolean;
@@ -718,6 +747,7 @@ function CustomerProfileSheet({
   locale: string;
   onClose: () => void;
   onPrint: () => void;
+  onCorrectPayment: (id: string) => void;
 }) {
   const defaultTitle = isAr ? 'ملف العميل' : 'Customer Profile';
   return (
@@ -744,6 +774,7 @@ function CustomerProfileSheet({
       <CustomerProfileBody
         loading={loading}
         profileData={profileData}
+        onCorrectPayment={onCorrectPayment}
         isAr={isAr}
         locale={locale}
       />
@@ -884,6 +915,7 @@ export default function MobileCustomersPage() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileData, setProfileData] = useState<CustomerProfileData | null>(null);
+  const [correctingPaymentId, setCorrectingPaymentId] = useState<string | null>(null);
 
   const refreshData = useCallback(async () => {
     setRefreshing(true);
@@ -1141,12 +1173,38 @@ export default function MobileCustomersPage() {
         isAr={isAr}
         locale={locale}
         onClose={() => setProfileOpen(false)}
+        onCorrectPayment={setCorrectingPaymentId}
         onPrint={() => {
           if (profileData) {
             printHtmlDocument(buildCustomerStatementHtml(profileData, isAr, locale));
           }
         }}
       />
+      {correctingPaymentId && profileData && (
+        <PaymentCorrectionDialog
+          key={correctingPaymentId}
+          kind="customer"
+          paymentId={correctingPaymentId}
+          onClose={() => setCorrectingPaymentId(null)}
+          onSaved={({ id, balance }, operation) => {
+            setCorrectingPaymentId(null);
+            showToast(paymentCorrectionNotice(operation, isAr), 'success');
+            invalidateCustomerCache();
+            const customerId = profileData.profile.id;
+            setProfileData((current) => current?.profile.id === customerId
+              ? {
+                  ...current,
+                  profile: { ...current.profile, balance },
+                  payments: operation === 'cancel' ? current.payments?.filter((payment) => payment.id !== id) : current.payments,
+                }
+              : current);
+            void getCustomerProfile(customerId).then((data) => {
+              setProfileData((current) => current?.profile.id === customerId ? data : current);
+            }).catch(() => showToast(isAr ? 'تعذر تحديث كشف العميل.' : 'Could not refresh the customer statement.', 'error'));
+            void refreshData().catch(() => undefined);
+          }}
+        />
+      )}
     </div>
   );
 }

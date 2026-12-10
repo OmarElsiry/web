@@ -16,6 +16,7 @@ export async function getProducts() {
             const [location, products] = await Promise.all([
                 findDefaultWarehouse(prisma),
                 prisma.product.findMany({
+                    where: { archivedAt: null },
                     include: { category: true },
                     orderBy: { name: 'asc' }
                 })

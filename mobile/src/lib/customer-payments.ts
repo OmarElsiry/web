@@ -28,3 +28,107 @@ export function getPaymentMethodLabel(method: PaymentMethod, isAr: boolean): str
       return isAr ? 'طريقة أخرى' : 'Other';
   }
 }
+
+export interface CustomerPaymentMetadata {
+  kind: 'CUSTOMER_PAYMENT';
+  customerId: string;
+  customerName: string;
+  amount: number;
+  previousBalance: number;
+  remainingBalance: number;
+  method: PaymentMethod;
+  notes: string;
+  eventDate?: string | null;
+}
+
+export interface CustomerPaymentRecord {
+  id: string;
+  customerId: string;
+  customerName: string;
+  amount: number;
+  previousBalance: number;
+  remainingBalance: number;
+  method: PaymentMethod;
+  notes: string;
+  eventDate?: string | null;
+  recordedAt: string;
+  recordedBy: string;
+}
+
+export function parsePaymentMetadata(raw: string | null | undefined): CustomerPaymentMetadata | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('{')) return null;
+
+  try {
+    const parsed = JSON.parse(trimmed) as Partial<CustomerPaymentMetadata> & { paymentDate?: unknown };
+    if (
+      parsed.kind !== 'CUSTOMER_PAYMENT' ||
+      typeof parsed.customerId !== 'string' ||
+      !parsed.customerId ||
+      typeof parsed.amount !== 'number' ||
+      !Number.isFinite(parsed.amount) ||
+      parsed.amount <= 0
+    ) {
+      return null;
+    }
+
+    const previousBalance =
+      typeof parsed.previousBalance === 'number' && Number.isFinite(parsed.previousBalance)
+        ? roundCurrency(parsed.previousBalance)
+        : 0;
+    const remainingBalance =
+      typeof parsed.remainingBalance === 'number' && Number.isFinite(parsed.remainingBalance)
+        ? roundCurrency(parsed.remainingBalance)
+        : Math.max(0, roundCurrency(previousBalance - parsed.amount));
+
+    return {
+      kind: 'CUSTOMER_PAYMENT',
+      customerId: parsed.customerId,
+      customerName: typeof parsed.customerName === 'string' ? parsed.customerName : '',
+      amount: roundCurrency(parsed.amount),
+      previousBalance,
+      remainingBalance,
+      method: normalizePaymentMethod(parsed.method),
+      notes: typeof parsed.notes === 'string' ? parsed.notes : '',
+      ...(typeof parsed.paymentDate === 'string' ? { eventDate: parsed.paymentDate } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface AuditLogPaymentRow {
+  id: string;
+  reason: string | null;
+  timestamp: string | Date;
+  user?: { name?: string | null; username?: string | null } | null;
+}
+
+export function extractCustomerPaymentsFromAuditLogs(
+  logs: AuditLogPaymentRow[],
+  customerId: string,
+): CustomerPaymentRecord[] {
+  const records: CustomerPaymentRecord[] = [];
+  for (const log of logs) {
+    const meta = parsePaymentMetadata(log.reason);
+    if (!meta || meta.customerId !== customerId) continue;
+
+    const recordedAt =
+      log.timestamp instanceof Date ? log.timestamp.toISOString() : String(log.timestamp);
+    records.push({
+      id: log.id,
+      customerId: meta.customerId,
+      customerName: meta.customerName,
+      amount: meta.amount,
+      previousBalance: meta.previousBalance,
+      remainingBalance: meta.remainingBalance,
+      method: meta.method,
+      notes: meta.notes,
+      ...(meta.eventDate ? { eventDate: meta.eventDate } : {}),
+      recordedAt,
+      recordedBy: log.user?.name || log.user?.username || 'System',
+    });
+  }
+  return records;
+}

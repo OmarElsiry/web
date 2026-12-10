@@ -35,6 +35,9 @@ const messages: Record<string, [string, string]> = {
   invoice_changed: ['بيانات الفاتورة اتغيّرت. حمّل أحدث بيانات قبل الحفظ.', 'This invoice has changed. Load the latest details before saving.'],
   invoice_refunds_exceed_total: ['إجمالي الفاتورة بعد التصحيح أقل من قيمة المرتجعات المسجّلة.', 'The corrected invoice total would be lower than the recorded refunds.'],
   receipt_changed: ['بيانات التوريد اتغيّرت. حمّل أحدث بيانات قبل الحفظ.', 'This receipt has changed. Load the latest details before saving.'],
+  supplier_history_conflict: ['التعديل هيخلي رصيد إحدى دفعات المورد اللاحقة بالسالب. راجع كشف الحساب أولًا.', 'This change would leave a later supplier entry with a negative balance. Review the supplier ledger first.'],
+  ledger_order_ambiguous: ['حركات قديمة ليها نفس وقت التسجيل. راجع ترتيبها قبل التعديل.', 'Older supplier entries share the same posting time and need review.'],
+  ledger_changed: ['فيه عملية تانية على الحساب. حاول مرة تانية.', 'Another change is in progress. Try again.'],
   receipt_already_paid: ['القيمة الجديدة أقل من الدفعات المسجّلة. راجع حساب المورد قبل تخفيض السعر.', 'The new amount would leave this receipt or supplier overpaid. Review the recorded payments before reducing the price.'],
   save_failed: ['تعذّر تنفيذ العملية. حاول مرة أخرى.', 'The operation could not be completed. Try again.'],
 };

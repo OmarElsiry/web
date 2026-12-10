@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, useDeferredValue } from 'react';
+import { useState, useEffect, useCallback, useMemo, useDeferredValue, useRef } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { ClipboardCheck, RefreshCcw, Save, Filter, AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { getStocktakeItems, reconcileStock, StockAdjustment } from '@/app/actions/stocktake';
@@ -14,6 +14,9 @@ interface Product {
     id: string;
     name: string;
     stock: number;
+    warehouseId: string | null;
+    inventoryId: string | null;
+    revision: number | null;
     category: string;
     price: number;
     locations: { id: string; name: string; quantity: number }[];
@@ -30,6 +33,7 @@ export default function StocktakePage() {
 
     // Map of productId -> actualStock
     const [counts, setCounts] = useState<Record<string, number>>({});
+    const submitted = useRef<{ key: string; id: string } | null>(null);
     const [saving, setSaving] = useState(false);
     const [showConfirmModal, setShowConfirmModal] = useState(false);
     const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -97,6 +101,8 @@ export default function StocktakePage() {
             if (actual !== undefined && actual !== p.stock) {
                 list.push({
                     productId: p.id,
+                    inventoryId: p.inventoryId,
+                    revision: p.revision,
                     currentStock: p.stock,
                     actualStock: actual
                 });
@@ -112,11 +118,24 @@ export default function StocktakePage() {
     }, [hasAdjustments]);
 
     const handleConfirmSave = useCallback(async () => {
-        if (!hasAdjustments) return;
+        if (!hasAdjustments || saving) return;
         setSaving(true);
         setFeedback(null);
         try {
-            await reconcileStock(adjustments);
+            const warehouseId = products[0]?.warehouseId ?? null;
+            const key = JSON.stringify({ warehouseId, adjustments });
+            if (submitted.current?.key !== key) submitted.current = { key, id: crypto.randomUUID() };
+            const result = await reconcileStock({ requestId: submitted.current.id, warehouseId, adjustments });
+            if (!result.success) {
+                if (result.error === 'stale_stocktake') {
+                    setShowConfirmModal(false);
+                    await loadData();
+                    setFeedback({ type: 'error', message: locale === 'ar' ? 'المخزون اتغيّر. راجع الكميات وأعد العد قبل الاعتماد.' : 'Stock changed. Review the latest quantities and count again.' });
+                    return;
+                }
+                throw new Error(result.error);
+            }
+            submitted.current = null;
             setShowConfirmModal(false);
             setFeedback({ type: 'success', message: t('success') });
             await loadData();
@@ -127,7 +146,7 @@ export default function StocktakePage() {
         } finally {
             setSaving(false);
         }
-    }, [hasAdjustments, adjustments, loadData, t]);
+    }, [hasAdjustments, adjustments, loadData, locale, products, saving, t]);
 
     const handleSearchValueChange = useCallback((val: string) => {
         setSearch(val);
