@@ -247,6 +247,11 @@
     "noResults": "No invoices found.",
     "walkInCustomer": "Walk-in Customer",
     "paid": "Paid",
+    "paymentBadge": {
+      "paid": "Paid",
+      "partiallyPaid": "Partially paid",
+      "unpaid": "Unpaid"
+    },
     "printTooltip": "Print / Download PDF",
     "showHidden": "Show Hidden Fields",
     "invoiceTitle": "INVOICE",

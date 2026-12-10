@@ -247,6 +247,11 @@
     "noResults": "لا توجد فواتير.",
     "walkInCustomer": "عميل نقدي",
     "paid": "تم الدفع",
+    "paymentBadge": {
+      "paid": "مدفوع",
+      "partiallyPaid": "مدفوع جزئيًا",
+      "unpaid": "غير مدفوع"
+    },
     "printTooltip": "طباعة / تحميل PDF",
     "showHidden": "إظهار الحقول المخفية",
     "invoiceTitle": "فاتورة",

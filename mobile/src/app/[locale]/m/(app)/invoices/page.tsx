@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { Link } from '@/i18n/routing';
 import {
@@ -34,6 +34,7 @@ import {
   type RefundDraftLine,
 } from '@/lib/mobile-erp';
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
+import { roundCurrency } from '@/lib/customer-payments';
 import { printHtmlDocument } from '@/components/ui/PrintExport';
 import { BottomSheet } from '@/components/mobile/BottomSheet';
 import { useMobileSession } from '@/components/mobile/MobileShell';
@@ -180,6 +181,27 @@ function buildInvoicesReportHtml(
   `;
 }
 
+const invoicePaymentBadgeStyles = {
+  paid: 'bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20',
+  partiallyPaid: 'bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30',
+  unpaid: 'bg-neutral-500/10 text-neutral-700 dark:text-neutral-300 border-neutral-300 dark:border-neutral-700',
+};
+
+function InvoicePaymentBadge({ totalAmount, amountPaid }: Pick<InvoiceRecord, 'totalAmount' | 'amountPaid'>) {
+  const t = useTranslations('Invoices');
+  const paid = roundCurrency(amountPaid);
+  const total = roundCurrency(totalAmount);
+  let status: keyof typeof invoicePaymentBadgeStyles = 'unpaid';
+  if (paid >= total) status = 'paid';
+  else if (paid > 0) status = 'partiallyPaid';
+
+  return (
+    <span className={clsx('rounded-lg border px-2 py-0.5 text-[11px] font-bold', invoicePaymentBadgeStyles[status])}>
+      {t(`paymentBadge.${status}`)}
+    </span>
+  );
+}
+
 function InvoiceCard({
   inv,
   isAr,
@@ -228,7 +250,7 @@ function InvoiceCard({
       <button
         type="button"
         onClick={() => onSelect(inv)}
-        className="w-full flex items-center justify-between text-xs pt-2 border-t border-neutral-100 dark:border-neutral-800"
+        className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-2 text-start text-xs dark:border-neutral-800"
       >
         <span className="text-neutral-500 dark:text-neutral-400">
           {inv.items.length} {isAr ? 'أصناف' : 'items'}
@@ -239,15 +261,14 @@ function InvoiceCard({
             </span>
           )}
         </span>
-        {inv.currentBalance > 0 ? (
-          <span className="font-bold text-red-600 dark:text-red-400 m3-num">
-            {isAr ? 'متبقي:' : 'Due:'} {formatEgp(inv.currentBalance, locale)}
-          </span>
-        ) : (
-          <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-            {isAr ? 'مسددة بالكامل' : 'Settled'}
-          </span>
-        )}
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {inv.currentBalance > 0 && (
+            <span className="font-bold text-red-700 dark:text-red-400 m3-num">
+              {isAr ? 'رصيد العميل' : 'Customer balance'} {formatEgp(inv.currentBalance, locale)}
+            </span>
+          )}
+          <InvoicePaymentBadge totalAmount={inv.totalAmount} amountPaid={inv.amountPaid} />
+        </span>
       </button>
     </div>
   );
