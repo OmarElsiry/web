@@ -41,6 +41,7 @@ import { canManageInvoices } from '@/lib/permissions';
 import { useMobileSession } from '@/components/mobile/MobileShell';
 import { useMobileToast } from '@/components/mobile/ToastProvider';
 import { SearchInput } from '@/components/ui/SearchInput';
+import { getAndroidExport, openAndroidInvoicePdf } from '@/lib/android-export';
 
 interface InvoiceItemRow {
   id: string;
@@ -578,6 +579,25 @@ function InvoiceDetailsSheet({
   onOpenEdit: (inv: InvoiceRecord) => void;
   allowInvoiceChanges: boolean;
 }) {
+  const [openingPdf, setOpeningPdf] = useState(false);
+  const { showToast } = useMobileToast();
+
+  async function handlePdfClick(event: React.MouseEvent<HTMLAnchorElement>, invoiceId: string) {
+    const native = getAndroidExport();
+    if (!native) return;
+    event.preventDefault();
+    if (openingPdf) return;
+    setOpeningPdf(true);
+    try {
+      const outcome = await openAndroidInvoicePdf(native, invoiceId);
+      if (outcome === 'saved') showToast(isAr ? 'تم حفظ الفاتورة.' : 'Invoice saved.', 'success');
+    } catch {
+      showToast(isAr ? 'تعذّر فتح ملف الفاتورة.' : 'Could not open the invoice PDF.', 'error');
+    } finally {
+      setOpeningPdf(false);
+    }
+  }
+
   return (
     <BottomSheet
       open={!!invoice}
@@ -624,6 +644,8 @@ function InvoiceDetailsSheet({
             </Link>
             <a
               href={`/api/invoices/${invoice.id}/pdf`}
+              onClick={(event) => { void handlePdfClick(event, invoice.id); }}
+              aria-busy={openingPdf}
               target="_blank"
               rel="noopener noreferrer"
               className="min-h-[44px] rounded-xl border border-neutral-200 dark:border-neutral-700 flex items-center justify-center gap-1.5 text-xs font-bold"

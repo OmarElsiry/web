@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(ZoneUpdaterPlugin.class);
+        registerPlugin(ZoneExportPlugin.class);
         super.onCreate(savedInstanceState);
         configureSystemBarInsets();
         configureWebView();

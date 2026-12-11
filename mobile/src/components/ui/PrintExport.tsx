@@ -9,6 +9,8 @@ import {
   type ReportExportOptions,
 } from '@/lib/report-export';
 
+import { getAndroidExport } from '@/lib/android-export';
+
 const MODAL_ROOT_ID = 'zone-report-export-modal-root';
 
 function triggerBlobDownload(blob: Blob, filename: string): void {
@@ -50,6 +52,7 @@ function openExportPreviewModal(
   const title = options?.title || extractTitleFromHtml(rawHtml) || (isAr ? 'تقرير ZONE ERP' : 'ZONE ERP Report');
   const standaloneHtml = buildStandaloneReportHtml(rawHtml, { title, locale });
   const csvContent = extractTablesToCsv(rawHtml);
+  const native = getAndroidExport();
   const htmlFilename = sanitizeExportFilename(options?.filenameBase || title, 'html');
   const csvFilename = sanitizeExportFilename(options?.filenameBase || title, 'csv');
 
@@ -84,6 +87,7 @@ function openExportPreviewModal(
   actions.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;';
 
   const statusBanner = document.createElement('div');
+  statusBanner.setAttribute('role', 'status');
   statusBanner.style.cssText =
     'display:none;padding:8px 16px;background:#ecfdf5;color:#065f46;border-bottom:1px solid #a7f3d0;font-size:12px;font-weight:600;';
 
@@ -95,14 +99,27 @@ function openExportPreviewModal(
     statusBanner.style.borderBottomColor = isHint ? '#fde68a' : '#a7f3d0';
   };
 
-  const makeButton = (text: string, primary: boolean, onClick: () => void) => {
+  let running = false;
+  const makeButton = (text: string, primary: boolean, onClick: () => void | Promise<void>) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.textContent = text;
     btn.style.cssText = primary
       ? 'padding:8px 14px;border-radius:10px;border:0;background:#ea580c;color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;'
       : 'padding:8px 12px;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:12px;font-weight:700;cursor:pointer;';
-    btn.addEventListener('click', onClick);
+    btn.addEventListener('click', async () => {
+      if (running) return;
+      running = true;
+      actions.setAttribute('aria-busy', 'true');
+      try {
+        await onClick();
+      } catch {
+        showStatus(isAr ? 'تعذّر التصدير. جرّب مرة تانية.' : 'Export failed. Try again.', true);
+      } finally {
+        running = false;
+        actions.removeAttribute('aria-busy');
+      }
+    });
     return btn;
   };
 
@@ -111,28 +128,36 @@ function openExportPreviewModal(
   previewIframe.style.cssText = 'flex:1;width:100%;border:0;background:#ffffff;';
   previewIframe.srcdoc = rawHtml;
 
+  const saveReport = async (text: string, filename: string, mime: 'text/csv' | 'text/html') => {
+    if (native) {
+      statusBanner.style.display = 'none';
+      const { outcome } = await native.saveText({ filename, text, mime });
+      if (outcome === 'saved') showStatus(isAr ? 'تم حفظ الملف.' : 'File saved.');
+      return;
+    }
+    downloadTextFile(text, filename, `${mime};charset=utf-8`);
+    showStatus(isAr ? `تم تحميل الملف: ${filename}` : `Downloaded: ${filename}`);
+  };
+
   if (csvContent) {
     actions.appendChild(
-      makeButton(isAr ? 'تحميل Excel (CSV)' : 'Download CSV (Excel)', true, () => {
-        downloadTextFile(csvContent, csvFilename, 'text/csv;charset=utf-8');
-        showStatus(isAr ? `تم تحميل الملف: ${csvFilename}` : `Downloaded: ${csvFilename}`);
-      }),
+      makeButton(isAr ? 'تحميل Excel (CSV)' : 'Download CSV (Excel)', true, () =>
+        saveReport(csvContent, csvFilename, 'text/csv')),
     );
   }
 
   actions.appendChild(
-    makeButton(isAr ? 'تحميل التقرير (HTML)' : 'Download Report (HTML)', !csvContent, () => {
-      downloadTextFile(standaloneHtml, htmlFilename, 'text/html;charset=utf-8');
-      showStatus(
-        isAr
-          ? `تم تحميل التقرير: ${htmlFilename}`
-          : `Downloaded: ${htmlFilename}`,
-      );
-    }),
+    makeButton(isAr ? 'تحميل التقرير (HTML)' : 'Download Report (HTML)', !csvContent, () =>
+      saveReport(standaloneHtml, htmlFilename, 'text/html')),
   );
 
   actions.appendChild(
-    makeButton(isAr ? 'طباعة / PDF' : 'Print / PDF', false, () => {
+    makeButton(isAr ? 'طباعة / PDF' : 'Print / PDF', false, async () => {
+      if (native) {
+        statusBanner.style.display = 'none';
+        await native.printHtml({ title, html: rawHtml });
+        return;
+      }
       try {
         previewIframe.contentWindow?.focus();
         previewIframe.contentWindow?.print();
