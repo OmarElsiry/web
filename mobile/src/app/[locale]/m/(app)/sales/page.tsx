@@ -37,6 +37,7 @@ import {
 } from '@/lib/mobile-erp';
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import { tafqeet } from '@/lib/tafqeet';
+import WalkInPaymentDialog from '@/components/sales/WalkInPaymentDialog';
 import { BottomSheet } from '@/components/mobile/BottomSheet';
 import { useMobileSession } from '@/components/mobile/MobileShell';
 import { useMobileToast } from '@/components/mobile/ToastProvider';
@@ -740,10 +741,12 @@ function PosSalespersonBadge({
 
 function PosPaymentSelector({
   paymentMethod,
+  walkIn,
   isAr,
   onSelectPaymentMethod,
 }: {
   paymentMethod: PaymentMethodType;
+  walkIn: boolean;
   isAr: boolean;
   onSelectPaymentMethod: (m: PaymentMethodType) => void;
 }) {
@@ -760,9 +763,10 @@ function PosPaymentSelector({
             <button
               key={m.id}
               type="button"
+              disabled={walkIn && m.id === 'CREDIT'}
               onClick={() => onSelectPaymentMethod(m.id)}
               className={clsx(
-                'min-h-[46px] rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors',
+                'min-h-[46px] rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40',
                 active
                   ? 'bg-[#EA580C] border-[#EA580C] text-white'
                   : 'bg-[#F8F9FA] dark:bg-[#0F1115] border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300',
@@ -782,6 +786,7 @@ function PosDiscountPaidGrid({
   discountType,
   discountInput,
   customPaidInput,
+  walkIn,
   totals,
   isAr,
   onToggleDiscountType,
@@ -791,6 +796,7 @@ function PosDiscountPaidGrid({
   discountType: DiscountType;
   discountInput: string;
   customPaidInput: string;
+  walkIn: boolean;
   totals: CartTotalsResult;
   isAr: boolean;
   onToggleDiscountType: () => void;
@@ -832,7 +838,7 @@ function PosDiscountPaidGrid({
           <label htmlFor="m-pos-paid" className="text-xs font-bold text-neutral-500">
             {isAr ? 'المدفوع الآن' : 'Paid Now'}
           </label>
-          <button
+          {!walkIn && <button
             type="button"
             onClick={() =>
               onCustomPaidChange(totals.amountPaid === 0 ? String(totals.netTotal) : '0')
@@ -840,13 +846,14 @@ function PosDiscountPaidGrid({
             className="text-[11px] font-bold text-[#EA580C] dark:text-[#FB923C]"
           >
             {paidBtnLabel}
-          </button>
+          </button>}
         </div>
         <input
           id="m-pos-paid"
           type="number"
           min={0}
-          value={customPaidInput === '' ? String(totals.amountPaid) : customPaidInput}
+          value={walkIn || customPaidInput === '' ? String(totals.amountPaid) : customPaidInput}
+          readOnly={walkIn}
           onChange={(e) => onCustomPaidChange(e.target.value)}
           className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm font-bold m3-num"
         />
@@ -910,6 +917,7 @@ function PosCheckoutSheet({
   productMap,
   totals,
   submitting,
+  walkIn,
   paymentMethod,
   discountType,
   discountInput,
@@ -936,6 +944,7 @@ function PosCheckoutSheet({
   productMap: Map<string, PosProduct>;
   totals: CartTotalsResult;
   submitting: boolean;
+  walkIn: boolean;
   paymentMethod: PaymentMethodType;
   discountType: DiscountType;
   discountInput: string;
@@ -1005,12 +1014,19 @@ function PosCheckoutSheet({
         />
         <PosCustomerPicker {...customerPickerProps} totals={totals} isAr={isAr} locale={locale} />
         <PosSalespersonBadge userDisplayName={userDisplayName} userRole={userRole} isAr={isAr} />
+        {walkIn && (
+          <p className="rounded-xl bg-amber-50 p-3 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+            {isAr ? 'البيع بدون عميل يتطلب سداد كامل المبلغ. اختار عميل أو سجّل عميل جديد للبيع الآجل.' : 'A sale without a customer must be paid in full. Select or add a customer to sell on credit.'}
+          </p>
+        )}
         <PosPaymentSelector
+          walkIn={walkIn}
           paymentMethod={paymentMethod}
           isAr={isAr}
           onSelectPaymentMethod={onSelectPaymentMethod}
         />
         <PosDiscountPaidGrid
+          walkIn={walkIn}
           discountType={discountType}
           discountInput={discountInput}
           customPaidInput={customPaidInput}
@@ -1327,6 +1343,7 @@ export default function MobilePosSalesPage() {
   const [newCustomerGov, setNewCustomerGov] = useState('');
   const [newCustomerAddress, setNewCustomerAddress] = useState('');
 
+  const [confirmWalkIn, setConfirmWalkIn] = useState(false);
   const [completedInvoice, setCompletedInvoice] = useState<CompletedInvoice | null>(null);
 
   const refreshPosData = useCallback(async () => {
@@ -1457,17 +1474,19 @@ export default function MobilePosSalesPage() {
     setCart((prev) => prev.filter((item) => item.productId !== productId));
   }, []);
 
+  const walkIn = !selectedCustomer && !(isNewCustomerMode && newCustomerName.trim());
+  const checkoutMethod = walkIn && paymentMethod === 'CREDIT' ? 'CASH' : paymentMethod;
   const totals = useMemo(() => {
-    const parsedPaid = customPaidInput.trim() === '' ? null : Number(customPaidInput);
+    const parsedPaid = walkIn || customPaidInput.trim() === '' ? null : Number(customPaidInput);
     return calculateMobileCartTotals({
       items: cart,
       discountType,
       discountValue: Number(discountInput) || 0,
-      paymentMethod,
+      paymentMethod: checkoutMethod,
       previousBalance: selectedCustomer?.balance || 0,
       customAmountPaid: parsedPaid,
     });
-  }, [cart, discountType, discountInput, paymentMethod, selectedCustomer, customPaidInput]);
+  }, [cart, discountType, discountInput, checkoutMethod, selectedCustomer, customPaidInput, walkIn]);
 
   const resetOrderDraft = useCallback(() => {
     setCart([]);
@@ -1490,8 +1509,13 @@ export default function MobilePosSalesPage() {
     showToast(isAr ? 'تم تفريغ السلة.' : 'Cart cleared.', 'info');
   }, [isAr, resetOrderDraft, showToast]);
 
-  const handleConfirmSale = async () => {
+  const handleConfirmSale = async (paymentConfirmed = false) => {
     if (cart.length === 0 || submitting) return;
+    if (walkIn && !paymentConfirmed) {
+      setConfirmWalkIn(true);
+      return;
+    }
+    setConfirmWalkIn(false);
     setSubmitting(true);
     try {
       const itemsPayload = cart.map((item) => ({
@@ -1510,7 +1534,7 @@ export default function MobilePosSalesPage() {
 
       const res = await processSale(
         itemsPayload,
-        paymentMethod,
+        checkoutMethod,
         buyerInfo,
         user?.id,
         user?.id,
@@ -1526,10 +1550,10 @@ export default function MobilePosSalesPage() {
       setCompletedInvoice({
         id: res.invoice.id,
         totalAmount: Number(res.invoice.totalAmount),
-        paymentMethod,
+        paymentMethod: checkoutMethod,
         customerName: buyerInfo?.customerName ?? (isAr ? 'عميل نقدي' : 'Walk-in Customer'),
-        amountPaid: totals.amountPaid,
-        currentBalance: totals.currentBalance,
+        amountPaid: Number(res.invoice.amountPaid),
+        currentBalance: Number(res.invoice.currentBalance),
       });
 
       invalidatePosSaleCaches();
@@ -1677,7 +1701,8 @@ export default function MobilePosSalesPage() {
         productMap={productMap}
         totals={totals}
         submitting={submitting}
-        paymentMethod={paymentMethod}
+        walkIn={walkIn}
+        paymentMethod={checkoutMethod}
         discountType={discountType}
         discountInput={discountInput}
         customPaidInput={customPaidInput}
@@ -1703,6 +1728,15 @@ export default function MobilePosSalesPage() {
         onCustomPaidChange={setCustomPaidInput}
         onConfirmSale={() => void handleConfirmSale()}
       />
+
+      {confirmWalkIn && (
+        <WalkInPaymentDialog
+          total={totals.netTotal}
+          locale={locale}
+          onBack={() => setConfirmWalkIn(false)}
+          onConfirm={() => void handleConfirmSale(true)}
+        />
+      )}
 
       <PosOrderSuccessSheet
         completedInvoice={completedInvoice}

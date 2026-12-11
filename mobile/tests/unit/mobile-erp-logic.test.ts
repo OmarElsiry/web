@@ -150,3 +150,23 @@ test('isAndroidUserAgent, cached date formatters, and sliceVisibleItems work rel
   assert.equal(full.hasMore, false);
   assert.equal(full.remainingCount, 0);
 });
+
+test('allocated discount preserves the invoice total after SQL rounds each line', () => {
+  const item = { productId: 'p', name: 'Item', sku: 'P', quantity: 3, unitPrice: 1000, maxStock: 10 };
+  const cases = [
+    { items: [item], discount: 1, total: 2999 },
+    { items: [{ ...item, quantity: 6 }], discount: 1, total: 5999 },
+    { items: [item, { ...item, productId: 'q', quantity: 7, unitPrice: 0.11 }], discount: 1.23, total: 2999.54 },
+  ];
+
+  for (const { items, discount, total } of cases) {
+    const result = calculateMobileCartTotals({ items, discountType: 'FIXED', discountValue: discount, paymentMethod: 'CASH' });
+    const postedCents = items.reduce((sum, line) => (
+      sum + Math.round(result.effectiveUnitPrices[line.productId] * line.quantity * 100)
+    ), 0);
+    assert.equal(result.netTotal, total);
+    assert.equal(result.amountPaid, total);
+    assert.equal(postedCents, Math.round(total * 100));
+    assert.equal(result.currentBalance, 0);
+  }
+});

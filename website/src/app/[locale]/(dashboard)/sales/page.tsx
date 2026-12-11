@@ -2,6 +2,9 @@
 
 import { useState, useEffect, useRef, useMemo, useDeferredValue } from 'react';
 import dynamic from 'next/dynamic';
+import { useLocale } from 'next-intl';
+import { roundMoney } from '@/lib/mobile-erp';
+import WalkInPaymentDialog from '@/components/sales/WalkInPaymentDialog';
 import { Loader2, Settings2, X, ChevronDown, ChevronUp, Printer, Check, Plus, AlertCircle, ShoppingBag, Lock } from 'lucide-react';
 import { getProducts, processSale } from '@/app/actions/sales';
 import { searchCustomers } from '@/app/actions/customers';
@@ -118,6 +121,7 @@ function generateRandomCustomerCode(): string {
 }
 
 export default function SalesPage() {
+    const locale = useLocale();
     const [initialDefaults] = useState<PrintDefaults>(() => readSavedPrintDefaults());
 
     const [loading, setLoading] = useState(true);
@@ -125,6 +129,10 @@ export default function SalesPage() {
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [showSuccess, setShowSuccess] = useState(false);
+    const [confirmWalkIn, setConfirmWalkIn] = useState(false);
+    const [savedTotals, setSavedTotals] = useState<{
+        totalAmount: number; previousBalance: number; amountPaid: number; currentBalance: number;
+    } | null>(null);
     const [showSettings, setShowSettings] = useState(
         () => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true),
     );
@@ -271,19 +279,22 @@ export default function SalesPage() {
             const price = item.priceOverride || 0;
             const disc = Number(item.discountValue) || 0;
             qtySum += qty;
-            totalSum += price * qty - disc;
+            totalSum += roundMoney(price * qty - disc);
         }
-        return { totalQty: qtySum, invoiceTotal: totalSum };
+        return { totalQty: qtySum, invoiceTotal: roundMoney(totalSum) };
     }, [cart]);
     
-    const safeAmountPaid = Number(amountPaid) || 0;
-    const currentBalance = previousBalance + invoiceTotal - safeAmountPaid;
+    const walkIn = !selectedCustomerId && !customerName.trim();
+    const checkoutMethod = walkIn && paymentMethod === 'CREDIT' ? 'CASH' : paymentMethod;
+    const draftPaid = walkIn || (checkoutMethod !== 'CREDIT' && amountPaid === '') ? invoiceTotal : (Number(amountPaid) || 0);
+    const currentBalance = savedTotals?.currentBalance ?? (previousBalance + invoiceTotal - draftPaid);
 
     // Handlers
     const handleCustomerNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const val = e.target.value;
         setCustomerName(val);
         setSelectedCustomerId(null); // Clear selected if they type
+        setPreviousBalance(0);
         if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
         
         if (val.length < 2) { 
@@ -383,9 +394,14 @@ export default function SalesPage() {
         setCart(prev => prev.filter(item => item.id !== id));
     };
 
-    const handleCheckoutAndPrint = async () => {
-        if (cart.length === 0) return;
+    const handleCheckoutAndPrint = async (paymentConfirmed = false) => {
+        if (cart.length === 0 || processing || showSuccess) return;
+        if (walkIn && !paymentConfirmed) {
+            setConfirmWalkIn(true);
+            return;
+        }
 
+        setConfirmWalkIn(false);
         setProcessing(true);
         setError(null);
 
@@ -411,19 +427,18 @@ export default function SalesPage() {
                 customerAddress: address
             };
 
-            const finalAmountPaid = paymentMethod === 'CASH' && amountPaid === '' ? invoiceTotal : (Number(amountPaid) || 0);
-
             const result = await processSale(
                 itemsToProcess,
-                paymentMethod,
+                checkoutMethod,
                 buyerInfo,
                 signedInUser?.id,
                 signedInUser?.id,
-                finalAmountPaid,
+                draftPaid,
                 selectedCustomerId || undefined
             );
 
             if (result.success && result.invoice) {
+                setSavedTotals(result.invoice);
                 setShowSuccess(true);
                 mobileCache.invalidateTags([
                     MOBILE_CACHE_TAGS.DASHBOARD,
@@ -452,6 +467,7 @@ export default function SalesPage() {
                     // Clear after print dialog closes (approximate)
                     setTimeout(() => {
                         setShowSuccess(false);
+                        setSavedTotals(null);
                         setCart([]);
                         setCustomerName('');
                         setSelectedCustomerId(null);
@@ -759,10 +775,15 @@ export default function SalesPage() {
                         </div>
 
                         <div className="border-t border-border pt-5 pb-6">
+                            {walkIn && (
+                                <p className="mb-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                                    البيع بدون عميل يتطلب سداد كامل المبلغ. اختار عميل أو اكتب اسمه للبيع الآجل.
+                                </p>
+                            )}
                             <button
                                 type="button"
-                                onClick={handleCheckoutAndPrint}
-                                disabled={processing || cart.length === 0}
+                                onClick={() => void handleCheckoutAndPrint()}
+                                disabled={processing || showSuccess || cart.length === 0}
                                 className={clsx(
                                     "w-full font-bold py-3.5 px-4 rounded-xl transition-colors flex justify-center items-center gap-2 shadow-sm",
                                     cart.length === 0 ? "bg-secondary text-muted-foreground cursor-not-allowed shadow-none" : "bg-primary hover:bg-primary/90 text-primary-foreground"
@@ -1023,38 +1044,38 @@ export default function SalesPage() {
                                 <div className="p-2 font-black text-center text-gray-700">
                                     <input 
                                         type="number" 
-                                        value={previousBalance} 
-                                        onChange={e => setPreviousBalance(Number(e.target.value))}
+                                        value={savedTotals?.previousBalance ?? previousBalance}
+                                        readOnly
                                         className="w-full bg-transparent outline-none text-center print-hide-spinners" 
                                     />
                                 </div>
 
                                 <div className="bg-gray-100 p-2 font-bold text-gray-700 border-t border-gray-200 flex items-center">قيمة الفاتورة</div>
-                                <div className="p-2 font-black text-center border-t border-gray-200 text-blue-700 flex items-center justify-center">{invoiceTotal.toFixed(2)}</div>
+                                <div className="p-2 font-black text-center border-t border-gray-200 text-blue-700 flex items-center justify-center">{(savedTotals?.totalAmount ?? invoiceTotal).toFixed(2)}</div>
 
                                 <div className="bg-gray-100 p-1.5 font-bold text-gray-700 border-t border-gray-200 flex flex-col justify-center relative group cursor-pointer print:cursor-default">
                                     <span>المدفوع</span>
                                     <select 
-                                        value={paymentMethod} 
+                                        value={checkoutMethod}
                                         onChange={e => {
-                                            const m = e.target.value as 'CASH' | 'CREDIT';
+                                            const m = e.target.value as PaymentMethodType;
                                             setPaymentMethod(m);
-                                            if (m === 'CASH') setAmountPaid(invoiceTotal);
-                                            else setAmountPaid('');
+                                            setAmountPaid('');
                                         }}
                                         className="text-[10px] bg-transparent text-gray-500 font-normal outline-none print-appearance-none text-right cursor-pointer"
                                     >
                                         <option value="CASH">نقداً</option>
-                                        <option value="CREDIT">آجل</option>
+                                        <option value="CREDIT" disabled={walkIn}>آجل</option>
                                         <option value="INSTAPAY">انستا باي</option>
                                     </select>
                                 </div>
                                 <div className="p-1 border-t border-gray-200 text-green-600 flex items-center justify-center group bg-green-50/30 hover:bg-green-50 transition-colors relative">
                                     <input 
                                         type="number" 
-                                        value={amountPaid === '' ? '' : amountPaid} 
+                                        value={savedTotals?.amountPaid ?? (walkIn ? invoiceTotal : amountPaid)}
+                                        readOnly={walkIn || !!savedTotals}
                                         onChange={e => setAmountPaid(e.target.value === '' ? '' : Number(e.target.value))}
-                                        placeholder={paymentMethod === 'CASH' ? invoiceTotal.toFixed(2) : "0.00"}
+                                        placeholder={checkoutMethod === 'CREDIT' ? "0.00" : invoiceTotal.toFixed(2)}
                                         className="w-full bg-transparent outline-none text-center font-black text-base @[440px]:text-lg text-green-700 placeholder:text-green-600/50 print-hide-spinners" 
                                     />
                                 </div>
@@ -1081,6 +1102,15 @@ export default function SalesPage() {
 
                 </div>
             </div>
+
+            {confirmWalkIn && (
+                <WalkInPaymentDialog
+                    total={invoiceTotal}
+                    locale={locale}
+                    onBack={() => setConfirmWalkIn(false)}
+                    onConfirm={() => void handleCheckoutAndPrint(true)}
+                />
+            )}
 
             {/* Success Animation */}
             {showSuccess && (

@@ -406,7 +406,8 @@ function AddExpenseSheet({
             <input
               id="exp-amt"
               type="number"
-              min={1}
+              min={0.01}
+              step={0.01}
               value={amount}
               onChange={(e) => onAmountChange(e.target.value)}
               className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm font-bold m3-num"
@@ -546,7 +547,7 @@ export default function MobileExpensesPage() {
   const handleAdd = async () => {
     const val = Number(amount);
     const targetUserId = staffId || user?.id || staff[0]?.id;
-    if (!description.trim() || !Number.isFinite(val) || val <= 0 || !targetUserId || saving) {
+    if (!description.trim() || !Number.isFinite(val) || val < 0.01 || !targetUserId || saving) {
       showToast(isAr ? 'أدخل الوصف والمبلغ الصحيح.' : 'Enter valid description and amount.', 'error');
       return;
     }

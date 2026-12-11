@@ -108,6 +108,7 @@ export async function processSale(
                 forbidden: 'You do not have permission to record sales.',
                 insufficient_stock: 'Insufficient stock for this order. Refresh the available quantities and try again.',
                 invalid_order: 'Check the products, quantities, prices and payment.',
+                walk_in_requires_full_payment: 'A sale without a customer must be paid in full. Select a customer to sell on credit.',
                 contact_missing: 'The selected customer no longer exists.',
                 contact_exists: 'A customer with this name and phone already exists.',
             };

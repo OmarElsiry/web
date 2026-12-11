@@ -3,6 +3,8 @@
 import getPrisma from '@/lib/prisma';
 import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
 import { PrismaClient } from '@/generated/client';
+import { getCurrentUser } from './permissions';
+import { getDefaultPermissions } from '@/lib/permissions';
 
 // Update type definition if not global, but for now we'll imply it from usage
 export async function getInvoices() {
@@ -82,6 +84,30 @@ export async function getInvoices() {
         { ttlMs: 25_000, tags: [CACHE_TAGS.INVOICES, CACHE_TAGS.REFUNDS] }
     );
     return value;
+}
+
+
+export async function getCurrentInvoiceReportDue(invoiceIds: string[]) {
+    const user = await getCurrentUser();
+    const permissions = user?.permissions.length ? user.permissions : getDefaultPermissions(user?.role ?? '');
+    if (!user || (user.role !== 'ROOT' && !permissions.includes('invoices'))) {
+        throw new Error('Unauthorized');
+    }
+    if (!Array.isArray(invoiceIds) || invoiceIds.length > 50 ||
+        invoiceIds.some((id) => typeof id !== 'string' || !id || id.length > 150)) {
+        throw new Error('Invalid invoice selection');
+    }
+    if (invoiceIds.length === 0) return 0;
+
+    const invoices = await getPrisma().invoice.findMany({
+        where: { id: { in: invoiceIds } },
+        select: { customer: { select: { id: true, balance: true } } },
+    });
+    const balances = new Map<string, number>();
+    for (const { customer } of invoices) {
+        if (customer) balances.set(customer.id, Math.max(0, Math.round(Number(customer.balance) * 100)));
+    }
+    return [...balances.values()].reduce((sum, cents) => sum + cents, 0) / 100;
 }
 
 export async function getInvoiceById(id: string) {

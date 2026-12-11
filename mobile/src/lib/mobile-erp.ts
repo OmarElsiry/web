@@ -39,9 +39,12 @@ export function roundMoney(value: number): number {
 export function calculateMobileCartTotals(input: CartTotalsInput): CartTotalsResult {
   const safeItems = input.items.filter((item) => item.quantity > 0 && item.unitPrice >= 0);
   const itemCount = safeItems.reduce((sum, item) => sum + item.quantity, 0);
-  const subtotal = roundMoney(
-    safeItems.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
-  );
+  const lines = safeItems.map((item) => ({
+    ...item,
+    cents: Math.round(roundMoney(item.quantity * item.unitPrice) * 100),
+  }));
+  const subtotalCents = lines.reduce((sum, line) => sum + line.cents, 0);
+  const subtotal = subtotalCents / 100;
 
   const rawDiscount = Math.max(0, Number(input.discountValue) || 0);
   let discountAmount = 0;
@@ -53,11 +56,16 @@ export function calculateMobileCartTotals(input: CartTotalsInput): CartTotalsRes
   }
 
   const netTotal = roundMoney(Math.max(0, subtotal - discountAmount));
-  const discountRatio = subtotal > 0 ? netTotal / subtotal : 1;
-
+  const netCents = Math.round(netTotal * 100);
   const effectiveUnitPrices: Record<string, number> = {};
-  for (const item of safeItems) {
-    effectiveUnitPrices[item.productId] = roundMoney(item.unitPrice * discountRatio);
+  let grossAllocated = 0;
+  let netAllocated = 0;
+  for (const line of lines) {
+    grossAllocated += line.cents;
+    const netThroughLine = subtotalCents > 0 ? Math.round(netCents * (grossAllocated / subtotalCents)) : 0;
+    // PostgreSQL rounds each subtotal. Allocate cents to lines before deriving unit prices.
+    effectiveUnitPrices[line.productId] = (netThroughLine - netAllocated) / 100 / line.quantity;
+    netAllocated = netThroughLine;
   }
 
   const previousBalance = roundMoney(Number(input.previousBalance) || 0);

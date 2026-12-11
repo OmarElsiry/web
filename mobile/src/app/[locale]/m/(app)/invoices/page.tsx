@@ -21,7 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import clsx from 'clsx';
-import { getInvoices } from '@/app/actions/invoices';
+import { getCurrentInvoiceReportDue, getInvoices } from '@/app/actions/invoices';
 import { OrderEditing } from '@/components/orders/OrderEditing';
 import { createRefund, getRefunds } from '@/app/actions/refunds';
 import { getProducts } from '@/app/actions/sales';
@@ -124,11 +124,11 @@ async function fetchInvoicesBundle(
 
 function buildInvoicesReportHtml(
   filteredInvoices: InvoiceRecord[],
+  totalDue: number,
   isAr: boolean,
   locale: string,
 ): string {
   const totalSales = filteredInvoices.reduce((s, i) => s + i.totalAmount, 0);
-  const totalDue = filteredInvoices.reduce((s, i) => s + Math.max(0, i.currentBalance), 0);
   const walkInLabel = isAr ? 'عميل نقدي' : 'Walk-in';
   const rowsHtml = filteredInvoices
     .map(
@@ -161,7 +161,7 @@ function buildInvoicesReportHtml(
       </head>
       <body>
         <h1>${isAr ? 'تقرير الفواتير — ZONE ERP' : 'Invoices Report — ZONE ERP'}</h1>
-        <p>${isAr ? 'عدد الفواتير:' : 'Count:'} ${filteredInvoices.length} · ${isAr ? 'الإجمالي:' : 'Total:'} ${formatEgp(totalSales, locale)} · ${isAr ? 'المتبقي:' : 'Due:'} ${formatEgp(totalDue, locale)}</p>
+        <p>${isAr ? 'عدد الفواتير:' : 'Count:'} ${filteredInvoices.length} · ${isAr ? 'الإجمالي:' : 'Total:'} ${formatEgp(totalSales, locale)} · ${isAr ? 'المستحق الحالي للعملاء الظاهرين:' : 'Current due for listed customers:'} ${formatEgp(totalDue, locale)}</p>
         <table>
           <thead>
             <tr>
@@ -171,7 +171,7 @@ function buildInvoicesReportHtml(
               <th>${isAr ? 'الدفع' : 'Method'}</th>
               <th>${isAr ? 'الإجمالي' : 'Total'}</th>
               <th>${isAr ? 'المدفوع' : 'Paid'}</th>
-              <th>${isAr ? 'المتبقي' : 'Due'}</th>
+              <th>${isAr ? 'رصيد العميل وقت الإصدار' : 'Customer balance at issue'}</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -289,6 +289,7 @@ function InvoicesTabView({
   onClearDates,
   onMethodChange,
   onPrintReport,
+  preparingReport,
   onSelectInvoice,
   onLoadMore,
 }: {
@@ -306,6 +307,7 @@ function InvoicesTabView({
   onClearDates: () => void;
   onMethodChange: (m: 'ALL' | PaymentMethodType) => void;
   onPrintReport: () => void;
+  preparingReport: boolean;
   onSelectInvoice: (inv: InvoiceRecord) => void;
   onLoadMore: () => void;
 }) {
@@ -379,7 +381,7 @@ function InvoicesTabView({
         <button
           type="button"
           onClick={onPrintReport}
-          disabled={filteredInvoices.length === 0}
+          disabled={filteredInvoices.length === 0 || preparingReport}
           aria-label={isAr ? 'طباعة تقرير الفواتير' : 'Print invoices report'}
           className="min-h-[40px] px-3 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold flex items-center gap-1.5 shrink-0 disabled:opacity-40"
         >
@@ -1073,6 +1075,7 @@ export default function MobileInvoicesAndRefundsPage() {
   const { showToast } = useMobileToast();
 
   const initialTab = searchParams.get('tab') === 'refunds' ? 'refunds' : 'invoices';
+  const [preparingReport, setPreparingReport] = useState(false);
   const [activeTab, setActiveTab] = useState<'invoices' | 'refunds'>(initialTab);
 
   const cachedInvoices = mobileCache.peek<InvoiceRecord[]>('invoices:list');
@@ -1348,7 +1351,19 @@ export default function MobileInvoicesAndRefundsPage() {
             setMethodFilter(m);
             setVisibleCount(40);
           }}
-          onPrintReport={() => printHtmlDocument(buildInvoicesReportHtml(filteredInvoices, isAr, locale))}
+          preparingReport={preparingReport}
+          onPrintReport={async () => {
+            const invoicesForReport = filteredInvoices;
+            setPreparingReport(true);
+            try {
+              const due = await getCurrentInvoiceReportDue(invoicesForReport.map(({ id }) => id));
+              printHtmlDocument(buildInvoicesReportHtml(invoicesForReport, due, isAr, locale));
+            } catch {
+              showToast(isAr ? 'تعذّر تجهيز تقرير الفواتير.' : 'Could not prepare the invoice report.', 'error');
+            } finally {
+              setPreparingReport(false);
+            }
+          }}
           onSelectInvoice={setSelectedInvoice}
           onLoadMore={() => setVisibleCount((prev) => prev + 40)}
         />

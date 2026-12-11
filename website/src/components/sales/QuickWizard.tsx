@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useMemo, useDeferredValue, useCallback } from 'react';
 import { useLocale } from 'next-intl';
+import { roundMoney } from '@/lib/mobile-erp';
+import WalkInPaymentDialog from './WalkInPaymentDialog';
 import { useRouter } from '@/i18n/routing';
 import { getProducts, processSale } from '@/app/actions/sales';
 import { searchCustomers } from '@/app/actions/customers';
@@ -105,6 +107,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
     // Step 3: Payment
     const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'CREDIT' | 'INSTAPAY'>('CASH');
     const [amountPaid, setAmountPaid] = useState<string>('');
+    const [confirmWalkIn, setConfirmWalkIn] = useState(false);
 
     // Step 4: Submission & Complete
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -160,11 +163,11 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
         let qty = 0;
         const map = new Map<string, CartItem>();
         for (const item of cart) {
-            amt += item.price * item.quantity;
+            amt += roundMoney(item.price * item.quantity);
             qty += item.quantity;
             map.set(item.product.id, item);
         }
-        return { totalAmount: amt, totalQuantity: qty, cartByProductId: map };
+        return { totalAmount: roundMoney(amt), totalQuantity: qty, cartByProductId: map };
     }, [cart]);
 
     const handleAddToCart = useCallback((product: Product) => {
@@ -227,22 +230,26 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
         setEditingPriceId(null);
     }, [editingPriceValue]);
 
+    const walkIn = !selectedCustomer;
+    const checkoutMethod = walkIn && paymentMethod === 'CREDIT' ? 'CASH' : paymentMethod;
+    const checkoutPaid = walkIn || (checkoutMethod !== 'CREDIT' && amountPaid === '') ? totalAmount : (Number(amountPaid) || 0);
+
     const handleNextStep = useCallback(() => {
         if (step === 2 && cart.length === 0) return;
-        if (step === 3) {
-            if (paymentMethod === 'CASH' && (amountPaid === '' || amountPaid === '0')) {
-                setAmountPaid(totalAmount.toString());
-            }
-        }
         setStep(prev => Math.min(4, prev + 1) as Step);
-    }, [step, cart.length, paymentMethod, amountPaid, totalAmount]);
+    }, [step, cart.length]);
 
     const handlePrevStep = useCallback(() => {
         setStep(prev => Math.max(1, prev - 1) as Step);
     }, []);
 
-    const handleSubmitSale = async () => {
-        if (cart.length === 0) return;
+    const handleSubmitSale = async (paymentConfirmed = false) => {
+        if (cart.length === 0 || isSubmitting || completedInvoice) return;
+        if (walkIn && !paymentConfirmed) {
+            setConfirmWalkIn(true);
+            return;
+        }
+        setConfirmWalkIn(false);
         setIsSubmitting(true);
         setError(null);
 
@@ -257,19 +264,15 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                 customerName: selectedCustomer.name,
                 customerPhone: selectedCustomer.phone || undefined,
                 customerAddress: selectedCustomer.address || undefined
-            } : (customerQuery.trim() ? { customerName: customerQuery.trim() } : undefined);
-
-            const finalAmountPaid = paymentMethod === 'CASH' && (amountPaid === '' || amountPaid === '0') 
-                ? totalAmount 
-                : (Number(amountPaid) || 0);
+            } : undefined;
 
             const result = await processSale(
                 itemsToProcess,
-                paymentMethod,
+                checkoutMethod,
                 buyerInfo,
                 currentUser?.id,
                 undefined,
-                finalAmountPaid,
+                checkoutPaid,
                 selectedCustomer?.id
             );
 
@@ -438,7 +441,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                                 )}
 
                                 <button
-                                    onClick={() => setSelectedCustomer(null)}
+                                    onClick={() => handleCustomerQueryChange('')}
                                     className="w-full py-3 bg-secondary hover:bg-secondary/80 text-foreground font-bold text-sm rounded-xl border border-border transition-colors text-center"
                                 >
                                     بيع نقد / عميل عام (بدون تحديد)
@@ -592,13 +595,14 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                             {PAYMENT_OPTIONS.map(method => (
                                 <button
                                     key={method.id}
+                                    disabled={walkIn && method.id === 'CREDIT'}
                                     onClick={() => {
                                         setPaymentMethod(method.id);
-                                        setAmountPaid(method.id === 'CASH' ? totalAmount.toString() : '0');
+                                        setAmountPaid('');
                                     }}
                                     className={clsx(
-                                        "py-3 px-2 rounded-xl border text-center font-bold text-sm transition-colors flex flex-col items-center gap-1",
-                                        paymentMethod === method.id 
+                                        "py-3 px-2 rounded-xl border text-center font-bold text-sm transition-colors flex flex-col items-center gap-1 disabled:opacity-40",
+                                        checkoutMethod === method.id
                                             ? "border-primary bg-primary text-primary-foreground shadow-sm" 
                                             : "border-border bg-secondary/50 text-foreground hover:bg-secondary"
                                     )}
@@ -609,13 +613,19 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                             ))}
                         </div>
 
+                        {walkIn && (
+                            <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                                البيع بدون عميل يتطلب سداد كامل المبلغ. اختار عميل للبيع الآجل.
+                            </p>
+                        )}
                         <div className="space-y-2 pt-2 border-t border-border">
                             <label className="block text-xs font-bold text-muted-foreground">المبلغ المدفوع (ج.م)</label>
                             <input
                                 type="number"
-                                value={amountPaid}
+                                value={walkIn ? totalAmount.toString() : amountPaid}
+                                readOnly={walkIn}
                                 onChange={e => setAmountPaid(e.target.value)}
-                                placeholder={paymentMethod === 'CASH' ? totalAmount.toString() : '0'}
+                                placeholder={checkoutMethod === 'CREDIT' ? '0' : totalAmount.toFixed(2)}
                                 className="w-full p-3 bg-secondary/50 border border-border rounded-xl font-black text-lg outline-none focus:ring-2 focus:ring-primary"
                             />
                         </div>
@@ -628,7 +638,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                             <div className="flex justify-between">
                                 <span className="text-muted-foreground">الرصيد المتبقي بعد الفاتورة:</span>
                                 <span className="font-bold text-red-600">
-                                    {((selectedCustomer?.balance || 0) + totalAmount - (Number(amountPaid) || 0)).toFixed(2)} ج.م
+                                    {((selectedCustomer?.balance || 0) + totalAmount - checkoutPaid).toFixed(2)} ج.م
                                 </span>
                             </div>
                         </div>
@@ -675,15 +685,24 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                             </div>
                             <div className="flex justify-between">
                                 <span className="text-muted-foreground">طريقة الدفع:</span>
-                                <span className="font-bold">{PAYMENT_METHOD_LABELS[paymentMethod]}</span>
+                                <span className="font-bold">{PAYMENT_METHOD_LABELS[checkoutMethod]}</span>
                             </div>
                             <div className="flex justify-between">
                                 <span className="text-muted-foreground">المبلغ المدفوع:</span>
-                                <span className="font-bold text-green-600">{(Number(amountPaid) || 0).toFixed(2)} ج.م</span>
+                                <span className="font-bold text-green-600">{checkoutPaid.toFixed(2)} ج.م</span>
                             </div>
                         </div>
                     </div>
                 </div>
+            )}
+
+            {confirmWalkIn && (
+                <WalkInPaymentDialog
+                    total={totalAmount}
+                    locale={locale}
+                    onBack={() => setConfirmWalkIn(false)}
+                    onConfirm={() => void handleSubmitSale(true)}
+                />
             )}
 
             {/* Completed Invoice Dialog */}
@@ -747,7 +766,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                             </button>
                         ) : (
                             <button
-                                onClick={handleSubmitSale}
+                                onClick={() => void handleSubmitSale()}
                                 disabled={isSubmitting}
                                 className="py-3.5 px-6 bg-green-600 text-white font-bold text-sm rounded-xl shadow-sm hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center gap-2"
                             >

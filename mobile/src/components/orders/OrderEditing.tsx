@@ -36,6 +36,7 @@ const messages: Record<string, [string, string]> = {
   draft_closed: ['تم إنهاء المسودة بالفعل. حدّث القائمة.', 'This draft has already been closed. Refresh the list.'],
   contact_missing: ['حساب العميل أو المورد غير موجود.', 'The customer or supplier account could not be found.'],
   contact_exists: ['يوجد حساب عميل بنفس الاسم ورقم الهاتف بالفعل.', 'A customer account already uses this name and phone number.'],
+  walk_in_requires_full_payment: ['الفاتورة بدون عميل لازم تكون مدفوعة بالكامل. اختار عميل لو فيه مبلغ متبقّي.', 'A sale without a customer must be paid in full.'],
   name_required: ['أدخل اسم العميل أو المورد.', 'Enter the customer or supplier name.'],
   balance_limit: ['الرصيد يتجاوز الحد المسموح به.', 'The balance exceeds the supported limit.'],
   invoice_changed: ['بيانات الفاتورة اتغيّرت. حمّل أحدث بيانات قبل الحفظ.', 'This invoice has changed. Load the latest details before saving.'],

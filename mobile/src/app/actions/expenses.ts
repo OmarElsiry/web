@@ -17,6 +17,9 @@ export async function createExpense(data: {
     const currentUser = await getCurrentUser();
 
     if (!currentUser) throw new Error('Unauthorized');
+    if (!Number.isFinite(data.amount) || data.amount < 0.01) {
+        return { success: false, error: 'Enter a positive expense amount.' };
+    }
 
     try {
         await prisma.expense.create({
