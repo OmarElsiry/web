@@ -387,7 +387,7 @@ function ExpenseMetricsStrip({
                     <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider truncate">{t('metrics.totalSpend')}</span>
                 </div>
                 <div className={clsx("text-[clamp(1rem,1.2vw+0.45rem,1.5rem)] font-black tabular-nums flex items-center gap-1 truncate", isRtl ? "flex-row-reverse" : "flex-row")}>
-                    <span className="text-[11px] sm:text-xs font-bold opacity-60 shrink-0">{currency}</span>
+                    <span className="text-[11px] sm:text-xs font-bold shrink-0">{currency}</span>
                     <span className="truncate">{salaryMetrics.grandTotal.toLocaleString(locale)}</span>
                 </div>
             </div>
@@ -397,8 +397,8 @@ function ExpenseMetricsStrip({
                     <div className="p-1.5 bg-blue-500/10 rounded-lg text-blue-500 shrink-0"><Briefcase size={15} /></div>
                     <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider truncate">{t('metrics.salaryTotal')}</span>
                 </div>
-                <div className={clsx("text-[clamp(1rem,1.2vw+0.45rem,1.5rem)] font-black text-blue-600 tabular-nums flex items-center gap-1 truncate", isRtl ? "flex-row-reverse" : "flex-row")}>
-                    <span className="text-[11px] sm:text-xs font-bold opacity-60 shrink-0">{currency}</span>
+                <div className={clsx("text-[clamp(1rem,1.2vw+0.45rem,1.5rem)] font-black text-blue-700 dark:text-blue-300 tabular-nums flex items-center gap-1 truncate", isRtl ? "flex-row-reverse" : "flex-row")}>
+                    <span className="text-[11px] sm:text-xs font-bold shrink-0">{currency}</span>
                     <span className="truncate">{salaryMetrics.salaryTotal.toLocaleString(locale)}</span>
                 </div>
             </div>
@@ -408,8 +408,8 @@ function ExpenseMetricsStrip({
                     <div className="p-1.5 bg-orange-500/10 rounded-lg text-orange-500 shrink-0"><Tag size={15} /></div>
                     <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider truncate">{t('metrics.otherExpenses')}</span>
                 </div>
-                <div className={clsx("text-[clamp(1rem,1.2vw+0.45rem,1.5rem)] font-black text-orange-600 tabular-nums flex items-center gap-1 truncate", isRtl ? "flex-row-reverse" : "flex-row")}>
-                    <span className="text-[11px] sm:text-xs font-bold opacity-60 shrink-0">{currency}</span>
+                <div className={clsx("text-[clamp(1rem,1.2vw+0.45rem,1.5rem)] font-black text-orange-800 dark:text-orange-300 tabular-nums flex items-center gap-1 truncate", isRtl ? "flex-row-reverse" : "flex-row")}>
+                    <span className="text-[11px] sm:text-xs font-bold shrink-0">{currency}</span>
                     <span className="truncate">{salaryMetrics.nonSalaryTotal.toLocaleString(locale)}</span>
                 </div>
             </div>
@@ -420,7 +420,7 @@ function ExpenseMetricsStrip({
                     <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider truncate">{t('metrics.salaryPercent')}</span>
                 </div>
                 <div className="flex items-end gap-2.5">
-                    <span className="text-[clamp(1rem,1.2vw+0.45rem,1.5rem)] font-black text-purple-600 tabular-nums shrink-0">{salaryMetrics.salaryPercent.toLocaleString(locale)}%</span>
+                    <span className="text-[clamp(1rem,1.2vw+0.45rem,1.5rem)] font-black text-purple-600 dark:text-purple-300 tabular-nums shrink-0">{salaryMetrics.salaryPercent.toLocaleString(locale)}%</span>
                     <div className="flex-1 h-1.5 bg-secondary rounded-full overflow-hidden mb-1.5">
                         <div className="h-full bg-purple-500 rounded-full transition-[width] duration-200" style={{ width: `${salaryMetrics.salaryPercent}%` }} />
                     </div>
@@ -679,15 +679,15 @@ function ExpensesTable({
                                             {exp.category && (
                                                 <span className={clsx(
                                                     "px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tighter border",
-                                                    isSalary ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800" : "bg-secondary/50 text-muted-foreground border-border"
+                                                    isSalary ? "bg-blue-50 text-blue-700 dark:text-blue-300 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800" : "bg-secondary/50 text-muted-foreground border-border"
                                                 )}>
                                                     {isSalary ? '💰 ' : ''}
-                                                    {t(`categoriesList.${exp.category}` as any, { defaultValue: exp.category })}
+                                                    {t.has(`categoriesList.${exp.category}`) ? t(`categoriesList.${exp.category}`) : exp.category}
                                                 </span>
                                             )}
                                         </td>
                                         <td className={clsx("px-6 py-4 font-medium", alignClass)}>{exp.userName}</td>
-                                        <td className={clsx("px-6 py-4 font-mono font-black text-red-600 tabular-nums flex items-center gap-1", isRtl ? "justify-end flex-row-reverse" : "justify-end flex-row")}>
+                                        <td className={clsx("px-6 py-4 font-mono font-black text-red-700 dark:text-red-300 tabular-nums flex items-center gap-1", isRtl ? "justify-end flex-row-reverse" : "justify-end flex-row")}>
                                             <span className="text-xs">-</span>
                                             <span className="text-xs font-bold">{currency}</span>
                                             <span>{exp.amount.toLocaleString(locale)}</span>
@@ -738,7 +738,7 @@ function DeleteExpenseConfirmModal({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
             <div className="bg-card w-full max-w-md rounded-2xl border border-border shadow-md p-6 space-y-5 zone-sheet-in">
                 <div className="flex items-start gap-3">
-                    <div className="p-2.5 rounded-xl bg-red-500/10 text-red-600 shrink-0">
+                    <div className="p-2.5 rounded-xl bg-red-500/10 text-red-700 dark:text-red-300 shrink-0">
                         <AlertCircle size={22} />
                     </div>
                     <p className="text-sm font-semibold text-foreground leading-relaxed">

@@ -1,3 +1,5 @@
+import { addCairoCalendarDays, cairoReportDate } from './cairo-report-date';
+
 export interface DatedAmount {
   date: Date | string;
   totalAmount: number | string | { toNumber?: () => number };
@@ -11,13 +13,7 @@ export interface DailySalesPoint {
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
-export function toLocalDateKey(input: Date | string): string {
-  const d = input instanceof Date ? input : new Date(input);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
+export const toLocalDateKey = cairoReportDate;
 
 export function toNumericAmount(val: DatedAmount['totalAmount']): number {
   if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
@@ -54,14 +50,12 @@ export function aggregateWeeklyNetSales(
   }
 
   const points: DailySalesPoint[] = [];
+  const today = cairoReportDate(referenceNow);
   for (let i = 6; i >= 0; i -= 1) {
-    const d = new Date(referenceNow);
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() - i);
-    const key = toLocalDateKey(d);
+    const key = addCairoCalendarDays(today, -i);
     const net = (invoiceTotals.get(key) ?? 0) - (refundTotals.get(key) ?? 0);
     points.push({
-      day: DAY_NAMES[d.getDay()],
+      day: DAY_NAMES[new Date(key + 'T00:00:00Z').getUTCDay()],
       dateKey: key,
       amount: Math.round(net * 100) / 100,
     });

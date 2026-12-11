@@ -104,7 +104,7 @@ export default function DebtsReportPage() {
       <div className="max-w-7xl mx-auto mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 print:hidden">
         <div>
           <h1 className="text-3xl font-bold text-gray-900 tracking-tight">تقرير المديونيات</h1>
-          <p className="text-gray-500 mt-1">عرض مديونيات العملاء حسب المحافظة</p>
+          <p className="text-gray-600 mt-1">عرض مديونيات العملاء حسب المحافظة</p>
         </div>
         
         <div className="flex gap-3">
@@ -160,13 +160,13 @@ export default function DebtsReportPage() {
         {/* Print Header (Only visible in print) */}
         <div className="hidden print:block p-8 text-center border-b border-gray-200">
           <h1 className="text-2xl font-bold">كشف مديونيات العملاء</h1>
-          <p className="text-gray-500">{selectedGov ? `محافظة: ${selectedGov}` : 'جميع المحافظات'}</p>
+          <p className="text-gray-600">{selectedGov ? `محافظة: ${selectedGov}` : 'جميع المحافظات'}</p>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-right">
             <thead>
-              <tr className="bg-gray-50/80 text-gray-500 text-sm">
+              <tr className="bg-gray-50/80 text-gray-600 text-sm">
                 <th className="px-6 py-4 font-medium">اسم العميل</th>
                 <th className="px-6 py-4 font-medium">المحافظة</th>
                 <th className="px-6 py-4 font-medium">رقم الهاتف</th>
@@ -200,7 +200,7 @@ export default function DebtsReportPage() {
                         {customer.governorate || 'غير محدد'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-gray-500 text-sm" dir="ltr">{customer.phone || '-'}</td>
+                    <td className="px-6 py-4 text-gray-600 text-sm" dir="ltr">{customer.phone || '-'}</td>
                     <td className="px-6 py-4 text-left font-bold text-gray-900">
                       {Number(customer.balance).toFixed(2)}
                     </td>
@@ -209,7 +209,7 @@ export default function DebtsReportPage() {
                         <button 
                           data-id={customer.id}
                           onClick={handleEditCustomerClick}
-                          className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                          className="p-2 text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
                           title="تعديل قبل الطباعة"
                         >
                           <Edit2 className="w-4 h-4" />
@@ -225,7 +225,7 @@ export default function DebtsReportPage() {
               <tfoot className="bg-gray-50">
                 <tr>
                   <td colSpan={3} className="px-6 py-4 font-bold text-gray-700">الإجمالي العام</td>
-                  <td className="px-6 py-4 text-left font-bold text-blue-600 text-lg">
+                  <td className="px-6 py-4 text-left font-bold text-blue-700 text-lg">
                     {totalDebt.toFixed(2)}
                   </td>
                   <td className="print:hidden"></td>

@@ -40,7 +40,7 @@ interface StaffSalesDetail {
 const RANK_ICON_COLOR: Record<number, string> = {
     0: 'text-yellow-500 fill-yellow-500/10',
     1: 'text-slate-400 fill-slate-400/10',
-    2: 'text-amber-700 fill-amber-700/10',
+    2: 'text-amber-800 fill-amber-700/10',
 };
 
 function StaffRankCell({ index }: { index: number }) {
@@ -265,7 +265,7 @@ export default function StaffSalesPage() {
                                         </td>
                                         <td className={clsx("px-4 py-3 text-muted-foreground font-medium whitespace-nowrap", alignStart)}>{s.phone || '—'}</td>
                                         <td className={clsx("px-4 py-3 font-mono tabular-nums whitespace-nowrap", alignEnd)}>{(salesData[s.id]?.count || 0).toLocaleString(locale)}</td>
-                                        <td className={clsx("px-4 py-3 font-mono font-black text-green-600 tabular-nums whitespace-nowrap", alignEnd)}>
+                                        <td className={clsx("px-4 py-3 font-mono font-black text-green-800 dark:text-green-300 tabular-nums whitespace-nowrap", alignEnd)}>
                                             {(salesData[s.id]?.total || 0).toLocaleString(locale)}
                                         </td>
                                         <td className={clsx("px-4 py-3 whitespace-nowrap", alignStart)}>
@@ -399,12 +399,12 @@ function StaffDetailModal({
                     </div>
                     <div className="bg-card border border-border rounded-xl p-4 shadow-sm group hover:border-green-500/50 transition-colors">
                         <div className="flex items-center gap-2.5 mb-1.5">
-                            <div className="p-1.5 bg-green-50 text-green-600 rounded-lg dark:bg-green-950/20">
+                            <div className="p-1.5 bg-green-50 text-green-800 dark:text-green-300 rounded-lg dark:bg-green-950/20">
                                 <DollarSign size={16} />
                             </div>
                             <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{t('modal.totalSales')}</span>
                         </div>
-                        <div className={clsx("text-2xl font-black text-green-600 tabular-nums flex items-center gap-2", isRtl ? "flex-row-reverse" : "flex-row")}>
+                        <div className={clsx("text-2xl font-black text-green-800 dark:text-green-300 tabular-nums flex items-center gap-2", isRtl ? "flex-row-reverse" : "flex-row")}>
                             <span className="text-xs font-bold opacity-60">{currencyLabel}</span>
                             <span>{modalLoading ? '...' : (modalData?.totalSales || 0).toLocaleString(locale)}</span>
                         </div>
@@ -443,7 +443,7 @@ function StaffDetailModal({
                                         <tr className="cv-row hover:bg-muted/30 transition-colors group">
                                             <td className={clsx("py-4 font-bold", alignStart)}>{new Date(inv.date).toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' })}</td>
                                             <td className={clsx("py-4 font-medium", alignStart)}>{inv.customerName || '—'}</td>
-                                            <td className={clsx("py-4 font-black text-green-600 tabular-nums flex items-center gap-1", isRtl ? "justify-end flex-row-reverse" : "justify-end flex-row")}>
+                                            <td className={clsx("py-4 font-black text-green-800 dark:text-green-300 tabular-nums flex items-center gap-1", isRtl ? "justify-end flex-row-reverse" : "justify-end flex-row")}>
                                                 <span className="text-xs">+</span>
                                                 <span className="text-xs font-bold">{currencyLabel}</span>
                                                 <span>{Number(inv.totalAmount).toLocaleString(locale)}</span>
@@ -461,7 +461,7 @@ function StaffDetailModal({
                                                                 <span className="font-black text-foreground uppercase tracking-tight">{item.product?.name || 'Unknown'}</span>
                                                                 <span className="text-muted-foreground opacity-50 font-black">×</span>
                                                                 <span className="font-bold text-primary">{item.quantity.toLocaleString(locale)}</span>
-                                                                {item.product?.unit && <span className="text-[9px] font-black uppercase text-muted-foreground/60">({item.product.unit})</span>}
+                                                                {item.product?.unit && <span className="text-[9px] font-black uppercase text-muted-foreground">({item.product.unit})</span>}
                                                             </div>
                                                             <div className={clsx("font-black tabular-nums flex items-center gap-1", isRtl ? "flex-row-reverse" : "flex-row")}>
                                                                 <span className="text-[9px] font-bold opacity-60">{currencyLabel}</span>

@@ -178,7 +178,7 @@ function UpToDateToast({
       dir={isAr ? 'rtl' : 'ltr'}
       className="fixed bottom-20 md:bottom-6 inset-x-4 sm:inset-x-auto sm:end-6 sm:w-80 z-[70] rounded-2xl bg-card border border-emerald-500/30 shadow-lg px-4 py-3 flex items-center gap-3 zone-sheet-in"
     >
-      <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
+      <CheckCircle2 size={18} className="text-emerald-800 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="text-xs font-bold text-foreground">
           {isAr ? 'التطبيق محدث لآخر إصدار' : 'You are on the latest version'}
@@ -216,7 +216,7 @@ function UpdateProgressSection({
         <span className="text-foreground flex items-center gap-1.5">
           {isVerifying ? (
             <>
-              <ShieldCheck size={14} className="text-emerald-600" />
+              <ShieldCheck size={14} className="text-emerald-800" />
               {isAr ? 'جاري التحقق من سلامة الملف...' : 'Verifying package integrity...'}
             </>
           ) : (
@@ -257,7 +257,7 @@ function UpdateStatusNotice({
   if (phase === 'needs_permission') {
     return (
       <div className="rounded-2xl bg-amber-500/10 border border-amber-500/25 p-3.5 space-y-2">
-        <p className="text-xs font-bold text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+        <p className="text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
           <Settings size={14} className="shrink-0" />
           {isAr
             ? 'فعّل إذن تثبيت التطبيقات من هذا المصدر'

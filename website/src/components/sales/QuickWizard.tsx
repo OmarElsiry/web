@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useDeferredValue, useCallback } from 'react';
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { roundMoney } from '@/lib/mobile-erp';
 import WalkInPaymentDialog from './WalkInPaymentDialog';
 import { useRouter } from '@/i18n/routing';
@@ -63,25 +63,22 @@ interface QuickWizardProps {
 }
 
 const WIZARD_PAGE_SIZE = 30;
-const PAYMENT_METHOD_LABELS: Record<'CASH' | 'CREDIT' | 'INSTAPAY', string> = {
-    CASH: 'نقداً',
-    CREDIT: 'آجل',
-    INSTAPAY: 'انستا باي',
-};
 const STEP_TABS = [
-    { num: 1 as Step, title: 'العميل', icon: UserIcon },
-    { num: 2 as Step, title: 'المنتجات', icon: ShoppingCart },
-    { num: 3 as Step, title: 'الدفع', icon: CreditCard },
-    { num: 4 as Step, title: 'تأكيد', icon: Check },
+    { num: 1 as Step, title: 'customer' as const, icon: UserIcon },
+    { num: 2 as Step, title: 'products' as const, icon: ShoppingCart },
+    { num: 3 as Step, title: 'payment' as const, icon: CreditCard },
+    { num: 4 as Step, title: 'confirm' as const, icon: Check },
 ];
 const PAYMENT_OPTIONS = [
-    { id: 'CASH' as const, label: 'نقداً', icon: '💵' },
-    { id: 'CREDIT' as const, label: 'آجل', icon: '💳' },
-    { id: 'INSTAPAY' as const, label: 'انستا باي', icon: '⚡' },
+    { id: 'CASH' as const, icon: '💵' },
+    { id: 'CREDIT' as const, icon: '💳' },
+    { id: 'INSTAPAY' as const, icon: '⚡' },
 ];
 
 export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizardProps) {
     const locale = useLocale();
+    const t = useTranslations('QuickSale');
+    const currency = useTranslations('Sales')('currency');
     const router = useRouter();
     const isRtl = locale === 'ar';
 
@@ -175,7 +172,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
             const existing = prev.find(item => item.product.id === product.id);
             if (existing) {
                 if (existing.quantity >= product.stock) {
-                    setError(`الكمية المتاحة من ${product.name} هي ${product.stock} فقط`);
+                    setError(t('stockProduct', { name: product.name, count: product.stock }));
                     setTimeout(() => setError(null), 3000);
                     return prev;
                 }
@@ -198,7 +195,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                 }
             ];
         });
-    }, []);
+    }, [t]);
 
     const handleUpdateQuantity = useCallback((id: string, delta: number) => {
         setCart(prev =>
@@ -207,14 +204,14 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                 const newQty = item.quantity + delta;
                 if (newQty <= 0) return null as any;
                 if (newQty > item.stock) {
-                    setError(`الكمية المتاحة هي ${item.stock} فقط`);
+                    setError(t('stockLimit', { count: item.stock }));
                     setTimeout(() => setError(null), 3000);
                     return item;
                 }
                 return { ...item, quantity: newQty };
             }).filter(Boolean)
         );
-    }, []);
+    }, [t]);
 
     const handleRemoveFromCart = useCallback((id: string) => {
         setCart(prev => prev.filter(item => item.id !== id));
@@ -280,11 +277,11 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                 setCompletedInvoice(result.invoice);
                 if (onSaleComplete) onSaleComplete(result.invoice);
             } else {
-                setError(result.error || 'حدث خطأ أثناء معالجة الفاتورة');
+                setError(result.error || t('checkoutError'));
             }
         } catch (err: any) {
             console.error(err);
-            setError(err.message || 'حدث خطأ في الاتصال');
+            setError(err.message || t('connectionError'));
         } finally {
             setIsSubmitting(false);
         }
@@ -316,7 +313,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
     );
 
     return (
-        <div className="max-w-2xl mx-auto p-2.5 sm:p-4 space-y-3 pb-28 text-foreground" dir={isRtl ? 'rtl' : 'ltr'}>
+        <div className="max-w-2xl mx-auto p-2.5 sm:p-4 space-y-3 pb-28 [@media(max-height:480px)]:pb-0 text-foreground" dir={isRtl ? 'rtl' : 'ltr'}>
             
             {/* Top Bar with Mode Switch */}
             <div className="flex flex-wrap items-center justify-between gap-2 bg-card p-3 sm:p-4 rounded-2xl border border-border shadow-sm print:hidden">
@@ -325,8 +322,8 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                         <ShoppingCart size={18} />
                     </div>
                     <div className="min-w-0">
-                        <h1 className="font-black text-sm sm:text-lg leading-tight truncate">البيع السريع (POS)</h1>
-                        <p className="text-[11px] sm:text-xs text-muted-foreground truncate">واجهة سريعة لمبيعات الأجهزة المحمولة</p>
+                        <h1 className="font-black text-sm sm:text-lg leading-tight truncate">{t('title')}</h1>
+                        <p className="text-[11px] sm:text-xs text-muted-foreground truncate">{t('subtitle')}</p>
                     </div>
                 </div>
                 {onSwitchMode && (
@@ -335,7 +332,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                         className="px-2.5 py-1.5 bg-secondary text-secondary-foreground text-[11px] sm:text-xs font-bold rounded-lg border border-border hover:bg-secondary/80 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
                     >
                         <FileText size={13} />
-                        <span>معاينة الورقة A4</span>
+                        <span>{t('preview')}</span>
                     </button>
                 )}
             </div>
@@ -367,7 +364,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                                 )}
                             >
                                 <Icon size={16} className="mb-1" />
-                                <span>{s.title}</span>
+                                <span>{t(s.title)}</span>
                             </button>
                         );
                     })}
@@ -381,14 +378,14 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                         <div className="flex justify-between items-center">
                             <h2 className="font-bold text-base flex items-center gap-2">
                                 <UserIcon size={18} className="text-primary" />
-                                <span>اختر العميل</span>
+                                <span>{t('chooseCustomer')}</span>
                             </h2>
                             {selectedCustomer && (
                                 <button 
                                     onClick={() => setSelectedCustomer(null)}
                                     className="text-xs text-red-500 font-bold hover:underline"
                                 >
-                                    إلغاء التحديد
+                                    {t('clearCustomer')}
                                 </button>
                             )}
                         </div>
@@ -397,8 +394,8 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                             <div className="p-4 bg-primary/5 rounded-xl border border-primary/20 space-y-1">
                                 <div className="font-black text-lg text-primary">{selectedCustomer.name}</div>
                                 {selectedCustomer.phone && <div className="text-sm text-muted-foreground">📱 {selectedCustomer.phone}</div>}
-                                <div className="text-xs font-bold text-blue-600 mt-2" dir="ltr">
-                                    الرصيد السابق: {Number(selectedCustomer.balance || 0).toLocaleString('ar-EG')} ج.م
+                                <div className="text-xs font-bold text-blue-700 mt-2" dir="ltr">
+                                    {t('previousBalance')}: {Number(selectedCustomer.balance || 0).toLocaleString(locale)} {currency}
                                 </div>
                             </div>
                         ) : (
@@ -407,8 +404,8 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                                     variant="desktop"
                                     value={customerQuery}
                                     onChange={handleCustomerQueryChange}
-                                    placeholder="ابحث باسم العميل أو رقم الهاتف..."
-                                    clearLabel="مسح البحث"
+                                    placeholder={t('searchCustomer')}
+                                    clearLabel={t('clearSearch')}
                                     className="h-12 bg-secondary/50"
                                     trailing={
                                         isSearchingCustomer ? (
@@ -430,10 +427,10 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                                             >
                                                 <div>
                                                     <div className="font-bold text-sm">{cust.name}</div>
-                                                    <div className="text-xs text-muted-foreground">{cust.phone || 'بدون هاتف'}</div>
+                                                    <div className="text-xs text-muted-foreground">{cust.phone || t('noPhone')}</div>
                                                 </div>
-                                                <div className="text-xs font-bold text-blue-600" dir="ltr">
-                                                    {Number(cust.balance || 0).toLocaleString('ar-EG')} رصيد
+                                                <div className="text-xs font-bold text-blue-700" dir="ltr">
+                                                    {Number(cust.balance || 0).toLocaleString(locale)} {t('balance')}
                                                 </div>
                                             </button>
                                         ))}
@@ -444,7 +441,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                                     onClick={() => handleCustomerQueryChange('')}
                                     className="w-full py-3 bg-secondary hover:bg-secondary/80 text-foreground font-bold text-sm rounded-xl border border-border transition-colors text-center"
                                 >
-                                    بيع نقد / عميل عام (بدون تحديد)
+                                    {t('walkIn')}
                                 </button>
                             </div>
                         )}
@@ -462,13 +459,13 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                             <div className="flex justify-between items-center border-b border-border pb-2">
                                 <h3 className="font-bold text-sm flex items-center gap-1.5">
                                     <ShoppingCart size={16} className="text-primary" />
-                                    <span>سلة المشتريات ({totalQuantity})</span>
+                                    <span>{t('cart', { count: totalQuantity })}</span>
                                 </h3>
                                 <button 
                                     onClick={() => setCart([])} 
                                     className="text-xs text-red-500 font-bold hover:underline"
                                 >
-                                    محي السلة
+                                    {t('clearCart')}
                                 </button>
                             </div>
 
@@ -487,27 +484,27 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                                                             className="w-20 px-1 py-0.5 bg-background border border-primary rounded text-xs"
                                                             autoFocus
                                                         />
-                                                        <button onClick={() => handleSavePrice(item.id)} className="text-green-600 font-bold text-xs"><Check size={14}/></button>
+                                                        <button onClick={() => handleSavePrice(item.id)} aria-label={t('savePrice')} className="text-green-800 font-bold text-xs"><Check size={14}/></button>
                                                     </div>
                                                 ) : (
                                                     <span className="flex items-center gap-1">
-                                                        <span>{item.price} ج.م</span>
-                                                        <button onClick={() => { setEditingPriceId(item.id); setEditingPriceValue(item.price.toString()); }} className="text-muted-foreground hover:text-foreground"><Pencil size={12}/></button>
+                                                        <span>{item.price} {currency}</span>
+                                                        <button onClick={() => { setEditingPriceId(item.id); setEditingPriceValue(item.price.toString()); }} aria-label={t('editPrice')} className="text-muted-foreground hover:text-foreground"><Pencil size={12}/></button>
                                                     </span>
                                                 )}
-                                                <span>• الإجمالي: {(item.price * item.quantity).toFixed(2)} ج.م</span>
+                                                <span>• {t('total')}: {(item.price * item.quantity).toFixed(2)} {currency}</span>
                                             </div>
                                         </div>
 
                                         <div className="flex items-center gap-2 shrink-0">
-                                            <button onClick={() => handleUpdateQuantity(item.id, -1)} className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center font-bold hover:bg-secondary/80">
+                                            <button onClick={() => handleUpdateQuantity(item.id, -1)} aria-label={t('decrease')} className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center font-bold hover:bg-secondary/80">
                                                 <Minus size={14} />
                                             </button>
                                             <span className="font-black text-sm w-5 text-center">{item.quantity}</span>
-                                            <button onClick={() => handleUpdateQuantity(item.id, 1)} className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-bold hover:opacity-90">
+                                            <button onClick={() => handleUpdateQuantity(item.id, 1)} aria-label={t('increase')} className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-bold hover:opacity-90">
                                                 <Plus size={14} />
                                             </button>
-                                            <button onClick={() => handleRemoveFromCart(item.id)} className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg">
+                                            <button onClick={() => handleRemoveFromCart(item.id)} aria-label={t('remove')} className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg">
                                                 <Trash2 size={16} />
                                             </button>
                                         </div>
@@ -523,8 +520,8 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                             variant="desktop"
                             value={productQuery}
                             onChange={handleProductQueryChange}
-                            placeholder="ابحث باسم المنتج أو الكود (SKU)..."
-                            clearLabel="مسح البحث"
+                            placeholder={t('searchProduct')}
+                            clearLabel={t('clearSearch')}
                             className="h-12 bg-secondary/50"
                         />
 
@@ -552,10 +549,10 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                                             )}
                                             <div>
                                                 <div className="font-bold text-sm leading-snug line-clamp-2">{prod.name}</div>
-                                                <div className="text-[11px] text-muted-foreground mt-1">متوفر: {prod.stock}</div>
+                                                <div className="text-[11px] text-muted-foreground mt-1">{t('inStock')}: {prod.stock}</div>
                                             </div>
                                             <div className="mt-2 font-black text-primary text-sm">
-                                                {prod.baseSellingPrice} ج.م
+                                                {prod.baseSellingPrice} {currency}
                                             </div>
                                         </button>
                                     );
@@ -573,7 +570,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
 
                                 {filteredProducts.length === 0 && (
                                     <div className="col-span-full py-8 text-center text-muted-foreground text-sm">
-                                        لا توجد منتجات مطابقة
+                                        {t('noProducts')}
                                     </div>
                                 )}
                             </div>
@@ -588,7 +585,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                     <div className="bg-card p-5 rounded-2xl border border-border shadow-sm space-y-4">
                         <h2 className="font-bold text-base flex items-center gap-2">
                             <CreditCard size={18} className="text-primary" />
-                            <span>تفاصيل طريقة الدفع</span>
+                            <span>{t('paymentHeading')}</span>
                         </h2>
 
                         <div className="grid grid-cols-3 gap-2">
@@ -608,18 +605,18 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                                     )}
                                 >
                                     <span className="text-lg">{method.icon}</span>
-                                    <span>{method.label}</span>
+                                    <span>{t(method.id)}</span>
                                 </button>
                             ))}
                         </div>
 
                         {walkIn && (
                             <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-                                البيع بدون عميل يتطلب سداد كامل المبلغ. اختار عميل للبيع الآجل.
+                                {t('walkInNote')}
                             </p>
                         )}
                         <div className="space-y-2 pt-2 border-t border-border">
-                            <label className="block text-xs font-bold text-muted-foreground">المبلغ المدفوع (ج.م)</label>
+                            <label className="block text-xs font-bold text-muted-foreground">{t('paid')} ({currency})</label>
                             <input
                                 type="number"
                                 value={walkIn ? totalAmount.toString() : amountPaid}
@@ -632,13 +629,13 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
 
                         <div className="p-4 bg-secondary/30 rounded-xl border border-border space-y-2 text-sm">
                             <div className="flex justify-between">
-                                <span className="text-muted-foreground">إجمالي الفاتورة:</span>
-                                <span className="font-black text-base text-primary">{totalAmount.toFixed(2)} ج.م</span>
+                                <span className="text-muted-foreground">{t('invoiceTotal')}:</span>
+                                <span className="font-black text-base text-primary">{totalAmount.toFixed(2)} {currency}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="text-muted-foreground">الرصيد المتبقي بعد الفاتورة:</span>
-                                <span className="font-bold text-red-600">
-                                    {((selectedCustomer?.balance || 0) + totalAmount - checkoutPaid).toFixed(2)} ج.م
+                                <span className="text-muted-foreground">{t('customerBalance')}:</span>
+                                <span className="font-bold text-red-700">
+                                    {((selectedCustomer?.balance || 0) + totalAmount - checkoutPaid).toFixed(2)} {currency}
                                 </span>
                             </div>
                         </div>
@@ -650,21 +647,21 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
             {step === 4 && !completedInvoice && (
                 <div className="space-y-4 zone-fade-in">
                     <div className="bg-card p-5 rounded-2xl border border-border shadow-sm space-y-4">
-                        <h2 className="font-bold text-base flex items-center gap-2 text-green-600">
+                        <h2 className="font-bold text-base flex items-center gap-2 text-green-800">
                             <Check size={20} />
-                            <span>مراجعة وتأكيد الفاتورة</span>
+                            <span>{t('review')}</span>
                         </h2>
 
                         {selectedCustomer && (
                             <div className="p-3 bg-secondary/30 rounded-xl border border-border">
-                                <div className="text-xs text-muted-foreground font-bold">العميل</div>
+                                <div className="text-xs text-muted-foreground font-bold">{t('customer')}</div>
                                 <div className="font-bold text-base">{selectedCustomer.name}</div>
                                 {selectedCustomer.phone && <div className="text-xs text-muted-foreground">{selectedCustomer.phone}</div>}
                             </div>
                         )}
 
                         <div className="space-y-2">
-                            <div className="text-xs font-bold text-muted-foreground">الأصناف ({cart.length})</div>
+                            <div className="text-xs font-bold text-muted-foreground">{t('items', { count: cart.length })}</div>
                             <div className="space-y-1.5 max-h-40 overflow-y-auto">
                                 {cart.map(item => (
                                     <div key={item.id} className="flex justify-between items-center p-2 bg-secondary/20 rounded-lg text-sm">
@@ -672,7 +669,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                                             <span className="font-bold">{item.name}</span>
                                             <span className="text-xs text-muted-foreground mx-1.5">×{item.quantity}</span>
                                         </div>
-                                        <div className="font-bold">{(item.price * item.quantity).toFixed(2)} ج.م</div>
+                                        <div className="font-bold">{(item.price * item.quantity).toFixed(2)} {currency}</div>
                                     </div>
                                 ))}
                             </div>
@@ -680,16 +677,16 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
 
                         <div className="p-4 bg-primary/5 rounded-xl border border-primary/20 space-y-2 text-sm">
                             <div className="flex justify-between">
-                                <span className="text-muted-foreground">إجمالي القيمة:</span>
-                                <span className="font-black text-lg text-primary">{totalAmount.toFixed(2)} ج.م</span>
+                                <span className="text-muted-foreground">{t('invoiceTotal')}:</span>
+                                <span className="font-black text-lg text-primary">{totalAmount.toFixed(2)} {currency}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="text-muted-foreground">طريقة الدفع:</span>
-                                <span className="font-bold">{PAYMENT_METHOD_LABELS[checkoutMethod]}</span>
+                                <span className="text-muted-foreground">{t('payment')}:</span>
+                                <span className="font-bold">{t(checkoutMethod)}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="text-muted-foreground">المبلغ المدفوع:</span>
-                                <span className="font-bold text-green-600">{checkoutPaid.toFixed(2)} ج.م</span>
+                                <span className="text-muted-foreground">{t('paid')}:</span>
+                                <span className="font-bold text-green-800">{checkoutPaid.toFixed(2)} {currency}</span>
                             </div>
                         </div>
                     </div>
@@ -712,8 +709,8 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                         <Check size={36} strokeWidth={3} />
                     </div>
                     <div>
-                        <h2 className="text-2xl font-black">تم إتمام الفاتورة بنجاح</h2>
-                        <p className="text-sm text-muted-foreground mt-1">رقم الفاتورة: #{completedInvoice.id}</p>
+                        <h2 className="text-2xl font-black">{t('orderSuccess')}</h2>
+                        <p className="text-sm text-muted-foreground mt-1">{t('number')}: #{completedInvoice.id}</p>
                     </div>
 
                     <div className="flex gap-2 pt-2">
@@ -722,13 +719,13 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                             className="flex-1 py-3 bg-blue-600 text-white font-bold rounded-xl flex items-center justify-center gap-2 hover:bg-blue-700 transition-colors"
                         >
                             <Printer size={18} />
-                            <span>طباعة الفاتورة</span>
+                            <span>{t('print')}</span>
                         </button>
                         <button
                             onClick={handleResetSale}
                             className="flex-1 py-3 bg-secondary text-foreground font-bold rounded-xl hover:bg-secondary/80 transition-colors"
                         >
-                            فاتورة جديدة
+                            {t('newSale')}
                         </button>
                     </div>
                 </div>
@@ -736,11 +733,12 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
 
             {/* Bottom Actions Bar */}
             {!completedInvoice && (
-                <div className="fixed bottom-[calc(64px+env(safe-area-inset-bottom))] md:bottom-0 left-0 right-0 p-3.5 md:p-4 bg-background border-t border-border z-20 print:hidden">
+                <div className="fixed bottom-[calc(64px+env(safe-area-inset-bottom))] md:bottom-0 left-0 right-0 [@media(max-height:480px)]:static p-3.5 md:p-4 bg-background border-t border-border z-20 print:hidden">
                     <div className="max-w-2xl mx-auto flex gap-3 items-center">
                         {step > 1 && (
                             <button
                                 onClick={handlePrevStep}
+                                aria-label={t('back')}
                                 disabled={isSubmitting}
                                 className="p-3.5 bg-secondary text-foreground rounded-xl hover:bg-secondary/80 transition-colors"
                             >
@@ -750,8 +748,8 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
 
                         <div className="flex-1 flex justify-between items-center px-3">
                             <div>
-                                <div className="text-[11px] text-muted-foreground">الإجمالي ({totalQuantity})</div>
-                                <div className="font-black text-base text-primary">{totalAmount.toFixed(2)} ج.م</div>
+                                <div className="text-[11px] text-muted-foreground">{t('totalCount', { count: totalQuantity })}</div>
+                                <div className="font-black text-base text-primary">{totalAmount.toFixed(2)} {currency}</div>
                             </div>
                         </div>
 
@@ -761,24 +759,24 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                                 disabled={step === 2 && cart.length === 0}
                                 className="py-3.5 px-6 bg-primary text-primary-foreground font-bold text-sm rounded-xl shadow-sm hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-2"
                             >
-                                <span>الخطوة التالية</span>
+                                <span>{t('next')}</span>
                                 <ArrowRight className={clsx("w-4 h-4", isRtl && "rotate-180")} />
                             </button>
                         ) : (
                             <button
                                 onClick={() => void handleSubmitSale()}
                                 disabled={isSubmitting}
-                                className="py-3.5 px-6 bg-green-600 text-white font-bold text-sm rounded-xl shadow-sm hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+                                className="py-3.5 px-6 bg-green-700 text-white font-bold text-sm rounded-xl shadow-sm hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center gap-2"
                             >
                                 {isSubmitting ? (
                                     <>
                                         <Loader2 className="w-5 h-5 animate-spin" />
-                                        <span>جاري الحفظ...</span>
+                                        <span>{t('saving')}</span>
                                     </>
                                 ) : (
                                     <>
                                         <Check className="w-5 h-5" />
-                                        <span>تأكيد وطباعة</span>
+                                        <span>{t('confirmPrint')}</span>
                                     </>
                                 )}
                             </button>

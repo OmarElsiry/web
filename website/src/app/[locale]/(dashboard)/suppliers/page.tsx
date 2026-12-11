@@ -79,8 +79,8 @@ function SupplierRowCard({
               className={clsx(
                 'px-2 py-0.5 rounded-full text-[10px] font-black',
                 hasDebt
-                  ? 'bg-red-500/12 text-red-600 dark:text-red-400'
-                  : 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400',
+                  ? 'bg-red-500/12 text-red-700 dark:text-red-400'
+                  : 'bg-emerald-500/12 text-emerald-800 dark:text-emerald-400',
               )}
             >
               {badgeLabel}
@@ -101,7 +101,7 @@ function SupplierRowCard({
             </span>
             <span>
               {isAr ? 'المدفوع:' : 'Paid:'}{' '}
-              <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">
+              <strong className="text-emerald-800 dark:text-emerald-400 tabular-nums">
                 {supplier.totalPaid.toLocaleString(locale)} {currency}
               </strong>
             </span>
@@ -125,8 +125,8 @@ function SupplierRowCard({
             className={clsx(
               'text-sm sm:text-base font-black tabular-nums',
               hasDebt
-                ? 'text-red-600 dark:text-red-400'
-                : 'text-emerald-600 dark:text-emerald-400',
+                ? 'text-red-700 dark:text-red-400'
+                : 'text-emerald-800 dark:text-emerald-400',
             )}
           >
             {supplier.balance.toLocaleString(locale)} {currency}
@@ -185,7 +185,7 @@ function SuppliersSummaryBanner({
           </p>
           <p
             data-testid="total-owed-to-suppliers"
-            className="text-lg sm:text-xl font-black text-red-600 dark:text-red-400 tabular-nums mt-0.5"
+            className="text-lg sm:text-xl font-black text-red-700 dark:text-red-400 tabular-nums mt-0.5"
           >
             {overview.totalOwedToSuppliers.toLocaleString(locale)} {currency}
           </p>
@@ -195,7 +195,7 @@ function SuppliersSummaryBanner({
               : `${overview.suppliersWithDebtCount} suppliers with open balance`}
           </p>
         </div>
-        <div className="h-10 w-10 rounded-xl bg-red-500/15 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+        <div className="h-10 w-10 rounded-xl bg-red-500/15 text-red-700 dark:text-red-400 flex items-center justify-center shrink-0">
           <Wallet size={20} />
         </div>
       </div>
@@ -229,7 +229,7 @@ function SuppliersSummaryBanner({
           </p>
           <p
             data-testid="total-paid-all-suppliers"
-            className="text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5"
+            className="text-lg sm:text-xl font-black text-emerald-800 dark:text-emerald-400 tabular-nums mt-0.5"
           >
             {overview.totalPaidAllSuppliers.toLocaleString(locale)} {currency}
           </p>
@@ -237,7 +237,7 @@ function SuppliersSummaryBanner({
             {isAr ? 'مدفوعات نقدية وتحويلات' : 'Cash & transfer payments'}
           </p>
         </div>
-        <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+        <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 flex items-center justify-center shrink-0">
           <CheckCircle2 size={20} />
         </div>
       </div>

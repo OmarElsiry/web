@@ -13,7 +13,7 @@ export default function DashboardError({
   return (
     <div className="max-w-lg mx-auto my-12 rounded-2xl border border-border bg-card p-6 shadow-sm space-y-4">
       <div className="flex items-start gap-3" role="alert">
-        <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 shrink-0">
+        <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-800 shrink-0">
           <AlertTriangle size={20} aria-hidden="true" />
         </div>
         <div className="space-y-1">

@@ -154,7 +154,7 @@ function MobileLoginHero({ title, subtitle }: { title: string; subtitle: string 
       <h1 className="text-2xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-50">
         {title}
       </h1>
-      <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1.5">{subtitle}</p>
+      <p className="text-sm text-muted-foreground dark:text-neutral-400 mt-1.5">{subtitle}</p>
     </div>
   );
 }
@@ -294,7 +294,7 @@ function MobileLoginContent() {
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={copy.togglePasswordLabel}
-                className="w-12 h-full shrink-0 flex items-center justify-center text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"
+                className="w-12 h-full shrink-0 flex items-center justify-center text-muted-foreground hover:text-neutral-800 dark:hover:text-neutral-200"
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
@@ -309,14 +309,14 @@ function MobileLoginContent() {
           <button
             type="submit"
             disabled={pending}
-            className="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-colors disabled:opacity-60"
+            className="w-full h-12 rounded-2xl bg-brand hover:bg-brand-hover text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-colors disabled:opacity-60"
           >
             {pending ? <Loader2 size={18} className="animate-spin" /> : copy.submitLabel}
           </button>
         </form>
       </div>
 
-      <p className="text-center text-xs text-neutral-500 dark:text-neutral-500 pb-safe">
+      <p className="text-center text-xs text-muted-foreground dark:text-neutral-500 pb-safe">
         {copy.footerNote}
       </p>
     </div>

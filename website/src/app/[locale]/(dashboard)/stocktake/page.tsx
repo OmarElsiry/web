@@ -254,6 +254,7 @@ export default function StocktakePage() {
                 <div className="flex items-center gap-2 shrink-0">
                     <Filter size={15} className="text-muted-foreground shrink-0" />
                     <select
+                        aria-label={t('filterAll')}
                         value={categoryFilter}
                         onChange={handleCategoryFilterChange}
                         className="h-9 px-3 bg-background border border-input rounded-lg text-xs font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"
@@ -320,13 +321,14 @@ export default function StocktakePage() {
                                                 <div className="flex items-center justify-center">
                                                     <input
                                                         type="number"
+                                                        aria-label={`${t('table.actualCount')} · ${product.name}`}
                                                         value={actual}
                                                         data-id={product.id}
                                                         onChange={handleCountChangeCb}
                                                         className={clsx(
                                                             "w-20 px-2 py-1 text-center font-bold text-xs sm:text-sm rounded border outline-none focus:ring-2 transition-colors",
                                                             hasDiff
-                                                                ? "border-yellow-500 text-yellow-600 bg-background focus:ring-yellow-500/20"
+                                                                ? "border-yellow-500 text-yellow-800 bg-background focus:ring-yellow-500/20"
                                                                 : "border-input bg-muted/30 focus:bg-background focus:ring-primary/20 focus:border-primary"
                                                         )}
                                                         onFocus={handleFocusSelect}
@@ -339,7 +341,7 @@ export default function StocktakePage() {
                                                 ) : (
                                                     <span className={clsx(
                                                         "font-bold",
-                                                        diff > 0 ? "text-green-600" : "text-red-500"
+                                                        diff > 0 ? "text-green-800" : "text-red-500"
                                                     )}>
                                                         {diff > 0 ? '+' : ''}{diff.toLocaleString(locale)}
                                                     </span>

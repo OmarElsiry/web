@@ -587,9 +587,9 @@ function BulkPricingModal({
 }
 
 function getMarginToneClass(margin: number): string {
-    if (margin >= 20) return 'text-emerald-600 dark:text-emerald-400';
-    if (margin > 0) return 'text-amber-600 dark:text-amber-400';
-    return 'text-red-600 dark:text-red-400';
+    if (margin >= 20) return 'text-emerald-800 dark:text-emerald-400';
+    if (margin > 0) return 'text-amber-800 dark:text-amber-400';
+    return 'text-red-700 dark:text-red-400';
 }
 
 function PricingSummaryStrip({
@@ -619,7 +619,7 @@ function PricingSummaryStrip({
                 <p className="text-[10.5px] sm:text-[11px] font-medium text-muted-foreground truncate">
                     {isRtl ? 'متوسط هامش الربح' : 'Average Margin'}
                 </p>
-                <p className="text-[clamp(1rem,1.2vw+0.45rem,1.4rem)] font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5 m3-num truncate">
+                <p className="text-[clamp(1rem,1.2vw+0.45rem,1.4rem)] font-extrabold text-emerald-800 dark:text-emerald-400 mt-0.5 m3-num truncate">
                     {avgMargin.toLocaleString(locale, { maximumFractionDigits: 1 })}%
                 </p>
             </div>

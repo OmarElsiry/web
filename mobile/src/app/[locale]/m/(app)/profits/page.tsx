@@ -177,13 +177,13 @@ function ProfitLineItemRow({
   const lineMargin = lineRev > 0 ? (lineProfit / lineRev) * 100 : 0;
   const label = item.product?.name || item.product?.sku || item.productId.slice(0, 8);
   const profitClass =
-    lineProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400';
+    lineProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400';
 
   return (
     <div className="p-2.5 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-100 dark:border-neutral-800 flex items-center justify-between gap-2">
       <div className="min-w-0">
         <p className="font-bold truncate">{label}</p>
-        <p className="text-[11px] text-neutral-500 m3-num">
+        <p className="text-[11px] text-muted-foreground m3-num">
           ×{item.quantity} · {isAr ? 'إيراد' : 'Rev'} {formatEgp(lineRev, locale)} ·{' '}
           {isAr ? 'تكلفة' : 'Cost'} {formatEgp(lineCost, locale)}
         </p>
@@ -193,7 +193,7 @@ function ProfitLineItemRow({
           {lineProfit >= 0 ? '+' : ''}
           {formatEgp(lineProfit, locale)}
         </p>
-        <p className="text-[10px] text-neutral-400 m3-num">{lineMargin.toFixed(0)}%</p>
+        <p className="text-[10px] text-muted-foreground m3-num">{lineMargin.toFixed(0)}%</p>
       </div>
     </div>
   );
@@ -220,7 +220,7 @@ function ProfitInvoiceCard({
   const invProfit = invRevenue - invCost;
   const invMargin = invRevenue > 0 ? (invProfit / invRevenue) * 100 : 0;
   const profitColor =
-    invProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400';
+    invProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400';
 
   return (
     <div className="cv-auto rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 overflow-hidden text-xs">
@@ -233,7 +233,7 @@ function ProfitInvoiceCard({
           <p className="text-sm font-bold truncate">
             {inv.customerName || (isAr ? 'عميل نقدي' : 'Walk-in')}
           </p>
-          <p className="text-neutral-500 mt-0.5">
+          <p className="text-muted-foreground mt-0.5">
             <span className="m3-mono">#{inv.id.slice(0, 8)}</span> ·{' '}
             {formatShortDate(inv.date, locale)} · {invMargin.toFixed(0)}%
           </p>
@@ -244,21 +244,21 @@ function ProfitInvoiceCard({
               {invProfit >= 0 ? '+' : ''}
               {formatEgp(invProfit, locale)}
             </p>
-            <p className="text-neutral-500 m3-num">
+            <p className="text-muted-foreground m3-num">
               {isAr ? 'مبيعات:' : 'Rev:'} {formatEgp(invRevenue, locale)}
             </p>
           </div>
           {isOpen ? (
-            <ChevronUp size={16} className="text-neutral-400" />
+            <ChevronUp size={16} className="text-muted-foreground" />
           ) : (
-            <ChevronDown size={16} className="text-neutral-400" />
+            <ChevronDown size={16} className="text-muted-foreground" />
           )}
         </div>
       </button>
 
       {isOpen && (
         <div className="px-4 pb-4 pt-2 border-t border-neutral-100 dark:border-neutral-800 bg-neutral-50/70 dark:bg-[#0F1115]/50 space-y-2">
-          <div className="flex items-center justify-between text-[11px] font-bold text-neutral-500">
+          <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground">
             <span>{isAr ? 'تفصيل أرباح الأصناف' : 'Itemized Profit Breakdown'}</span>
             <span>
               {isAr ? 'التكلفة:' : 'COGS:'} {formatEgp(invCost, locale)}
@@ -303,13 +303,13 @@ function ProfitsInvoicesList({
   if (loading) {
     return (
       <div className="py-10 flex justify-center">
-        <Loader2 size={24} className="animate-spin text-[#EA580C]" />
+        <Loader2 size={24} className="animate-spin text-primary" />
       </div>
     );
   }
   if (filteredCount === 0) {
     return (
-      <div className="p-8 text-center text-sm text-neutral-500 bg-white dark:bg-[#181B21] rounded-2xl border border-neutral-200 dark:border-neutral-800">
+      <div className="p-8 text-center text-sm text-muted-foreground bg-white dark:bg-[#181B21] rounded-2xl border border-neutral-200 dark:border-neutral-800">
         {isAr ? 'لا توجد فواتير في هذه الفترة.' : 'No invoices in this date range.'}
       </div>
     );
@@ -331,7 +331,7 @@ function ProfitsInvoicesList({
         <button
           type="button"
           onClick={onLoadMore}
-          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-[#EA580C] dark:text-[#FB923C]"
+          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
         >
           {isAr
             ? `عرض المزيد (${visibleInvoices.remainingCount} فاتورة متبقية)`
@@ -447,7 +447,7 @@ export default function MobileProfitsPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-bold text-neutral-500">
+        <p className="text-xs font-bold text-muted-foreground">
           {filtered.length} {isAr ? 'فاتورة محتسبة' : 'invoices analyzed'}
         </p>
         <div className="flex items-center gap-1.5">
@@ -456,7 +456,7 @@ export default function MobileProfitsPage() {
             onClick={handlePrintProfits}
             className="min-h-[40px] px-3 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold flex items-center gap-1.5"
           >
-            <Printer size={14} className="text-[#EA580C]" />
+            <Printer size={14} className="text-primary" />
             <span>{isAr ? 'طباعة الأرباح' : 'Print'}</span>
           </button>
           <button
@@ -465,7 +465,7 @@ export default function MobileProfitsPage() {
             aria-label={isAr ? 'تحديث الأرباح' : 'Refresh profits'}
             className="w-10 h-10 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center"
           >
-            <RefreshCw size={15} className={clsx(refreshing && 'animate-spin text-[#EA580C]')} />
+            <RefreshCw size={15} className={clsx(refreshing && 'animate-spin text-primary')} />
           </button>
         </div>
       </div>
@@ -473,7 +473,7 @@ export default function MobileProfitsPage() {
       <div className="p-3.5 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 space-y-2.5">
         <div className="grid grid-cols-2 gap-2.5">
           <div className="space-y-1">
-            <label htmlFor="pf-start" className="text-[11px] font-bold text-neutral-500">
+            <label htmlFor="pf-start" className="text-[11px] font-bold text-muted-foreground">
               {isAr ? 'من تاريخ' : 'From'}
             </label>
             <input
@@ -488,7 +488,7 @@ export default function MobileProfitsPage() {
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="pf-end" className="text-[11px] font-bold text-neutral-500">
+            <label htmlFor="pf-end" className="text-[11px] font-bold text-muted-foreground">
               {isAr ? 'إلى تاريخ' : 'To'}
             </label>
             <input
@@ -522,14 +522,14 @@ export default function MobileProfitsPage() {
       <section className="p-5 rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 space-y-4">
         <div className="flex items-start justify-between">
           <div>
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-muted-foreground">
               {isAr ? 'صافي الربح التقديري' : 'Estimated Net Profit'}
             </p>
             <p className="text-3xl font-extrabold text-emerald-700 dark:text-emerald-400 m3-num mt-1">
               {formatEgp(metrics.profit, locale)}
             </p>
           </div>
-          <span className="text-sm font-extrabold text-[#EA580C] dark:text-[#FB923C] m3-num flex items-center gap-1">
+          <span className="text-sm font-extrabold text-primary dark:text-[#FB923C] m3-num flex items-center gap-1">
             <TrendingUp size={16} />
             {metrics.margin.toFixed(1)}%
           </span>
@@ -537,13 +537,13 @@ export default function MobileProfitsPage() {
 
         <div className="grid grid-cols-2 gap-3 pt-3 border-t border-neutral-100 dark:border-neutral-800 text-xs">
           <div>
-            <p className="text-neutral-500">{isAr ? 'إجمالي المبيعات' : 'Total Revenue'}</p>
+            <p className="text-muted-foreground">{isAr ? 'إجمالي المبيعات' : 'Total Revenue'}</p>
             <p className="text-base font-extrabold m3-num mt-0.5">
               {formatEgp(metrics.revenue, locale)}
             </p>
           </div>
           <div>
-            <p className="text-neutral-500">{isAr ? 'تكلفة البضاعة' : 'Estimated COGS'}</p>
+            <p className="text-muted-foreground">{isAr ? 'تكلفة البضاعة' : 'Estimated COGS'}</p>
             <p className="text-base font-extrabold m3-num mt-0.5">
               {formatEgp(metrics.cost, locale)}
             </p>

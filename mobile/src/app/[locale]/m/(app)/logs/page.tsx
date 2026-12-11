@@ -80,13 +80,13 @@ function AuditLogList({
   if (loading) {
     return (
       <div className="py-10 flex justify-center">
-        <Loader2 size={24} className="animate-spin text-[#EA580C]" />
+        <Loader2 size={24} className="animate-spin text-primary" />
       </div>
     );
   }
   if (filtered.length === 0) {
     return (
-      <div className="p-8 text-center text-sm text-neutral-500 bg-white dark:bg-[#181B21] rounded-2xl border border-neutral-200 dark:border-neutral-800">
+      <div className="p-8 text-center text-sm text-muted-foreground bg-white dark:bg-[#181B21] rounded-2xl border border-neutral-200 dark:border-neutral-800">
         {isAr ? 'لا توجد سجلات نشاط مطابقة.' : 'No audit logs found.'}
       </div>
     );
@@ -99,22 +99,22 @@ function AuditLogList({
           className="cv-auto p-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 space-y-1.5"
         >
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-extrabold text-[#EA580C] dark:text-[#FB923C] flex items-center gap-1.5">
+            <span className="font-extrabold text-primary dark:text-[#FB923C] flex items-center gap-1.5">
               {log.status ? (
-                <CheckCircle2 size={14} className="text-emerald-600" />
+                <CheckCircle2 size={14} className="text-emerald-800" />
               ) : (
-                <XCircle size={14} className="text-red-600" />
+                <XCircle size={14} className="text-red-700" />
               )}
               <span>{log.action}</span>
             </span>
-            <span className="text-neutral-500">{formatShortDate(log.timestamp, locale)}</span>
+            <span className="text-muted-foreground">{formatShortDate(log.timestamp, locale)}</span>
           </div>
           {log.details && (
             <p className="text-xs text-neutral-800 dark:text-neutral-200 leading-relaxed">
               {log.details}
             </p>
           )}
-          <p className="text-[11px] text-neutral-500">
+          <p className="text-[11px] text-muted-foreground">
             {log.user?.name || log.user?.username || 'System'}
             {log.user?.role ? ` · ${log.user.role}` : ''}
           </p>
@@ -225,7 +225,7 @@ function AuditLogsContent() {
           aria-label={isAr ? 'تحديث السجل' : 'Refresh logs'}
           className="w-12 h-12 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center shrink-0"
         >
-          <RefreshCw size={16} className={clsx(refreshing && 'animate-spin text-[#EA580C]')} />
+          <RefreshCw size={16} className={clsx(refreshing && 'animate-spin text-primary')} />
         </button>
       </div>
 
@@ -273,7 +273,7 @@ function AuditLogsContent() {
             className={clsx(
               'min-h-[38px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0',
               actionFilter === f.id
-                ? 'bg-[#EA580C] text-white'
+                ? 'bg-brand text-white'
                 : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300',
             )}
           >
@@ -294,7 +294,7 @@ function AuditLogsContent() {
           >
             {isAr ? 'السابق' : 'Previous'}
           </button>
-          <span className="text-xs font-bold text-neutral-500 m3-num">
+          <span className="text-xs font-bold text-muted-foreground m3-num">
             {page} / {totalPages}
           </span>
           <button
@@ -316,7 +316,7 @@ export default function MobileAuditLogsPage() {
     <Suspense
       fallback={
         <div className="py-12 flex justify-center">
-          <Loader2 size={24} className="animate-spin text-[#EA580C]" />
+          <Loader2 size={24} className="animate-spin text-primary" />
         </div>
       }
     >

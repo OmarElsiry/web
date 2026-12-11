@@ -69,8 +69,8 @@ function LedgerEntryCard({
             className={clsx(
               'h-8 w-8 rounded-lg flex items-center justify-center shrink-0',
               isSupply
-                ? 'bg-amber-500/12 text-amber-600 dark:text-amber-400'
-                : 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400',
+                ? 'bg-amber-500/12 text-amber-800 dark:text-amber-400'
+                : 'bg-emerald-500/12 text-emerald-800 dark:text-emerald-400',
             )}
           >
             {isSupply ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}
@@ -103,7 +103,7 @@ function LedgerEntryCard({
               {currency}
             </div>
           ) : (
-            <div className="text-xs font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+            <div className="text-xs font-black text-emerald-800 dark:text-emerald-400 tabular-nums">
               <bdi>{(-(isReturn ? entry.totalAmount : entry.amountPaid)).toLocaleString(locale)} {currency}</bdi>
             </div>
           )}
@@ -113,8 +113,8 @@ function LedgerEntryCard({
               className={clsx(
                 'font-black',
                 entry.balanceAfter > 0
-                  ? 'text-red-600 dark:text-red-400'
-                  : 'text-emerald-600 dark:text-emerald-400',
+                  ? 'text-red-700 dark:text-red-400'
+                  : 'text-emerald-800 dark:text-emerald-400',
               )}
             >
               {entry.balanceAfter.toLocaleString(locale)} {currency}
@@ -128,13 +128,13 @@ function LedgerEntryCard({
         <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-border/60 text-[11px]">
           <div>
             <span className="text-muted-foreground">{isAr ? 'دُفع وقتها:' : 'Paid:'} </span>
-            <span className="font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+            <span className="font-black text-emerald-800 dark:text-emerald-400 tabular-nums">
               {entry.amountPaid.toLocaleString(locale)}
             </span>
           </div>
           <div>
             <span className="text-muted-foreground">{isAr ? 'الآجل:' : 'Unpaid:'} </span>
-            <span className="font-black text-red-600 dark:text-red-400 tabular-nums">
+            <span className="font-black text-red-700 dark:text-red-400 tabular-nums">
               {entry.unpaidAmount.toLocaleString(locale)}
             </span>
           </div>
@@ -180,7 +180,7 @@ function SupplierDetailSummaryStrip({
         </div>
         <div
           data-testid="supplier-detail-total-paid"
-          className="text-xs sm:text-sm font-black text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5"
+          className="text-xs sm:text-sm font-black text-emerald-800 dark:text-emerald-400 tabular-nums mt-0.5"
         >
           {supplier.totalPaid.toLocaleString(locale)} {currency}
         </div>
@@ -194,8 +194,8 @@ function SupplierDetailSummaryStrip({
           className={clsx(
             'text-lg font-black tabular-nums mt-0.5',
             supplier.balance > 0
-              ? 'text-red-600 dark:text-red-400'
-              : 'text-emerald-600 dark:text-emerald-400',
+              ? 'text-red-700 dark:text-red-400'
+              : 'text-emerald-800 dark:text-emerald-400',
           )}
         >
           {supplier.balance.toLocaleString(locale)} {currency}
@@ -226,8 +226,8 @@ function SupplierDetailHeader({
             className={clsx(
               'px-2 py-0.5 rounded-full text-[10px] font-black',
               hasBalance
-                ? 'bg-red-500/12 text-red-600 dark:text-red-400'
-                : 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400',
+                ? 'bg-red-500/12 text-red-700 dark:text-red-400'
+                : 'bg-emerald-500/12 text-emerald-800 dark:text-emerald-400',
             )}
           >
             {statusBadgeText}

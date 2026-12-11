@@ -50,7 +50,7 @@ export function SupplierSearchToolbar({ query, onSearch, onAdd }: {
   return (
     <div className="flex items-stretch gap-2">
       <label className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-xl border border-neutral-300 bg-white px-2.5 focus-within:border-orange-700 focus-within:ring-1 focus-within:ring-orange-700 dark:border-neutral-700 dark:bg-neutral-900">
-        <Search aria-hidden size={16} className="shrink-0 text-neutral-500" />
+        <Search aria-hidden size={16} className="shrink-0 text-muted-foreground" />
         <span className="sr-only">{copy.searchByNameOrPhone}</span>
         <input
           type="search"
@@ -104,7 +104,7 @@ export function ReceiptSupplierPicker({ suppliers, onSelect, onAdd }: {
                   <span dir="auto" className="block break-words text-sm font-bold">{supplier.name}</span>
                   {supplier.phone && <span dir="auto" className="block break-words text-xs text-neutral-600 dark:text-neutral-400">{supplier.phone}</span>}
                 </span>
-                <Arrow aria-hidden size={16} className="shrink-0 text-neutral-500" />
+                <Arrow aria-hidden size={16} className="shrink-0 text-muted-foreground" />
               </button>
             </li>
           ))}

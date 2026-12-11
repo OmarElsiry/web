@@ -169,7 +169,7 @@ export default function RefundHistoryPage() {
         <div className="space-y-4 zone-fade-in" dir={isRtl ? 'rtl' : 'ltr'}>
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                    <div className="p-2 bg-red-100 dark:bg-red-950/30 text-red-600 rounded-lg shadow-xs shrink-0">
+                    <div className="p-2 bg-red-100 dark:bg-red-950/30 text-red-700 dark:text-red-300 rounded-lg shadow-xs shrink-0">
                         <RefreshCcw size={20} />
                     </div>
                     <div className={clsx('min-w-0', isRtl ? "text-right" : "text-left")}>
@@ -182,7 +182,7 @@ export default function RefundHistoryPage() {
                         onClick={handleToggleDateFilter}
                         className={clsx(
                             "flex items-center gap-1.5 px-3 py-1.5 border rounded-lg transition-colors font-bold text-xs whitespace-nowrap",
-                            showDateFilter ? "bg-red-50 border-red-200 text-red-600 dark:bg-red-950/20 dark:border-red-800" : "bg-card border-border hover:bg-secondary"
+                            showDateFilter ? "bg-red-50 border-red-200 text-red-700 dark:text-red-300 dark:bg-red-950/20 dark:border-red-800" : "bg-card border-border hover:bg-secondary"
                         )}
                     >
                         <Calendar size={14} />
@@ -261,7 +261,7 @@ export default function RefundHistoryPage() {
                             >
 
                                 <div className="flex items-center gap-3 min-w-0">
-                                    <div className="p-2 bg-red-50 dark:bg-red-950/20 text-red-600 rounded-lg shrink-0">
+                                    <div className="p-2 bg-red-50 dark:bg-red-950/20 text-red-700 dark:text-red-300 rounded-lg shrink-0">
                                         <RefreshCcw size={18} />
                                     </div>
                                     <div className={clsx("space-y-0.5 min-w-0", isRtl ? "text-right" : "text-left")}>
@@ -281,7 +281,7 @@ export default function RefundHistoryPage() {
 
                                 <div className="flex items-center gap-4 justify-between @2xl:justify-end shrink-0">
                                     <div className={isRtl ? "text-left" : "text-right"}>
-                                        <div className="text-lg sm:text-xl font-black text-red-600 tabular-nums">
+                                        <div className="text-lg sm:text-xl font-black text-red-700 dark:text-red-300 tabular-nums">
                                             - {ts('currency')} {Number(ref.totalAmount).toLocaleString(locale)}
                                         </div>
                                         <div className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider mt-0.5">
@@ -375,7 +375,7 @@ function RefundDetailsModal({
                     </div>
 
                     <div className="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-xl shadow-xs">
-                        <label className="text-[10px] font-black uppercase text-amber-600 dark:text-amber-400 mb-1 block flex items-center gap-1">
+                        <label className="text-[10px] font-black uppercase text-amber-800 dark:text-amber-400 mb-1 block flex items-center gap-1">
                             <AlertTriangle size={12} /> {t('modal.reasonTitle')}
                         </label>
                         <p className="text-xs sm:text-sm italic text-amber-900 dark:text-amber-200 leading-relaxed font-medium">
@@ -409,21 +409,21 @@ function RefundDetailsModal({
                                             <td className="px-3 py-2.5 text-center whitespace-nowrap">
                                                 <span className={clsx(
                                                     "text-[10px] font-black px-2 py-0.5 rounded-full border",
-                                                    item.condition === 'NEW' ? "bg-green-100 text-green-700 border-green-200" : "bg-red-100 text-red-700 border-red-200"
+                                                    item.condition === 'NEW' ? "bg-green-100 text-green-700 border-green-200" : "bg-red-100 text-red-700 dark:text-red-300 border-red-200"
                                                 )}>
                                                     {t(`modal.conditions.${item.condition === 'NEW' ? 'NEW' : 'DAMAGED'}`)}
                                                 </span>
                                             </td>
                                             <td className="px-3 py-2.5 text-center font-mono font-bold text-xs">{item.quantity.toLocaleString(locale)}</td>
                                             <td className={clsx("px-3 py-2.5 font-mono text-xs whitespace-nowrap", isRtl ? "text-left" : "text-right")}>{currency} {item.unitPrice.toLocaleString(locale)}</td>
-                                            <td className={clsx("px-3 py-2.5 font-mono font-black text-red-600 text-xs whitespace-nowrap", isRtl ? "text-left" : "text-right")}>- {currency} {item.subtotal.toLocaleString(locale)}</td>
+                                            <td className={clsx("px-3 py-2.5 font-mono font-black text-red-700 dark:text-red-300 text-xs whitespace-nowrap", isRtl ? "text-left" : "text-right")}>- {currency} {item.subtotal.toLocaleString(locale)}</td>
                                         </tr>
                                     ))}
                                 </tbody>
                                 <tfoot className="bg-red-50/50 dark:bg-red-950/10 font-black border-t-2 border-red-100 dark:border-red-900/50">
                                     <tr>
                                         <td colSpan={4} className={clsx("px-3 py-3 text-xs uppercase tracking-wider text-muted-foreground font-bold", isRtl ? "text-left" : "text-right")}>{t('modal.grandTotal')}</td>
-                                        <td className={clsx("px-3 py-3 text-red-600 text-base font-black tabular-nums whitespace-nowrap", isRtl ? "text-left" : "text-right")}>- {currency} {Number(selectedRefund.totalAmount).toLocaleString(locale)}</td>
+                                        <td className={clsx("px-3 py-3 text-red-700 dark:text-red-300 text-base font-black tabular-nums whitespace-nowrap", isRtl ? "text-left" : "text-right")}>- {currency} {Number(selectedRefund.totalAmount).toLocaleString(locale)}</td>
                                     </tr>
                                 </tfoot>
                             </table>

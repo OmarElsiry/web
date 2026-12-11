@@ -8,42 +8,35 @@ import { getCurrentUser } from './permissions';
 import { runOrderRpc } from '@/lib/order-rpc';
 
 export async function getProducts() {
-    const key = buildCacheKey({ namespace: 'actions:sales:products' });
-    const { value } = await appCache.getOrSet(
-        key,
-        async () => {
-            const prisma = getPrisma();
-            const [location, products] = await Promise.all([
-                findDefaultWarehouse(prisma),
-                prisma.product.findMany({
-                    where: { archivedAt: null },
-                    include: { category: true },
-                    orderBy: { name: 'asc' }
-                })
-            ]);
+    // Availability is shared by sales and receipts on both surfaces.
+    const prisma = getPrisma();
+    const [location, products] = await Promise.all([
+        findDefaultWarehouse(prisma),
+        prisma.product.findMany({
+            where: { archivedAt: null },
+            include: { category: true },
+            orderBy: { name: 'asc' }
+        })
+    ]);
 
-            const inventories = location
-                ? await prisma.inventory.findMany({
-                      where: { locationId: location.id }
-                  })
-                : [];
+    const inventories = location
+        ? await prisma.inventory.findMany({
+              where: { locationId: location.id }
+          })
+        : [];
 
-            const stockMap = new Map(inventories.map(inv => [inv.productId, inv.quantity]));
+    const stockMap = new Map(inventories.map(inv => [inv.productId, inv.quantity]));
 
-            return products.map(p => ({
-                id: p.id,
-                name: p.name,
-                sku: p.sku,
-                baseSellingPrice: Number(p.baseSellingPrice),
-                costPrice: Number(p.costPrice),
-                categoryId: p.categoryId,
-                category: p.category,
-                stock: stockMap.get(p.id) || 0
-            }));
-        },
-        { ttlMs: 30_000, tags: [CACHE_TAGS.PRODUCTS, CACHE_TAGS.INVENTORY, CACHE_TAGS.CATEGORIES] }
-    );
-    return value;
+    return products.map(p => ({
+        id: p.id,
+        name: p.name,
+        sku: p.sku,
+        baseSellingPrice: Number(p.baseSellingPrice),
+        costPrice: Number(p.costPrice),
+        categoryId: p.categoryId,
+        category: p.category,
+        stock: stockMap.get(p.id) || 0
+    }));
 }
 
 export async function getCategories() {

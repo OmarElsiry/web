@@ -115,7 +115,7 @@ export function PWAInstallCard() {
           <div className="text-sm font-bold text-neutral-900 dark:text-neutral-100">
             {isAr ? 'تثبيت تطبيق أندرويد (PWA)' : 'Install Android App (PWA)'}
           </div>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+          <p className="text-xs text-muted-foreground dark:text-neutral-400 mt-0.5">
             {isAr
               ? 'أضف ZONE ERP للشاشة الرئيسية لتشغيله بملء الشاشة كأبليكيشن أندرويد.'
               : 'Add ZONE ERP to your Android home screen for full-screen app launch.'}
@@ -130,7 +130,7 @@ export function PWAInstallCard() {
               setShowManualHint((prev) => !prev);
             }
           }}
-          className="min-h-[44px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 active:scale-[0.98] transition-transform"
+          className="min-h-[44px] px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 active:scale-[0.98] transition-transform"
         >
           <Download size={16} />
           {isAr ? 'تثبيت' : 'Install'}

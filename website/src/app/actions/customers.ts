@@ -48,13 +48,18 @@ export async function getCustomersList() {
         key,
         async () => {
             const prisma = getPrisma();
-            return prisma.customer.findMany({
+            const customers = await prisma.customer.findMany({
                 include: {
                     group: true,
                     parent: true
                 },
                 orderBy: { name: 'asc' }
             });
+            return customers.map(customer => ({
+                ...customer,
+                balance: Number(customer.balance),
+                parent: customer.parent ? { ...customer.parent, balance: Number(customer.parent.balance) } : null,
+            }));
         },
         { ttlMs: 30_000, tags: [CACHE_TAGS.CUSTOMERS] }
     );

@@ -186,7 +186,7 @@ export default function AnalyticsPage() {
                                             </div>
                                             <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">{t('buyers.totalSalesValue')}</div>
                                         </div>
-                                        <div className="text-[clamp(1.05rem,1.2vw+0.45rem,1.6rem)] font-black text-green-600 truncate">
+                                        <div className="text-[clamp(1.05rem,1.2vw+0.45rem,1.6rem)] font-black text-green-800 dark:text-green-300 truncate">
                                             {ts('currency')} {totalBuyersSales.toLocaleString(locale)}
                                         </div>
                                     </div>
@@ -212,9 +212,9 @@ export default function AnalyticsPage() {
                                                             <td className="p-4">
                                                                 <span className={clsx(
                                                                     "inline-flex items-center justify-center w-8 h-8 rounded-full font-bold text-xs",
-                                                                    idx === 0 ? "bg-yellow-500/20 text-yellow-600" :
-                                                                        idx === 1 ? "bg-gray-400/20 text-gray-600" :
-                                                                            idx === 2 ? "bg-orange-400/20 text-orange-600" : "bg-secondary text-muted-foreground"
+                                                                    idx === 0 ? "bg-yellow-500/20 text-yellow-800 dark:text-yellow-300" :
+                                                                        idx === 1 ? "bg-gray-400/20 text-gray-600 dark:text-gray-200" :
+                                                                            idx === 2 ? "bg-orange-400/20 text-orange-800 dark:text-orange-300" : "bg-secondary text-muted-foreground"
                                                                 )}>
                                                                     #{(idx + 1).toLocaleString(locale)}
                                                                 </span>
@@ -231,7 +231,7 @@ export default function AnalyticsPage() {
                                                                         <MapPin size={12} className="text-primary shrink-0" />
                                                                         <span className="truncate max-w-[200px]">{buyer.address}</span>
                                                                     </div>
-                                                                ) : <span className="text-xs text-muted-foreground/50">—</span>}
+                                                                ) : <span className="text-xs text-muted-foreground">—</span>}
                                                             </td>
                                                             <td className="p-4">
                                                                 <div className="flex items-center gap-2">
@@ -305,7 +305,7 @@ export default function AnalyticsPage() {
                                             </div>
                                             <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">{t('products.totalUnits')}</div>
                                         </div>
-                                        <div className="text-[clamp(1.05rem,1.2vw+0.45rem,1.6rem)] font-black text-orange-600 truncate">
+                                        <div className="text-[clamp(1.05rem,1.2vw+0.45rem,1.6rem)] font-black text-orange-800 dark:text-orange-300 truncate">
                                             {totalProductsUnits.toLocaleString(locale)} {t('products.items')}
                                         </div>
                                     </div>
@@ -328,9 +328,9 @@ export default function AnalyticsPage() {
                                                         <td className="p-4">
                                                             <span className={clsx(
                                                                 "inline-flex items-center justify-center w-8 h-8 rounded-full font-bold text-xs",
-                                                                idx === 0 ? "bg-yellow-500/20 text-yellow-600" :
-                                                                    idx === 1 ? "bg-gray-400/20 text-gray-600" :
-                                                                        idx === 2 ? "bg-orange-400/20 text-orange-600" : "bg-secondary text-muted-foreground"
+                                                                idx === 0 ? "bg-yellow-500/20 text-yellow-800 dark:text-yellow-300" :
+                                                                    idx === 1 ? "bg-gray-400/20 text-gray-600 dark:text-gray-200" :
+                                                                        idx === 2 ? "bg-orange-400/20 text-orange-800 dark:text-orange-300" : "bg-secondary text-muted-foreground"
                                                             )}>
                                                                 #{(idx + 1).toLocaleString(locale)}
                                                             </span>
@@ -344,7 +344,7 @@ export default function AnalyticsPage() {
                                                             <div className="text-[10px] text-muted-foreground uppercase">{t('products.table.units')}</div>
                                                         </td>
                                                         <td className={clsx("p-4", locale === 'ar' ? "text-left" : "text-right")}>
-                                                            <div className="font-black text-green-600 text-lg">{ts('currency')} {prod.revenue.toLocaleString(locale)}</div>
+                                                            <div className="font-black text-green-800 dark:text-green-300 text-lg">{ts('currency')} {prod.revenue.toLocaleString(locale)}</div>
                                                         </td>
                                                     </tr>
                                                 ))}

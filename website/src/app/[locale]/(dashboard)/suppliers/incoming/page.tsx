@@ -1,7 +1,7 @@
 'use client';
 
 import { useLocale } from 'next-intl';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Truck } from 'lucide-react';
 import { getSupplierReceiptHistory, getSuppliersOverview, type SupplierOverviewItem } from '@/app/actions/suppliers';
 import { SupplierPayablesLink } from '@/components/suppliers/SupplierPaymentActions';
@@ -10,7 +10,12 @@ import { useSupplierResource } from '@/components/suppliers/useSupplierResource'
 import { EditReceiptButton, OrderEditing } from '@/components/orders/OrderEditing';
 import { Link } from '@/i18n/routing';
 
+const subscribe = () => () => {};
+const clientReady = () => true;
+const serverReady = () => false;
+
 export default function SupplierReceiptsPage() {
+  const isReady = useSyncExternalStore(subscribe, clientReady, serverReady);
   const locale = useLocale();
   const isAr = locale === 'ar';
   const { data: receipts, loadError, refresh } = useSupplierResource(getSupplierReceiptHistory);
@@ -39,7 +44,7 @@ export default function SupplierReceiptsPage() {
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-bold sm:text-2xl">{isAr ? 'توريدات الموردين' : 'Supplier receipts'}</h1>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" disabled={openingReceipt} onClick={openReceipt} className="min-h-11 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-60">
+          <button type="button" disabled={!isReady || openingReceipt} onClick={openReceipt} className="min-h-11 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-60">
             {isAr ? 'استلام بضاعة' : 'Receive goods'}
           </button>
           <SupplierPayablesLink isAr={isAr} />

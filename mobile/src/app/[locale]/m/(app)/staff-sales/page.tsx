@@ -155,7 +155,7 @@ function StaffSalesDetailSection({
   if (loading) {
     return (
       <div className="py-12 flex justify-center">
-        <Loader2 size={24} className="animate-spin text-[#EA580C]" />
+        <Loader2 size={24} className="animate-spin text-primary" />
       </div>
     );
   }
@@ -165,20 +165,20 @@ function StaffSalesDetailSection({
     <>
       <section className="p-5 rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
         <div>
-          <p className="text-xs text-neutral-500">{isAr ? 'إجمالي المبيعات' : 'Total Sales'}</p>
+          <p className="text-xs text-muted-foreground">{isAr ? 'إجمالي المبيعات' : 'Total Sales'}</p>
           <p className="text-2xl font-extrabold m3-num mt-1">
             {formatEgp(detail.totalSales, locale)}
           </p>
-          <p className="text-xs text-neutral-500 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             {detail.totalTransactions} {isAr ? 'فاتورة' : 'invoices'}
           </p>
         </div>
-        <UserCheck size={24} className="text-[#EA580C]" />
+        <UserCheck size={24} className="text-primary" />
       </section>
 
       <div className="space-y-2">
         {detail.invoices.length === 0 ? (
-          <div className="p-8 text-center text-sm text-neutral-500 bg-white dark:bg-[#181B21] rounded-2xl border border-neutral-200 dark:border-neutral-800">
+          <div className="p-8 text-center text-sm text-muted-foreground bg-white dark:bg-[#181B21] rounded-2xl border border-neutral-200 dark:border-neutral-800">
             {isAr ? 'لا توجد فواتير لهذا الموظف في هذه الفترة.' : 'No invoices in this period.'}
           </div>
         ) : (
@@ -192,7 +192,7 @@ function StaffSalesDetailSection({
                   <p className="text-sm font-bold truncate">
                     {inv.customerName || (isAr ? 'عميل نقدي' : 'Walk-in')}
                   </p>
-                  <p className="text-neutral-500 mt-0.5">
+                  <p className="text-muted-foreground mt-0.5">
                     <span className="m3-mono">#{inv.id.slice(0, 8)}</span> · {inv.paymentMethod} ·{' '}
                     {formatShortDate(inv.date, locale)}
                   </p>
@@ -215,7 +215,7 @@ function StaffSalesDetailSection({
               <button
                 type="button"
                 onClick={onLoadMore}
-                className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-[#EA580C] dark:text-[#FB923C]"
+                className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
               >
                 {isAr
                   ? `عرض المزيد (${visibleInvoices.remainingCount} فاتورة متبقية)`
@@ -339,7 +339,7 @@ export default function MobileStaffSalesPage() {
     <div className="space-y-4">
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor="m-staff-select" className="text-xs font-bold text-neutral-500">
+          <label htmlFor="m-staff-select" className="text-xs font-bold text-muted-foreground">
             {isAr ? 'اختر الموظف / المندوب' : 'Select Staff Member'}
           </label>
           <div className="flex items-center gap-1.5">
@@ -349,7 +349,7 @@ export default function MobileStaffSalesPage() {
                 onClick={handlePrintStaffReport}
                 className="min-h-[36px] px-3 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold flex items-center gap-1.5"
               >
-                <Printer size={13} className="text-[#EA580C]" />
+                <Printer size={13} className="text-primary" />
                 <span>{isAr ? 'طباعة' : 'Print'}</span>
               </button>
             )}
@@ -359,7 +359,7 @@ export default function MobileStaffSalesPage() {
               aria-label={isAr ? 'تحديث مبيعات الموظف' : 'Refresh staff sales'}
               className="w-9 h-9 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center"
             >
-              <RefreshCw size={14} className={clsx(refreshing && 'animate-spin text-[#EA580C]')} />
+              <RefreshCw size={14} className={clsx(refreshing && 'animate-spin text-primary')} />
             </button>
           </div>
         </div>
@@ -392,7 +392,7 @@ export default function MobileStaffSalesPage() {
             className={clsx(
               'min-h-[40px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0',
               period === p.id
-                ? 'bg-[#EA580C] text-white'
+                ? 'bg-brand text-white'
                 : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300',
             )}
           >

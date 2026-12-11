@@ -170,7 +170,7 @@ export default function UsersPage() {
         <div className="space-y-4" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
             <div className="flex flex-wrap justify-between items-end gap-3 mb-4">
                 <div className="min-w-0">
-                    <h2 className="text-[10px] font-black uppercase tracking-[0.2em] opacity-50 mb-0.5">{t('title')}</h2>
+                    <h2 className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground mb-0.5">{t('title')}</h2>
                     <h1 className="text-[clamp(1.2rem,1.4vw+0.55rem,1.65rem)] font-black leading-tight">{t('subtitle')}</h1>
                 </div>
                 <button
@@ -235,7 +235,7 @@ export default function UsersPage() {
                                             <div className="min-w-0">
                                                 <div className="text-xs @[640px]:text-sm font-black tracking-tight truncate">{user.name?.trim() || t('table.anonymous')}</div>
                                                 {user.username?.trim() && (
-                                                    <div className="text-[10px] font-bold text-muted-foreground/60 font-mono truncate">@{user.username}</div>
+                                                    <div className="text-[10px] font-bold text-muted-foreground font-mono truncate">@{user.username}</div>
                                                 )}
                                                 {user.phone && (
                                                     <div className="@[560px]:hidden text-[10px] text-muted-foreground truncate mt-0.5">{user.phone}</div>
@@ -267,7 +267,7 @@ export default function UsersPage() {
                                         </span>
                                     </td>
                                     <td className="hidden @[700px]:table-cell px-2.5 @[640px]:px-3 py-2.5 whitespace-nowrap">
-                                        <div className="text-[11px] font-black text-muted-foreground/80">
+                                        <div className="text-[11px] font-black text-muted-foreground">
                                             {user.createdAt
                                                 ? new Date(user.createdAt).toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' })
                                                 : '—'}
@@ -322,7 +322,7 @@ export default function UsersPage() {
                             </h2>
                         </div>
                         {error && (
-                            <div className="bg-red-50 text-red-600 p-3 rounded-lg mb-4 text-sm dark:bg-red-900/20 dark:text-red-400 border border-red-200 dark:border-red-800">
+                            <div className="bg-red-50 text-red-700 p-3 rounded-lg mb-4 text-sm dark:bg-red-900/20 dark:text-red-400 border border-red-200 dark:border-red-800">
                                 {error}
                             </div>
                         )}
@@ -402,7 +402,7 @@ export default function UsersPage() {
                                     <option value="ADMIN">{t('roles.ADMIN')}</option>
                                     <option value="READ_ONLY">{t('roles.READ_ONLY')}</option>
                                 </select>
-                                <p className="text-[9px] font-black uppercase tracking-tighter text-muted-foreground/60 italic mt-1">{t('modal.rootWarning')}</p>
+                                <p className="text-[9px] font-black uppercase tracking-tighter text-muted-foreground italic mt-1">{t('modal.rootWarning')}</p>
                             </div>
 
                             {/* Permissions Section */}
@@ -441,7 +441,7 @@ export default function UsersPage() {
                                     ))}
                                 </div>
                                 {!useCustomPermissions && (
-                                    <p className="text-[10px] font-black uppercase tracking-tighter text-muted-foreground/60 text-center">{t('modal.defaultPermissions', { role: t(`roles.${selectedRole}` as any) })}</p>
+                                    <p className="text-[10px] font-black uppercase tracking-tighter text-muted-foreground text-center">{t('modal.defaultPermissions', { role: t(`roles.${selectedRole}` as any) })}</p>
                                 )}
                             </div>
 
@@ -460,7 +460,7 @@ export default function UsersPage() {
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
                     <div className="bg-card w-full max-w-md rounded-2xl border border-border shadow-md p-6 space-y-5 zone-sheet-in">
                         <div className="flex items-start gap-3">
-                            <div className="p-2.5 rounded-xl bg-red-500/10 text-red-600 shrink-0">
+                            <div className="p-2.5 rounded-xl bg-red-500/10 text-red-700 shrink-0">
                                 <AlertCircle size={22} />
                             </div>
                             <p className="text-sm font-semibold text-foreground leading-relaxed">

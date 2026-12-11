@@ -101,10 +101,10 @@ export default function MovementsPage() {
 
     const getTypeConfig = (type: TransactionType) => {
         switch (type) {
-            case 'SALE': return { icon: ShoppingCart, color: 'text-blue-600 bg-blue-100 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60', label: t('types.SALE') };
-            case 'IN': return { icon: ArrowDownLeft, color: 'text-emerald-600 bg-emerald-100 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60', label: t('types.IN') };
-            case 'OUT': return { icon: ArrowUpRight, color: 'text-red-600 bg-red-100 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800/60', label: t('types.OUT') };
-            case 'TRANSFER': return { icon: ArrowRightLeft, color: 'text-orange-600 bg-orange-100 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800/60', label: t('types.TRANSFER') };
+            case 'SALE': return { icon: ShoppingCart, color: 'text-blue-700 bg-blue-100 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60', label: t('types.SALE') };
+            case 'IN': return { icon: ArrowDownLeft, color: 'text-emerald-800 bg-emerald-100 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60', label: t('types.IN') };
+            case 'OUT': return { icon: ArrowUpRight, color: 'text-red-700 bg-red-100 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800/60', label: t('types.OUT') };
+            case 'TRANSFER': return { icon: ArrowRightLeft, color: 'text-orange-800 bg-orange-100 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800/60', label: t('types.TRANSFER') };
             case 'RETURN': return { icon: RefreshCcw, color: 'text-purple-600 bg-purple-100 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800/60', label: t('types.RETURN') };
             default: return { icon: History, color: 'text-muted-foreground bg-secondary border-border', label: type };
         }
@@ -123,6 +123,7 @@ export default function MovementsPage() {
 
                 <div className="flex flex-wrap items-center gap-2">
                     <select
+                        aria-label={locale === 'ar' ? 'نوع الحركة' : 'Movement type'}
                         value={filterType}
                         onChange={handleFilterTypeChange}
                         className="h-9 px-2.5 bg-background border border-input rounded-lg text-xs font-medium focus:ring-2 focus:ring-primary"
@@ -137,6 +138,7 @@ export default function MovementsPage() {
                     <div className="flex items-center gap-1.5 bg-card border border-border px-2 h-9 rounded-lg">
                         <input
                             type="date"
+                            aria-label={locale === 'ar' ? 'من تاريخ' : 'From date'}
                             value={startDate}
                             onChange={handleStartDateChange}
                             className="bg-transparent text-xs outline-none"
@@ -145,6 +147,7 @@ export default function MovementsPage() {
                         <span className="text-muted-foreground text-xs">-</span>
                         <input
                             type="date"
+                            aria-label={locale === 'ar' ? 'إلى تاريخ' : 'To date'}
                             value={endDate}
                             onChange={handleEndDateChange}
                             className="bg-transparent text-xs outline-none"

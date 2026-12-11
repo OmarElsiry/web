@@ -72,14 +72,14 @@ export default function MobileMoreHubPage() {
     <div className="space-y-5">
       {/* User Identity Card */}
       <section className="p-4 rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center gap-3.5">
-        <div className="w-12 h-12 rounded-2xl bg-[#EA580C] text-white font-extrabold text-lg flex items-center justify-center shrink-0">
+        <div className="w-12 h-12 rounded-2xl bg-brand text-white font-extrabold text-lg flex items-center justify-center shrink-0">
           {(user?.name || user?.username || 'Z')[0].toUpperCase()}
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-base font-extrabold text-neutral-900 dark:text-neutral-50 truncate">
             {user?.name || user?.username || 'ZONE User'}
           </p>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
+          <p className="text-xs text-muted-foreground dark:text-neutral-400 truncate">
             {user?.username || '—'} · {user?.role || 'STAFF'}
           </p>
         </div>
@@ -91,7 +91,7 @@ export default function MobileMoreHubPage() {
       >
         <BookOpen aria-hidden size={18} className="text-orange-700 dark:text-orange-300" />
         <span className="flex-1">{isAr ? 'المساعدة ودليل الاستخدام' : 'Help & User Guide'}</span>
-        <ArrowIcon aria-hidden size={16} className="text-neutral-500" />
+        <ArrowIcon aria-hidden size={16} className="text-muted-foreground" />
       </Link>
 
       {/* PWA Install Card */}
@@ -125,12 +125,12 @@ export default function MobileMoreHubPage() {
                         <p className="text-sm font-bold text-neutral-900 dark:text-neutral-50 truncate">
                           {isAr ? mod.labelAr : mod.labelEn}
                         </p>
-                        <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
+                        <p className="text-xs text-muted-foreground dark:text-neutral-400 truncate">
                           {isAr ? mod.subtitleAr : mod.subtitleEn}
                         </p>
                       </div>
                     </div>
-                    <ArrowIcon size={17} className="text-neutral-400 shrink-0" />
+                    <ArrowIcon size={17} className="text-muted-foreground shrink-0" />
                   </Link>
                 );
               })}
@@ -168,7 +168,7 @@ function ReportsAndExportsSection({
 }) {
   return (
     <section className="space-y-2">
-      <h2 className="text-xs font-bold text-neutral-500 dark:text-neutral-400 px-1">
+      <h2 className="text-xs font-bold text-muted-foreground dark:text-neutral-400 px-1">
         {isAr ? 'مركز التقارير والتصدير' : 'Reports & Exports Center'}
       </h2>
       <div className="rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800 overflow-hidden">
@@ -178,19 +178,19 @@ function ReportsAndExportsSection({
           className="min-h-[58px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-[#EA580C] dark:text-[#FB923C] flex items-center justify-center shrink-0">
+            <span className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-primary dark:text-[#FB923C] flex items-center justify-center shrink-0">
               <FileText size={18} />
             </span>
             <div className="min-w-0">
               <p className="text-sm font-bold truncate">
                 {isAr ? 'تقرير المخزون الكامل (PDF)' : 'Full Inventory Stock Report (PDF)'}
               </p>
-              <p className="text-xs text-neutral-500 truncate">
+              <p className="text-xs text-muted-foreground truncate">
                 {isAr ? 'تحميل كشف جرد المخازن جاهز للطباعة' : 'Download printable warehouse stock PDF'}
               </p>
             </div>
           </div>
-          <Download size={16} className="text-neutral-400 shrink-0" />
+          <Download size={16} className="text-muted-foreground shrink-0" />
         </a>)}
 
         <Link
@@ -198,19 +198,19 @@ function ReportsAndExportsSection({
           className="min-h-[58px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <span className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 flex items-center justify-center shrink-0">
               <FileText size={18} />
             </span>
             <div className="min-w-0">
               <p className="text-sm font-bold truncate">
                 {isAr ? 'كشف المديونيات للطباعة' : 'Printable Customer Debts Ledger'}
               </p>
-              <p className="text-xs text-neutral-500 truncate">
+              <p className="text-xs text-muted-foreground truncate">
                 {isAr ? 'صفحة طباعة مخصصة للأرصدة المستحقة' : 'Formatted accounts receivable ledger'}
               </p>
             </div>
           </div>
-          <ArrowIcon size={17} className="text-neutral-400 shrink-0" />
+          <ArrowIcon size={17} className="text-muted-foreground shrink-0" />
         </Link>
 
         <a
@@ -226,12 +226,12 @@ function ReportsAndExportsSection({
               <p className="text-sm font-bold truncate">
                 {isAr ? 'مبيعات اليوم (CSV)' : 'Daily Sales Export (CSV)'}
               </p>
-              <p className="text-xs text-neutral-500 truncate">
+              <p className="text-xs text-muted-foreground truncate">
                 {isAr ? 'تصدير فواتير اليوم لبرنامج Excel' : "Export today's invoices for Excel"}
               </p>
             </div>
           </div>
-          <Download size={16} className="text-neutral-400 shrink-0" />
+          <Download size={16} className="text-muted-foreground shrink-0" />
         </a>
 
         <a
@@ -247,12 +247,12 @@ function ReportsAndExportsSection({
               <p className="text-sm font-bold truncate">
                 {isAr ? 'المبيعات الشهرية (CSV)' : 'Monthly Sales Export (CSV)'}
               </p>
-              <p className="text-xs text-neutral-500 truncate">
+              <p className="text-xs text-muted-foreground truncate">
                 {isAr ? 'تصدير فواتير الشهر الحالي لبرنامج Excel' : 'Export current month invoices for Excel'}
               </p>
             </div>
           </div>
-          <Download size={16} className="text-neutral-400 shrink-0" />
+          <Download size={16} className="text-muted-foreground shrink-0" />
         </a>
       </div>
     </section>
@@ -285,7 +285,7 @@ function AppPreferencesSection({
 
   return (
     <section className="space-y-2">
-      <h2 className="text-xs font-bold text-neutral-500 dark:text-neutral-400 px-1">
+      <h2 className="text-xs font-bold text-muted-foreground dark:text-neutral-400 px-1">
         {isAr ? 'إعدادات التطبيق' : 'App Preferences'}
       </h2>
       <div className="rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800 overflow-hidden">
@@ -300,7 +300,7 @@ function AppPreferencesSection({
               {isAr ? 'مظهر التطبيق' : 'App Theme'}
             </span>
           </div>
-          <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+          <span className="text-xs font-semibold text-muted-foreground dark:text-neutral-400">
             {themeLabel}
           </span>
         </button>
@@ -314,7 +314,7 @@ function AppPreferencesSection({
             <Globe size={18} />
             <span className="text-sm font-bold">{isAr ? 'اللغة' : 'Language'}</span>
           </div>
-          <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+          <span className="text-xs font-semibold text-muted-foreground dark:text-neutral-400">
             {isAr ? 'العربية (RTL)' : 'English (LTR)'}
           </span>
         </button>
@@ -331,14 +331,14 @@ function AppPreferencesSection({
                 {isAr ? 'فتح واجهة سطح المكتب' : 'Switch to Desktop Web'}
               </span>
             </div>
-            <ArrowIcon size={17} className="text-neutral-400" />
+            <ArrowIcon size={17} className="text-muted-foreground" />
           </button>
         )}
 
         <button
           type="button"
           onClick={onSignOut}
-          className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+          className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
         >
           <LogOut size={18} />
           <span className="text-sm font-bold">{isAr ? 'تسجيل الخروج' : 'Sign Out'}</span>

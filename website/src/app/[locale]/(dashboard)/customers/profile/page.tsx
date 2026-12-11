@@ -186,7 +186,7 @@ function ProfileContent() {
                             type="button"
                             onClick={handleOpenPaymentModal}
                             data-testid="profile-record-payment-btn"
-                            className="px-4 py-2 flex items-center gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700 font-bold text-xs rounded-xl transition-colors shadow-sm whitespace-nowrap"
+                            className="px-4 py-2 flex items-center gap-1.5 bg-emerald-700 text-white hover:bg-emerald-700 font-bold text-xs rounded-xl transition-colors shadow-sm whitespace-nowrap"
                         >
                             <Banknote size={15} />
                             <span>{isRtl ? 'تسجيل دفعة' : 'Record Payment'}</span>
@@ -202,7 +202,7 @@ function ProfileContent() {
                     </button>
                     <div className={clsx(
                         "px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest border whitespace-nowrap",
-                        profile.type === 'USER' ? "bg-primary/10 text-primary border-primary/20" : "bg-orange-500/10 text-orange-600 border-orange-500/20"
+                        profile.type === 'USER' ? "bg-primary/10 text-primary border-primary/20" : "bg-orange-500/10 text-orange-800 dark:text-orange-300 border-orange-500/20"
                     )}>
                         {formatAccountTypeLabel(profile.type, isRtl)}
                     </div>
@@ -254,7 +254,7 @@ function ProfileContent() {
                         <div className="mt-5 pt-5 border-t border-border grid grid-cols-2 gap-3">
                             <div className="text-center">
                                 <div className="text-[10px] font-black uppercase text-muted-foreground tracking-widest mb-1">{t('profile.lifetimeValue')}</div>
-                                <div className="text-xl font-black text-green-600 tabular-nums">
+                                <div className="text-xl font-black text-green-800 dark:text-green-300 tabular-nums">
                                     <span className="text-xs mr-1">{ts('currency')}</span>
                                     {totalSpent.toLocaleString(locale)}
                                 </div>
@@ -263,7 +263,7 @@ function ProfileContent() {
                                 <div className="text-[10px] font-black uppercase text-muted-foreground tracking-widest mb-1">{t('profile.currentBalance')}</div>
                                 <div className={clsx(
                                     "text-xl font-black tabular-nums",
-                                    profile.balance > 0 ? "text-red-600" : "text-green-600"
+                                    profile.balance > 0 ? "text-red-700 dark:text-red-300" : "text-green-800 dark:text-green-300"
                                 )}>
                                     <span className="text-xs mr-1">{ts('currency')}</span>
                                     {Number(profile.balance).toLocaleString(locale)}
@@ -275,7 +275,7 @@ function ProfileContent() {
                             <button
                                 type="button"
                                 onClick={handleOpenPaymentModal}
-                                className="mt-4 w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center justify-center gap-2 transition-colors shadow-sm"
+                                className="mt-4 w-full h-10 rounded-xl bg-emerald-700 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center justify-center gap-2 transition-colors shadow-sm"
                             >
                                 <Banknote size={16} />
                                 <span>{isRtl ? 'تسجيل دفعة سداد من المديونية' : 'Record Debt Payment'}</span>
@@ -314,7 +314,7 @@ function ProfileContent() {
                                         <div className="min-w-0">
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <h4 className="font-black text-base sm:text-lg tracking-tight uppercase">{t('history.invoiceNumber', { number: invoice.id.slice(-6).toUpperCase() })}</h4>
-                                                <span className="px-2.5 py-0.5 bg-green-500/10 text-green-600 text-[10px] font-black rounded-full uppercase tracking-widest border border-green-500/20">{t('history.status.completed')}</span>
+                                                <span className="px-2.5 py-0.5 bg-green-500/10 text-green-800 dark:text-green-300 text-[10px] font-black rounded-full uppercase tracking-widest border border-green-500/20">{t('history.status.completed')}</span>
                                             </div>
                                             <div className="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground mt-1 font-bold tabular-nums">
                                                 <span className="flex items-center gap-1"><Clock size={12} className="text-primary" /> {new Date(invoice.date).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
@@ -333,7 +333,7 @@ function ProfileContent() {
                                         <div className="flex items-center gap-2">
                                             <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">{t('history.paid', { amount: Number(invoice.paid).toLocaleString(locale), currency: ts('currency') })}</span>
                                             {invoice.currentBalance > 0 && (
-                                                <span className="px-2 py-0.5 bg-red-500/10 text-red-600 text-[9px] font-black rounded-full uppercase tracking-tighter italic border border-red-500/20">
+                                                <span className="px-2 py-0.5 bg-red-500/10 text-red-700 dark:text-red-300 text-[9px] font-black rounded-full uppercase tracking-tighter italic border border-red-500/20">
                                                     {t('history.due', { amount: Number(invoice.currentBalance).toLocaleString(locale), currency: ts('currency') })}
                                                 </span>
                                             )}
@@ -449,14 +449,14 @@ function CustomerPaymentHistoryCard({
         >
             <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-extrabold text-foreground flex items-center gap-2">
-                    <Banknote size={16} className="text-emerald-600 shrink-0" />
+                    <Banknote size={16} className="text-emerald-800 shrink-0" />
                     <span>{isRtl ? 'سجل الدفعات المسددة' : 'Debt Payments History'}</span>
                     <span className="text-xs font-bold text-muted-foreground m3-num">
                         ({payments.length.toLocaleString(locale)})
                     </span>
                 </h3>
                 {totalDebtPayments > 0 && (
-                    <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 m3-num">
+                    <span className="text-xs font-extrabold text-emerald-800 dark:text-emerald-400 m3-num">
                         {totalDebtPayments.toLocaleString(locale)} {currency}
                     </span>
                 )}
@@ -474,7 +474,7 @@ function CustomerPaymentHistoryCard({
                             className="p-3 rounded-xl bg-secondary/25 border border-border/70 space-y-1"
                         >
                             <div className="flex items-center justify-between gap-2">
-                                <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-emerald-600 dark:text-emerald-400 m3-num">
+                                <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-emerald-800 dark:text-emerald-400 m3-num">
                                     <CheckCircle2 size={14} className="shrink-0" />
                                     +{payment.amount.toLocaleString(locale)} {currency}
                                 </span>
@@ -503,7 +503,7 @@ function CustomerPaymentHistoryCard({
                                 </p>
                             )}
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <p className="text-[10px] text-muted-foreground/80">
+                                <p className="text-[10px] text-muted-foreground">
                                     {isRtl ? `بواسطة: ${payment.recordedBy}` : `By: ${payment.recordedBy}`}
                                 </p>
                                 <PaymentCorrectionButton onClick={() => onCorrect(payment.id)} />
@@ -561,19 +561,19 @@ function PrintableAccountStatement({
                 <h1 className="text-3xl font-black mb-6 text-center uppercase tracking-tighter border-b-2 border-black pb-4">{t('report.title')}</h1>
                 <div className="grid grid-cols-2 gap-6">
                     <div className="space-y-2">
-                        <div className="text-[10px] font-black uppercase text-gray-500">{t('report.customerName')}</div>
+                        <div className="text-[10px] font-black uppercase text-gray-600">{t('report.customerName')}</div>
                         <div className="text-lg font-black">{profile.name}</div>
                     </div>
                     <div className="space-y-2">
-                        <div className="text-[10px] font-black uppercase text-gray-500">{t('report.date')}</div>
+                        <div className="text-[10px] font-black uppercase text-gray-600">{t('report.date')}</div>
                         <div className="text-lg font-black" suppressHydrationWarning>{new Date().toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })}</div>
                     </div>
                     <div className="space-y-2">
-                        <div className="text-[10px] font-black uppercase text-gray-500">{t('report.phone')}</div>
+                        <div className="text-[10px] font-black uppercase text-gray-600">{t('report.phone')}</div>
                         <div className="text-lg font-black">{profile.phone || t('report.na')}</div>
                     </div>
                     <div className="space-y-2">
-                        <div className="text-[10px] font-black uppercase text-gray-500">{t('report.address')}</div>
+                        <div className="text-[10px] font-black uppercase text-gray-600">{t('report.address')}</div>
                         <div className="text-lg font-black">{profile.address || t('report.na')}</div>
                     </div>
                 </div>
@@ -598,7 +598,7 @@ function PrintableAccountStatement({
                             <td className="font-mono text-sm font-black uppercase">{inv.id.slice(-8).toUpperCase()}</td>
                             <td className={clsx("font-black", isRtl ? 'text-left' : 'text-right')}>{Number(inv.total).toLocaleString(locale, { minimumFractionDigits: 2 })}</td>
                             <td className={clsx("text-green-700 font-bold", isRtl ? 'text-left' : 'text-right')}>{Number(inv.paid).toLocaleString(locale, { minimumFractionDigits: 2 })}</td>
-                            <td className={clsx("text-red-600 font-black", isRtl ? 'text-left' : 'text-right')}>{Number(inv.currentBalance || 0).toLocaleString(locale, { minimumFractionDigits: 2 })}</td>
+                            <td className={clsx("text-red-700 dark:text-red-300 font-black", isRtl ? 'text-left' : 'text-right')}>{Number(inv.currentBalance || 0).toLocaleString(locale, { minimumFractionDigits: 2 })}</td>
                         </tr>
                     ))}
                 </tbody>
@@ -617,7 +617,7 @@ function PrintableAccountStatement({
                 </div>
                 <div className="flex justify-between items-center pt-2 border-t-2 border-black mt-2">
                     <span className="text-lg font-black uppercase">{t('report.totalDue')}</span>
-                    <span className="text-2xl font-black text-red-600">{Number(profile.balance).toLocaleString(locale, { minimumFractionDigits: 2 })} {currency}</span>
+                    <span className="text-2xl font-black text-red-700 dark:text-red-300">{Number(profile.balance).toLocaleString(locale, { minimumFractionDigits: 2 })} {currency}</span>
                 </div>
             </div>
         </div>

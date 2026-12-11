@@ -49,6 +49,10 @@ export async function getInventory() {
           ...item.product,
           costPrice: Number(item.product.costPrice),
           baseSellingPrice: Number(item.product.baseSellingPrice),
+          retailPrice: Number(item.product.retailPrice),
+          lowestRetailPrice: Number(item.product.lowestRetailPrice),
+          wholesalePrice: Number(item.product.wholesalePrice),
+          lowestWholesalePrice: Number(item.product.lowestWholesalePrice),
         },
       }));
     },

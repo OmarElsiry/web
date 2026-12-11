@@ -209,9 +209,6 @@ export default function InvoicesPage() {
     }, [router]);
 
     const handleCloseModal = useCallback(() => setSelectedInvoice(null), []);
-    const handleOpenPrintTab = useCallback(() => {
-        if (selectedInvoice) router.push(`/invoices/${selectedInvoice.id}/print` as '/invoices');
-    }, [selectedInvoice, router]);
     const handleOpenRefundModal = useCallback(() => setShowRefundModal(true), []);
     const handleCloseRefundModal = useCallback(() => setShowRefundModal(false), []);
     const refreshInvoices = useCallback(() => {
@@ -352,7 +349,7 @@ export default function InvoicesPage() {
                                     </div>
                                     <div className="min-w-0">
                                         <div className="font-bold text-base truncate">
-                                            {inv.customerName || (inv.user ? `${inv.user.username}` : t('walkInCustomer'))}
+                                            {inv.customerName || t('walkInCustomer')}
                                         </div>
                                         <div className="text-xs text-muted-foreground flex flex-wrap gap-1.5 items-center">
                                             <span className="font-mono bg-secondary px-1.5 py-0.5 rounded text-[11px]"># {inv.id.slice(0, 8).toUpperCase()}</span>
@@ -406,7 +403,6 @@ export default function InvoicesPage() {
                     t={t}
                     onClose={handleCloseModal}
                     allowInvoiceChanges={allowInvoiceChanges}
-                    onOpenPrintTab={handleOpenPrintTab}
                     onOpenRefundModal={handleOpenRefundModal}
                     onEdit={() => {
                         setEditingOrderId(selectedInvoice.id);
@@ -444,7 +440,6 @@ function InvoiceDetailsModal({
     currency,
     t,
     onClose,
-    onOpenPrintTab,
     onOpenRefundModal,
     allowInvoiceChanges,
     onEdit,
@@ -455,7 +450,6 @@ function InvoiceDetailsModal({
     currency: string;
     t: ReturnType<typeof useTranslations>;
     onClose: () => void;
-    onOpenPrintTab: () => void;
     onOpenRefundModal: () => void;
     allowInvoiceChanges: boolean;
     onEdit: () => void;
@@ -606,20 +600,21 @@ function InvoiceDetailsModal({
                                 type="button"
                                 onClick={onOpenRefundModal}
                                 disabled={!selectedInvoice.items?.some((item) => item.refundableQuantity > 0)}
-                                className="h-9 flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 text-xs bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl font-bold transition-colors whitespace-nowrap disabled:opacity-50"
+                                className="h-9 flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 text-xs bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl font-bold transition-colors whitespace-nowrap disabled:opacity-50"
                             >
                                 <RefreshCcw size={14} />
                                 <span className="truncate">{t('details.refund')}</span>
                             </button>
                         </div>}
-                        <button
-                            type="button"
-                            onClick={onOpenPrintTab}
+                        <a
+                            href={`/api/invoices/${encodeURIComponent(selectedInvoice.id)}/pdf`}
+                            target="_blank"
+                            rel="noopener noreferrer"
                             className="h-9 flex items-center justify-center gap-1.5 px-2.5 sm:px-4 text-xs bg-primary text-primary-foreground rounded-xl font-black transition-colors hover:bg-primary/90 shadow-sm whitespace-nowrap"
                         >
                             <FileText size={14} />
                             <span className="truncate">{t('details.officialInvoice', { defaultValue: 'Official PDF' })}</span>
-                        </button>
+                        </a>
                     </div>
                 </div>
             </div>
@@ -807,7 +802,7 @@ function InvoiceDetailsFinancialsSection({
             {isFieldVisible('amountPaid') && (
                 <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-xl px-2.5 py-2">
                     <FieldWrapper id="amountPaid" label={t('details.amountPaid', { defaultValue: 'AMOUNT PAID' })} {...getFieldProps('amountPaid')}>
-                        <div className="text-sm sm:text-base font-black text-emerald-600 tabular-nums">
+                        <div className="text-sm sm:text-base font-black text-emerald-800 tabular-nums">
                             {displayedPaid.toLocaleString(locale)} <span className="text-[10px] font-semibold">{currency}</span>
                         </div>
                     </FieldWrapper>
@@ -839,7 +834,7 @@ function InvoiceDetailsFinancialsSection({
                         <div
                             className={clsx(
                                 "text-sm sm:text-base font-black tabular-nums",
-                                displayedBalance > 0 ? "text-red-600" : "text-emerald-600",
+                                displayedBalance > 0 ? "text-red-700" : "text-emerald-800",
                             )}
                         >
                             {displayedBalance.toLocaleString(locale)} <span className="text-[10px] font-semibold">{currency}</span>

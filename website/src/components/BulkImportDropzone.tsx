@@ -100,7 +100,7 @@ export default memo(function BulkImportDropzone({ onSuccess, onClose }: BulkImpo
         <div className="px-4 py-3.5 border-b border-gray-100 flex justify-between items-center">
           <h2 className="text-lg font-bold text-gray-800">إضافة عملاء بالجملة (Bulk Import)</h2>
           <button onClick={onClose} className="p-1.5 hover:bg-gray-100 rounded-full transition-colors">
-            <X className="w-4 h-4 text-gray-500" />
+            <X className="w-4 h-4 text-gray-600" />
           </button>
         </div>
 
@@ -115,7 +115,7 @@ export default memo(function BulkImportDropzone({ onSuccess, onClose }: BulkImpo
             >
               <UploadCloud className="w-10 h-10 text-gray-400 mx-auto mb-3" />
               <p className="text-sm text-gray-600 mb-1.5">اسحب وأفلت ملف CSV هنا</p>
-              <p className="text-xs text-gray-500 mb-3">أو انقر لاختيار ملف</p>
+              <p className="text-xs text-gray-600 mb-3">أو انقر لاختيار ملف</p>
               <label className="inline-block bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2 rounded-lg cursor-pointer transition-colors shadow-sm">
                 اختيار ملف
                 <input type="file" accept=".csv" className="hidden" onChange={handleChange} />
@@ -127,7 +127,7 @@ export default memo(function BulkImportDropzone({ onSuccess, onClose }: BulkImpo
             </div>
           ) : (
             <div className="zone-fade-in">
-              <div className="flex items-center gap-2.5 mb-3 text-green-600 bg-green-50 p-3 rounded-lg">
+              <div className="flex items-center gap-2.5 mb-3 text-green-800 bg-green-50 p-3 rounded-lg">
                 <CheckCircle className="w-5 h-5 shrink-0" />
                 <div>
                   <p className="font-semibold text-sm">تم قراءة الملف بنجاح</p>
@@ -154,7 +154,7 @@ export default memo(function BulkImportDropzone({ onSuccess, onClose }: BulkImpo
                     ))}
                     {parsedData.length > 50 && (
                       <tr>
-                        <td colSpan={3} className="px-3 py-2 text-center text-gray-500 italic bg-gray-50">
+                        <td colSpan={3} className="px-3 py-2 text-center text-gray-600 italic bg-gray-50">
                           ... و {parsedData.length - 50} سجل آخر
                         </td>
                       </tr>
@@ -186,7 +186,7 @@ export default memo(function BulkImportDropzone({ onSuccess, onClose }: BulkImpo
           )}
 
           {error && (
-            <div className="mt-4 flex items-center gap-2 text-red-600 bg-red-50 p-3 rounded-lg">
+            <div className="mt-4 flex items-center gap-2 text-red-700 bg-red-50 p-3 rounded-lg">
               <AlertCircle className="w-5 h-5" />
               <p className="text-sm">{error}</p>
             </div>

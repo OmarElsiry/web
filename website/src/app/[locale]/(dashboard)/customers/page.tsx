@@ -401,18 +401,18 @@ export default function CustomersPage() {
                     <div className="text-[11px] sm:text-xs font-medium text-muted-foreground mb-0.5 flex items-center justify-between gap-1">
                         <span className="truncate">{t('stats.withDebt')}</span>
                         {debtOnly && (
-                            <span className="hidden sm:inline text-[11px] font-semibold text-red-600 dark:text-red-400 shrink-0">
+                            <span className="hidden sm:inline text-[11px] font-semibold text-red-700 dark:text-red-400 shrink-0">
                                 {isRtl ? 'فلتر نشط' : 'Filtered'}
                             </span>
                         )}
                     </div>
-                    <div className="text-[clamp(1rem,1.2vw+0.55rem,1.5rem)] font-extrabold text-red-600 dark:text-red-400 m3-num">
+                    <div className="text-[clamp(1rem,1.2vw+0.55rem,1.5rem)] font-extrabold text-red-700 dark:text-red-400 m3-num">
                         {withDebtCount.toLocaleString(locale)}
                     </div>
                 </button>
                 <div className="bg-card border border-border rounded-xl p-2.5 sm:p-4 min-w-0">
                     <div className="text-[11px] sm:text-xs font-medium text-muted-foreground mb-0.5 truncate">{t('stats.totalOwed')}</div>
-                    <div className="text-[clamp(1rem,1.2vw+0.55rem,1.5rem)] font-extrabold text-red-600 dark:text-red-400 m3-num flex items-baseline gap-1 truncate">
+                    <div className="text-[clamp(1rem,1.2vw+0.55rem,1.5rem)] font-extrabold text-red-700 dark:text-red-400 m3-num flex items-baseline gap-1 truncate">
                         <span>{totalDebt.toLocaleString(locale)}</span>
                         <span className="text-[10px] sm:text-xs font-semibold text-muted-foreground">{ts('currency')}</span>
                     </div>
@@ -447,8 +447,8 @@ export default function CustomersPage() {
                                                 className={clsx(
                                                     'font-bold m3-num',
                                                     bal > 0
-                                                        ? 'text-red-600 dark:text-red-400'
-                                                        : 'text-emerald-600 dark:text-emerald-400',
+                                                        ? 'text-red-700 dark:text-red-400'
+                                                        : 'text-emerald-800 dark:text-emerald-400',
                                                 )}
                                             >
                                                 {bal > 0
@@ -494,7 +494,7 @@ export default function CustomersPage() {
                                             <button
                                                 type="button"
                                                 onClick={(e) => handleOpenPayment(e, customer)}
-                                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] transition-colors whitespace-nowrap shadow-xs"
+                                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-700 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] transition-colors whitespace-nowrap shadow-xs"
                                                 title={isRtl ? 'تسجيل دفعة من مديونية العميل' : 'Record a payment toward customer debt'}
                                             >
                                                 <Banknote size={12} />
@@ -513,7 +513,7 @@ export default function CustomersPage() {
                                         <button
                                             type="button"
                                             onClick={(e) => handleOpenDelete(e, customer)}
-                                            className="inline-flex items-center gap-1 px-2 py-1 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 rounded-lg font-semibold text-[11px] transition-colors whitespace-nowrap"
+                                            className="inline-flex items-center gap-1 px-2 py-1 bg-red-500/10 hover:bg-red-500/20 text-red-700 dark:text-red-400 rounded-lg font-semibold text-[11px] transition-colors whitespace-nowrap"
                                             title={t('deleteCustomer')}
                                         >
                                             <Trash2 size={12} />
@@ -658,7 +658,7 @@ function CustomerFormModal({
 
                 <div className="p-6 space-y-4">
                     {formError && (
-                        <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-600 dark:text-red-400 text-xs font-semibold flex items-center gap-2.5">
+                        <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-700 dark:text-red-400 text-xs font-semibold flex items-center gap-2.5">
                             <AlertCircle size={16} className="shrink-0" />
                             <span>{formError}</span>
                         </div>
@@ -764,11 +764,11 @@ function DeleteCustomerModal({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
             <div className="bg-card w-full max-w-md rounded-2xl border border-red-500/30 shadow-md overflow-hidden zone-sheet-in">
                 <div className="p-6 flex flex-col items-center text-center gap-3">
-                    <div className="h-12 w-12 bg-red-500/10 rounded-xl flex items-center justify-center text-red-600 dark:text-red-400">
+                    <div className="h-12 w-12 bg-red-500/10 rounded-xl flex items-center justify-center text-red-700 dark:text-red-400">
                         <AlertTriangle size={24} />
                     </div>
                     <div>
-                        <h3 className="text-lg font-bold text-red-600 dark:text-red-400 mb-1">
+                        <h3 className="text-lg font-bold text-red-700 dark:text-red-400 mb-1">
                             {t('deleteConfirm.title')}
                         </h3>
                         <p className="text-muted-foreground text-sm">{t('deleteConfirm.message')}</p>
@@ -778,7 +778,7 @@ function DeleteCustomerModal({
                 </div>
 
                 {deleteError && (
-                    <div className="mx-6 mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-600 dark:text-red-400 text-xs font-semibold flex items-center gap-2">
+                    <div className="mx-6 mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-700 dark:text-red-400 text-xs font-semibold flex items-center gap-2">
                         <AlertCircle size={16} className="shrink-0" />
                         <span>{deleteError}</span>
                     </div>

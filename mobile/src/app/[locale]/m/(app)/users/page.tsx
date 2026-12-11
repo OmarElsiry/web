@@ -56,7 +56,7 @@ function UsersListSection({
   if (loading) {
     return (
       <div className="py-10 flex justify-center">
-        <Loader2 size={24} className="animate-spin text-[#EA580C]" />
+        <Loader2 size={24} className="animate-spin text-primary" />
       </div>
     );
   }
@@ -69,9 +69,9 @@ function UsersListSection({
         >
           <div className="min-w-0">
             <p className="text-sm font-bold truncate">{u.name || u.username}</p>
-            <p className="text-xs text-neutral-500 truncate mt-0.5">
+            <p className="text-xs text-muted-foreground truncate mt-0.5">
               {u.username} ·{' '}
-              <strong className="text-[#EA580C] dark:text-[#FB923C]">{u.role}</strong>
+              <strong className="text-primary dark:text-[#FB923C]">{u.role}</strong>
             </p>
           </div>
           <div className="flex items-center gap-1 shrink-0">
@@ -95,7 +95,7 @@ function UsersListSection({
                 type="button"
                 onClick={() => onDelete(u)}
                 aria-label={`Delete ${u.username}`}
-                className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center"
+                className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 flex items-center justify-center"
               >
                 <Trash2 size={15} />
               </button>
@@ -159,7 +159,7 @@ function UserFormSheet({
           type="button"
           disabled={saving}
           onClick={onSave}
-          className="w-full h-12 rounded-2xl bg-[#EA580C] text-white font-bold text-sm flex items-center justify-center gap-2"
+          className="w-full h-12 rounded-2xl bg-brand text-white font-bold text-sm flex items-center justify-center gap-2"
         >
           {saving ? (
             <Loader2 size={18} className="animate-spin" />
@@ -176,7 +176,7 @@ function UserFormSheet({
         {!editing && (
           <>
             <div className="space-y-1">
-              <label htmlFor="u-email" className="text-xs font-bold text-neutral-500">
+              <label htmlFor="u-email" className="text-xs font-bold text-muted-foreground">
                 {isAr ? 'البريد الإلكتروني' : 'Email'}
               </label>
               <input
@@ -189,7 +189,7 @@ function UserFormSheet({
               />
             </div>
             <div className="space-y-1">
-              <label htmlFor="u-pass" className="text-xs font-bold text-neutral-500">
+              <label htmlFor="u-pass" className="text-xs font-bold text-muted-foreground">
                 {isAr ? 'كلمة المرور' : 'Password'}
               </label>
               <input
@@ -206,7 +206,7 @@ function UserFormSheet({
 
         <div className="grid grid-cols-2 gap-2.5">
           <div className="space-y-1">
-            <label htmlFor="u-name" className="text-xs font-bold text-neutral-500">
+            <label htmlFor="u-name" className="text-xs font-bold text-muted-foreground">
               {isAr ? 'الاسم' : 'Name'}
             </label>
             <input
@@ -218,7 +218,7 @@ function UserFormSheet({
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="u-role" className="text-xs font-bold text-neutral-500">
+            <label htmlFor="u-role" className="text-xs font-bold text-muted-foreground">
               {isAr ? 'الدور' : 'Role'}
             </label>
             <select
@@ -237,7 +237,7 @@ function UserFormSheet({
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="u-phone" className="text-xs font-bold text-neutral-500">
+          <label htmlFor="u-phone" className="text-xs font-bold text-muted-foreground">
             {isAr ? 'الهاتف' : 'Phone'}
           </label>
           <input
@@ -251,7 +251,7 @@ function UserFormSheet({
         </div>
 
         <div className="space-y-2">
-          <p className="text-xs font-bold text-neutral-500">
+          <p className="text-xs font-bold text-muted-foreground">
             {isAr ? 'صلاحيات الشاشات' : 'Module Permissions'}
           </p>
           <div className="grid grid-cols-2 gap-2">
@@ -469,7 +469,7 @@ export default function MobileUsersPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-bold text-neutral-500">
+        <p className="text-xs font-bold text-muted-foreground">
           {users.length} {isAr ? 'عضو في الفريق' : 'team members'}
         </p>
         <div className="flex items-center gap-1.5">
@@ -479,12 +479,12 @@ export default function MobileUsersPage() {
             aria-label={isAr ? 'تحديث المستخدمين' : 'Refresh users'}
             className="w-11 h-11 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center"
           >
-            <RefreshCw size={15} className={clsx(refreshing && 'animate-spin text-[#EA580C]')} />
+            <RefreshCw size={15} className={clsx(refreshing && 'animate-spin text-primary')} />
           </button>
           <button
             type="button"
             onClick={openCreate}
-            className="min-h-[44px] px-4 rounded-2xl bg-[#EA580C] text-white text-xs font-bold flex items-center gap-1.5"
+            className="min-h-[44px] px-4 rounded-2xl bg-brand text-white text-xs font-bold flex items-center gap-1.5"
           >
             <UserPlus size={16} />
             <span>{isAr ? 'إضافة مستخدم' : 'Add User'}</span>

@@ -175,7 +175,7 @@ function ConfirmResetStepForm({
         data-testid="system-reset-protected-banner"
         className="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200"
       >
-        <ShieldCheck size={18} className="shrink-0 mt-0.5 text-emerald-600" />
+        <ShieldCheck size={18} className="shrink-0 mt-0.5 text-emerald-800" />
         <div className="text-xs leading-relaxed">
           <p className="font-black">
             {isAr
@@ -211,7 +211,7 @@ function ConfirmResetStepForm({
           className="block text-[11px] font-bold text-foreground"
         >
           {isAr ? 'اكتب ' : 'Type '}
-          <bdi className="font-black text-red-600">{RESET_CONFIRMATION_WORD}</bdi>
+          <bdi className="font-black text-red-700">{RESET_CONFIRMATION_WORD}</bdi>
           {isAr ? ' للتأكيد' : ' to confirm'}
         </label>
         <input
@@ -434,7 +434,7 @@ export function SystemResetModal({
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-secondary text-foreground flex items-center justify-center shrink-0">
-            {step === 'success' ? <CheckCircle2 size={18} className="text-emerald-600" /> : <Lock size={17} />}
+            {step === 'success' ? <CheckCircle2 size={18} className="text-emerald-800" /> : <Lock size={17} />}
           </div>
           <div className="min-w-0">
             <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">

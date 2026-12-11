@@ -131,6 +131,8 @@ function buildInvoicesReportHtml(
   locale: string,
 ): string {
   const totalSales = filteredInvoices.reduce((s, i) => s + i.totalAmount, 0);
+  const invoiceDueAtIssue = (inv: InvoiceRecord) => Math.max(0, Math.round(inv.totalAmount * 100) - Math.round(inv.amountPaid * 100));
+  const totalAtIssue = filteredInvoices.reduce((sum, inv) => sum + invoiceDueAtIssue(inv), 0) / 100;
   const walkInLabel = isAr ? 'عميل نقدي' : 'Walk-in';
   const rowsHtml = filteredInvoices
     .map(
@@ -142,6 +144,7 @@ function buildInvoicesReportHtml(
           <td>${escapeHtml(inv.paymentMethod)}</td>
           <td>${inv.totalAmount.toFixed(2)}</td>
           <td>${inv.amountPaid.toFixed(2)}</td>
+          <td>${(invoiceDueAtIssue(inv) / 100).toFixed(2)}</td>
           <td>${inv.currentBalance.toFixed(2)}</td>
         </tr>`,
     )
@@ -163,7 +166,7 @@ function buildInvoicesReportHtml(
       </head>
       <body>
         <h1>${isAr ? 'تقرير الفواتير — ZONE ERP' : 'Invoices Report — ZONE ERP'}</h1>
-        <p>${isAr ? 'عدد الفواتير:' : 'Count:'} ${filteredInvoices.length} · ${isAr ? 'الإجمالي:' : 'Total:'} ${formatEgp(totalSales, locale)} · ${isAr ? 'المستحق الحالي للعملاء الظاهرين:' : 'Current due for listed customers:'} ${formatEgp(totalDue, locale)}</p>
+        <p>${isAr ? 'عدد الفواتير:' : 'Count:'} ${filteredInvoices.length} · ${isAr ? 'الإجمالي:' : 'Total:'} ${formatEgp(totalSales, locale)} · ${isAr ? 'إجمالي متبقي الفواتير وقت الإصدار:' : 'Invoice due at issue:'} ${formatEgp(totalAtIssue, locale)} · ${isAr ? 'المستحق الحالي للعملاء الظاهرين:' : 'Current due for listed customers:'} ${formatEgp(totalDue, locale)}</p>
         <table>
           <thead>
             <tr>
@@ -173,6 +176,7 @@ function buildInvoicesReportHtml(
               <th>${isAr ? 'الدفع' : 'Method'}</th>
               <th>${isAr ? 'الإجمالي' : 'Total'}</th>
               <th>${isAr ? 'المدفوع' : 'Paid'}</th>
+              <th>${isAr ? 'متبقي الفاتورة وقت الإصدار' : 'Invoice due at issue'}</th>
               <th>${isAr ? 'رصيد العميل وقت الإصدار' : 'Customer balance at issue'}</th>
             </tr>
           </thead>
@@ -224,7 +228,7 @@ function InvoiceCard({
           <p className="text-sm font-bold text-neutral-900 dark:text-neutral-50 truncate">
             {inv.customerName || (isAr ? 'عميل نقدي' : 'Walk-in Customer')}
           </p>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+          <p className="text-xs text-muted-foreground dark:text-neutral-400 mt-0.5">
             <span className="m3-mono">#{inv.id.slice(0, 8)}</span>
             {' · '}
             {getPaymentLabel(inv.paymentMethod, isAr)}
@@ -254,10 +258,10 @@ function InvoiceCard({
         onClick={() => onSelect(inv)}
         className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-2 text-start text-xs dark:border-neutral-800"
       >
-        <span className="text-neutral-500 dark:text-neutral-400">
+        <span className="text-muted-foreground dark:text-neutral-400">
           {inv.items.length} {isAr ? 'أصناف' : 'items'}
           {refundableUnits === 0 && (
-            <span className="text-amber-600 dark:text-amber-400 font-semibold">
+            <span className="text-amber-800 dark:text-amber-400 font-semibold">
               {' · '}
               {isAr ? 'مسترجعة بالكامل' : 'Fully refunded'}
             </span>
@@ -325,7 +329,7 @@ function InvoicesTabView({
         <div className="p-3.5 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 space-y-2.5">
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <label htmlFor="inv-from" className="text-[11px] font-bold text-neutral-500">
+              <label htmlFor="inv-from" className="text-[11px] font-bold text-muted-foreground">
                 {isAr ? 'من تاريخ' : 'From'}
               </label>
               <input
@@ -337,7 +341,7 @@ function InvoicesTabView({
               />
             </div>
             <div className="space-y-1">
-              <label htmlFor="inv-to" className="text-[11px] font-bold text-neutral-500">
+              <label htmlFor="inv-to" className="text-[11px] font-bold text-muted-foreground">
                 {isAr ? 'إلى تاريخ' : 'To'}
               </label>
               <input
@@ -353,7 +357,7 @@ function InvoicesTabView({
             <button
               type="button"
               onClick={onClearDates}
-              className="text-xs font-bold text-red-600 dark:text-red-400 flex items-center gap-1"
+              className="text-xs font-bold text-red-700 dark:text-red-400 flex items-center gap-1"
             >
               <X size={13} />
               <span>{isAr ? 'مسح فلتر التاريخ' : 'Clear date filter'}</span>
@@ -372,7 +376,7 @@ function InvoicesTabView({
               className={clsx(
                 'min-h-[40px] px-4 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors',
                 methodFilter === m
-                  ? 'bg-[#EA580C] text-white'
+                  ? 'bg-brand text-white'
                   : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300',
               )}
             >
@@ -402,7 +406,7 @@ function InvoicesTabView({
           ))}
         </div>
       ) : filteredInvoices.length === 0 ? (
-        <div className="rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 p-10 text-center text-sm text-neutral-500">
+        <div className="rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 p-10 text-center text-sm text-muted-foreground">
           {isAr ? 'لا توجد فواتير مطابقة.' : 'No invoices found.'}
         </div>
       ) : (
@@ -420,7 +424,7 @@ function InvoicesTabView({
             <button
               type="button"
               onClick={onLoadMore}
-              className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-[#EA580C] dark:text-[#FB923C]"
+              className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
             >
               {isAr
                 ? `عرض المزيد (${visible.remainingCount} فاتورة متبقية)`
@@ -461,7 +465,7 @@ function RefundsTabView({
         {onOpenStandalone && <button
           type="button"
           onClick={onOpenStandalone}
-          className="min-h-[44px] px-4 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold flex items-center gap-2"
+          className="min-h-[44px] px-4 rounded-2xl bg-brand hover:bg-brand-hover text-white text-xs font-bold flex items-center gap-2"
         >
           <RefreshCcw size={16} />
           <span>{isAr ? 'مرتجع مباشر جديد' : 'New Direct Refund'}</span>
@@ -478,7 +482,7 @@ function RefundsTabView({
           ))}
         </div>
       ) : filteredRefunds.length === 0 ? (
-        <div className="rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 p-10 text-center text-sm text-neutral-500">
+        <div className="rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 p-10 text-center text-sm text-muted-foreground">
           {isAr ? 'لا توجد مرتجعات مسجلة.' : 'No refunds recorded.'}
         </div>
       ) : (
@@ -497,13 +501,13 @@ function RefundsTabView({
                         ? 'مرتجع مباشر'
                         : 'Direct Refund'}
                   </p>
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                  <p className="text-xs text-muted-foreground dark:text-neutral-400 mt-0.5">
                     {formatShortDate(ref.createdAt, locale)}
                     {' · '}
                     {ref.user?.name || ref.user?.username || '—'}
                   </p>
                 </div>
-                <span className="text-base font-extrabold text-red-600 dark:text-red-400 m3-num shrink-0">
+                <span className="text-base font-extrabold text-red-700 dark:text-red-400 m3-num shrink-0">
                   - {formatEgp(ref.totalAmount, locale)}
                 </span>
               </div>
@@ -525,7 +529,7 @@ function RefundsTabView({
                         'font-bold flex items-center gap-1 shrink-0',
                         it.condition === 'NEW'
                           ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-red-600 dark:text-red-400',
+                          : 'text-red-700 dark:text-red-400',
                       )}
                     >
                       {it.condition === 'NEW' ? (
@@ -549,7 +553,7 @@ function RefundsTabView({
             <button
               type="button"
               onClick={onLoadMore}
-              className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-[#EA580C] dark:text-[#FB923C]"
+              className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
             >
               {isAr
                 ? `عرض المزيد (${visible.remainingCount} مرتجع متبقي)`
@@ -635,13 +639,13 @@ function InvoiceDetailsSheet({
       {invoice && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-2.5">
-            <Link
-              href={`/invoices/${invoice.id}/print` as any}
+            <a
+              href={`/${locale}/invoices/${invoice.id}/print`}
               className="min-h-[44px] rounded-xl border border-neutral-200 dark:border-neutral-700 flex items-center justify-center gap-1.5 text-xs font-bold"
             >
               <Printer size={15} />
               <span>{isAr ? 'طباعة' : 'Print'}</span>
-            </Link>
+            </a>
             <a
               href={`/api/invoices/${invoice.id}/pdf`}
               onClick={(event) => { void handlePdfClick(event, invoice.id); }}
@@ -662,10 +666,10 @@ function InvoiceDetailsSheet({
                   <p className="font-bold text-neutral-900 dark:text-neutral-100 truncate">
                     {it.product?.name || it.productId}
                   </p>
-                  <p className="text-neutral-500 m3-num mt-0.5">
+                  <p className="text-muted-foreground m3-num mt-0.5">
                     {it.quantity} × {formatEgp(it.unitPrice, locale)}
                     {it.refundableQuantity < it.quantity && (
-                      <span className="text-amber-600 dark:text-amber-400">
+                      <span className="text-amber-800 dark:text-amber-400">
                         {' · '}
                         {isAr
                           ? `قابل للاسترجاع: ${it.refundableQuantity}`
@@ -683,17 +687,17 @@ function InvoiceDetailsSheet({
 
           <div className="p-4 rounded-2xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-800 space-y-1.5 text-xs">
             <div className="flex justify-between">
-              <span className="text-neutral-500">{isAr ? 'إجمالي الفاتورة' : 'Invoice Total'}</span>
+              <span className="text-muted-foreground">{isAr ? 'إجمالي الفاتورة' : 'Invoice Total'}</span>
               <span className="font-bold m3-num">{formatEgp(invoice.totalAmount, locale)}</span>
             </div>
             {invoice.previousBalance > 0 && (
               <div className="flex justify-between">
-                <span className="text-neutral-500">{isAr ? 'رصيد سابق' : 'Previous Balance'}</span>
+                <span className="text-muted-foreground">{isAr ? 'رصيد سابق' : 'Previous Balance'}</span>
                 <span className="font-bold m3-num">{formatEgp(invoice.previousBalance, locale)}</span>
               </div>
             )}
             <div className="flex justify-between">
-              <span className="text-neutral-500">{isAr ? 'المدفوع' : 'Paid'}</span>
+              <span className="text-muted-foreground">{isAr ? 'المدفوع' : 'Paid'}</span>
               <span className="font-bold m3-num">{formatEgp(invoice.amountPaid, locale)}</span>
             </div>
             <div className="flex justify-between pt-1.5 border-t border-neutral-200 dark:border-neutral-800">
@@ -702,8 +706,8 @@ function InvoiceDetailsSheet({
                 className={clsx(
                   'font-extrabold m3-num',
                   invoice.currentBalance > 0
-                    ? 'text-red-600 dark:text-red-400'
-                    : 'text-emerald-600 dark:text-emerald-400',
+                    ? 'text-red-700 dark:text-red-400'
+                    : 'text-emerald-800 dark:text-emerald-400',
                 )}
               >
                 {formatEgp(invoice.currentBalance, locale)}
@@ -754,7 +758,7 @@ function StandaloneRefundPicker({
       <button
         type="button"
         onClick={onAddStandalone}
-        className="min-h-[44px] px-4 rounded-xl bg-[#EA580C] text-white text-xs font-bold shrink-0"
+        className="min-h-[44px] px-4 rounded-xl bg-brand text-white text-xs font-bold shrink-0"
       >
         {isAr ? 'إضافة' : 'Add'}
       </button>
@@ -781,7 +785,7 @@ function RefundLineCard({
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-bold truncate">{line.productName}</p>
-          <p className="text-xs text-neutral-500 m3-num">
+          <p className="text-xs text-muted-foreground m3-num">
             {formatEgp(line.unitPrice, locale)}
             {maxText}
           </p>
@@ -807,7 +811,7 @@ function RefundLineCard({
               }))
             }
             aria-label={`Increase refund for ${line.productName}`}
-            className="w-10 h-10 rounded-xl bg-[#EA580C] text-white flex items-center justify-center"
+            className="w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center"
           >
             <Plus size={15} />
           </button>
@@ -821,7 +825,7 @@ function RefundLineCard({
           className={clsx(
             'min-h-[40px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border',
             line.condition === 'NEW'
-              ? 'bg-emerald-600 border-emerald-600 text-white'
+              ? 'bg-emerald-700 border-emerald-600 text-white'
               : 'bg-[#F8F9FA] dark:bg-[#0F1115] border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300',
           )}
         >
@@ -912,8 +916,8 @@ function RefundProcessSheet({
       footer={
         <div className="space-y-2.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-neutral-500">{summaryCounts}</span>
-            <span className="text-base font-extrabold text-red-600 dark:text-red-400 m3-num">
+            <span className="text-muted-foreground">{summaryCounts}</span>
+            <span className="text-base font-extrabold text-red-700 dark:text-red-400 m3-num">
               {formatEgp(refundValidation.totalAmount, locale)}
             </span>
           </div>
@@ -949,7 +953,7 @@ function RefundProcessSheet({
         )}
 
         {refundLines.length === 0 ? (
-          <div className="p-6 text-center text-xs text-neutral-500 border border-dashed border-neutral-300 dark:border-neutral-700 rounded-2xl">
+          <div className="p-6 text-center text-xs text-muted-foreground border border-dashed border-neutral-300 dark:border-neutral-700 rounded-2xl">
             {getRefundEmptyMessage(refundInvoiceId, isAr)}
           </div>
         ) : (
@@ -968,7 +972,7 @@ function RefundProcessSheet({
         )}
 
         <div className="space-y-1.5">
-          <label htmlFor="m-refund-reason" className="text-xs font-bold text-neutral-500">
+          <label htmlFor="m-refund-reason" className="text-xs font-bold text-muted-foreground">
             {isAr ? 'سبب المرتجع (اختياري)' : 'Refund Reason (Optional)'}
           </label>
           <input
@@ -1006,7 +1010,7 @@ function InvoicesRefundsTabSwitch({
         className={clsx(
           'min-h-[44px] rounded-xl text-sm font-bold transition-colors',
           activeTab === 'invoices'
-            ? 'bg-white dark:bg-[#EA580C] text-neutral-900 dark:text-white shadow-xs'
+            ? 'bg-white dark:bg-brand text-neutral-900 dark:text-white shadow-xs'
             : 'text-neutral-600 dark:text-neutral-400',
         )}
       >
@@ -1018,7 +1022,7 @@ function InvoicesRefundsTabSwitch({
         className={clsx(
           'min-h-[44px] rounded-xl text-sm font-bold transition-colors',
           activeTab === 'refunds'
-            ? 'bg-white dark:bg-[#EA580C] text-neutral-900 dark:text-white shadow-xs'
+            ? 'bg-white dark:bg-brand text-neutral-900 dark:text-white shadow-xs'
             : 'text-neutral-600 dark:text-neutral-400',
         )}
       >
@@ -1072,7 +1076,7 @@ function InvoicesSearchHeader({
           className={clsx(
             'min-h-[48px] min-w-[48px] rounded-2xl border flex items-center justify-center shrink-0 transition-colors',
             dateFiltered
-              ? 'bg-[#EA580C] border-[#EA580C] text-white'
+              ? 'bg-brand border-[#EA580C] text-white'
               : 'bg-white dark:bg-[#181B21] border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300',
           )}
         >
@@ -1151,7 +1155,7 @@ export default function MobileInvoicesAndRefundsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchInvoicesBundle(false)
+    fetchInvoicesBundle(true)
       .then(({ invList, refList }) => {
         if (cancelled) return;
         setInvoices(invList);

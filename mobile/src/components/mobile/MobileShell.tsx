@@ -15,9 +15,6 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import clsx from 'clsx';
-import { getCurrentUser } from '@/app/actions/permissions';
-import { getProducts, getCategories } from '@/app/actions/sales';
-import { getInvoices } from '@/app/actions/invoices';
 import { DEFAULT_PERMISSIONS } from '@/lib/permissions';
 import { buildMobileNavModel, type MobileNavTab } from '@/lib/mobile-erp';
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
@@ -87,17 +84,25 @@ const TAB_COLS_CLASS: Record<number, string> = {
   3: 'grid-cols-3',
 };
 
+async function loadMobileResource<T>(resource?: 'products' | 'categories' | 'invoices'): Promise<T> {
+  const response = await fetch(`/api/mobile/bootstrap${resource ? `?resource=${resource}` : ''}`, {
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!response.ok) throw new Error('Unable to load mobile data.');
+  return response.json();
+}
+
 function warmupMobileCaches(permissions: string[], role?: string) {
   const isRoot = role === 'ROOT';
   if ((isRoot || permissions.includes('sales')) && !mobileCache.isFresh('pos:products')) {
     void mobileCache
-      .getOrFetch('pos:products', () => getProducts(), {
+      .getOrFetch('pos:products', () => loadMobileResource('products'), {
         ttlMs: 30_000,
         tags: [MOBILE_CACHE_TAGS.SALES, MOBILE_CACHE_TAGS.PRODUCTS, MOBILE_CACHE_TAGS.INVENTORY],
       })
       .catch(() => {});
     void mobileCache
-      .getOrFetch('pos:categories', () => getCategories(), {
+      .getOrFetch('pos:categories', () => loadMobileResource('categories'), {
         ttlMs: 60_000,
         tags: [MOBILE_CACHE_TAGS.CATEGORIES],
       })
@@ -105,7 +110,7 @@ function warmupMobileCaches(permissions: string[], role?: string) {
   }
   if ((isRoot || permissions.includes('invoices')) && !mobileCache.isFresh('invoices:list')) {
     void mobileCache
-      .getOrFetch('invoices:list', () => getInvoices(), {
+      .getOrFetch('invoices:list', () => loadMobileResource('invoices'), {
         ttlMs: 25_000,
         tags: [MOBILE_CACHE_TAGS.INVOICES, MOBILE_CACHE_TAGS.REFUNDS],
       })
@@ -139,17 +144,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
     mobileCache
       .getOrFetch<MobileUser | null>(
         'shell:user',
-        async () => {
-          const u = await getCurrentUser();
-          if (!u) return null;
-          return {
-            id: u.id,
-            username: u.username,
-            name: u.name,
-            role: u.role,
-            permissions: Array.isArray(u.permissions) ? u.permissions : [],
-          };
-        },
+        () => loadMobileResource<MobileUser | null>(),
         { ttlMs: 120_000, tags: [MOBILE_CACHE_TAGS.USER_SESSION] },
       )
       .then((u) => {
@@ -325,7 +320,7 @@ function MobileTopAppBar({
           <button
             type="button"
             onClick={onToggleLocale}
-            aria-label={isAr ? 'Switch to English' : 'التبديل للعربية'}
+            aria-label={isAr ? 'EN – Switch to English' : 'عربي – التبديل للعربية'}
             className="min-h-[44px] px-2.5 flex items-center justify-center rounded-full text-xs font-bold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors whitespace-nowrap"
           >
             {isAr ? 'EN' : 'عربي'}
@@ -365,8 +360,8 @@ function MobileBottomNavBar({
               className={clsx(
                 'min-h-[52px] min-w-0 px-1 flex flex-col items-center justify-center gap-0.5 transition-colors select-none',
                 isActive
-                  ? 'text-[#EA580C] dark:text-[#FB923C]'
-                  : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200',
+                  ? 'text-primary dark:text-[#FB923C]'
+                  : 'text-muted-foreground dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200',
               )}
             >
               <span

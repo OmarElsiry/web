@@ -86,7 +86,7 @@ export function ApkDownloadButton({
 
   const icon = (() => {
     if (status === 'downloading') return <Loader2 size={15} className="animate-spin shrink-0" />;
-    if (status === 'done') return <Check size={15} className="shrink-0 text-emerald-600" />;
+    if (status === 'done') return <Check size={15} className="shrink-0 text-emerald-800" />;
     if (status === 'error') return <AlertCircle size={15} className="shrink-0 text-destructive" />;
     return <Download size={15} className="shrink-0 text-primary" />;
   })();

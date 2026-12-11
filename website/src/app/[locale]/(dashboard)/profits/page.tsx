@@ -160,26 +160,26 @@ export default function ProfitsPage() {
             <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 <div className="bg-card border border-border rounded-xl p-2.5 sm:p-4 shadow-sm group hover:border-green-500/50 transition-colors min-w-0">
                     <div className="flex items-center gap-1.5 sm:gap-2 mb-1">
-                        <div className="p-1 sm:p-1.5 bg-green-50 text-green-600 rounded-lg dark:bg-green-950/20 shrink-0">
+                        <div className="p-1 sm:p-1.5 bg-green-50 text-green-800 dark:text-green-300 rounded-lg dark:bg-green-950/20 shrink-0">
                             <DollarSign size={14} />
                         </div>
                         <span className="text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider text-muted-foreground truncate">{t('stats.totalRevenue')}</span>
                     </div>
-                    <div className={clsx("text-[clamp(0.95rem,1.2vw+0.45rem,1.6rem)] font-black text-green-600 tabular-nums flex items-center gap-1 truncate", isRtl ? "flex-row-reverse" : "flex-row")}>
-                        <span className="text-[10px] sm:text-xs font-bold opacity-60 shrink-0">{ts('currency')}</span>
+                    <div className={clsx("text-[clamp(0.95rem,1.2vw+0.45rem,1.6rem)] font-black text-green-800 dark:text-green-300 tabular-nums flex items-center gap-1 truncate", isRtl ? "flex-row-reverse" : "flex-row")}>
+                        <span className="text-[10px] sm:text-xs font-bold shrink-0">{ts('currency')}</span>
                         <span className="truncate">{loading ? '...' : totalRevenue.toLocaleString(locale)}</span>
                     </div>
                 </div>
 
                 <div className="bg-card border border-border rounded-xl p-2.5 sm:p-4 shadow-sm group hover:border-red-500/50 transition-colors min-w-0">
                     <div className="flex items-center gap-1.5 sm:gap-2 mb-1">
-                        <div className="p-1 sm:p-1.5 bg-red-50 text-red-600 rounded-lg dark:bg-red-950/20 shrink-0">
+                        <div className="p-1 sm:p-1.5 bg-red-50 text-red-700 dark:text-red-300 rounded-lg dark:bg-red-950/20 shrink-0">
                             <TrendingDown size={14} />
                         </div>
                         <span className="text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider text-muted-foreground truncate">{t('stats.estimatedCost')}</span>
                     </div>
-                    <div className={clsx("text-[clamp(0.95rem,1.2vw+0.45rem,1.6rem)] font-black text-red-600 tabular-nums flex items-center gap-1 truncate", isRtl ? "flex-row-reverse" : "flex-row")}>
-                        <span className="text-[10px] sm:text-xs font-bold opacity-60 shrink-0">{ts('currency')}</span>
+                    <div className={clsx("text-[clamp(0.95rem,1.2vw+0.45rem,1.6rem)] font-black text-red-700 dark:text-red-300 tabular-nums flex items-center gap-1 truncate", isRtl ? "flex-row-reverse" : "flex-row")}>
+                        <span className="text-[10px] sm:text-xs font-bold shrink-0">{ts('currency')}</span>
                         <span className="truncate">{loading ? '...' : estimatedCost.toLocaleString(locale)}</span>
                     </div>
                 </div>
@@ -194,7 +194,7 @@ export default function ProfitsPage() {
                         </span>
                     </div>
                     <div className={clsx("text-[clamp(0.95rem,1.2vw+0.45rem,1.6rem)] font-black text-primary tabular-nums flex items-center gap-1 truncate", isRtl ? "flex-row-reverse" : "flex-row")}>
-                        <span className="text-[10px] sm:text-xs font-bold opacity-60 shrink-0">{ts('currency')}</span>
+                        <span className="text-[10px] sm:text-xs font-bold shrink-0">{ts('currency')}</span>
                         <span className="truncate">{loading ? '...' : profit.toLocaleString(locale)}</span>
                     </div>
                 </div>
@@ -222,7 +222,7 @@ export default function ProfitsPage() {
                                     <div className="font-bold text-sm tracking-tight group-hover:text-primary transition-colors">{inv.customerName || t('customer')}</div>
                                     <div className="text-[10px] font-mono text-muted-foreground uppercase">{new Date(inv.date).toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' })}</div>
                                 </div>
-                                <div className={clsx("font-black text-green-600 tabular-nums flex items-center gap-1", isRtl ? "flex-row-reverse" : "flex-row")}>
+                                <div className={clsx("font-black text-green-800 dark:text-green-300 tabular-nums flex items-center gap-1", isRtl ? "flex-row-reverse" : "flex-row")}>
                                     <span className="text-xs">+</span>
                                     <span className="text-xs font-bold">{ts('currency')}</span>
                                     <span>{Number(inv.totalAmount).toLocaleString(locale)}</span>

@@ -61,7 +61,7 @@ export const SearchInput = React.memo(function SearchInput({
         size={isMobile ? 18 : 16}
         className={clsx(
           'shrink-0 pointer-events-none',
-          isMobile ? 'text-neutral-400' : 'text-muted-foreground',
+          isMobile ? 'text-muted-foreground' : 'text-muted-foreground',
         )}
         aria-hidden="true"
       />
@@ -91,7 +91,7 @@ export const SearchInput = React.memo(function SearchInput({
           className={clsx(
             'shrink-0 flex items-center justify-center rounded-full transition-colors',
             isMobile
-              ? 'w-7 h-7 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+              ? 'w-7 h-7 text-muted-foreground hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800'
               : 'w-6 h-6 text-muted-foreground hover:text-foreground hover:bg-secondary',
           )}
         >

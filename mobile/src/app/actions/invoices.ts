@@ -1,89 +1,80 @@
 'use server';
 
 import getPrisma from '@/lib/prisma';
-import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
 import { PrismaClient } from '@/generated/client';
 import { getCurrentUser } from './permissions';
 import { getDefaultPermissions } from '@/lib/permissions';
 
 // Update type definition if not global, but for now we'll imply it from usage
 export async function getInvoices() {
-    const key = buildCacheKey({ namespace: 'actions:invoices:list' });
-    const { value } = await appCache.getOrSet(
-        key,
-        async () => {
-            const prisma: PrismaClient = getPrisma();
+    const prisma: PrismaClient = getPrisma();
 
-            // Fetch latest 50 for now (pagination can be added later)
-            const invoices = await prisma.invoice.findMany({
-                take: 50,
-                orderBy: { date: 'desc' },
+    // Fetch latest 50 for now (pagination can be added later)
+    const invoices = await prisma.invoice.findMany({
+        take: 50,
+        orderBy: { date: 'desc' },
+        select: {
+            id: true,
+            date: true,
+            totalAmount: true,
+            paymentMethod: true,
+            customerName: true,
+            customerPhone: true,
+            customerAddress: true,
+            customerId: true,
+            previousBalance: true,
+            amountPaid: true,
+            currentBalance: true,
+            user: {
+                select: { id: true, name: true, username: true, phone: true, address: true }
+            },
+            items: {
                 select: {
                     id: true,
-                    date: true,
-                    totalAmount: true,
-                    paymentMethod: true,
-                    customerName: true,
-                    customerPhone: true,
-                    customerAddress: true,
-                    customerId: true,
-                    previousBalance: true,
-                    amountPaid: true,
-                    currentBalance: true,
-                    user: {
-                        select: { id: true, name: true, username: true, phone: true, address: true }
-                    },
-                    items: {
-                        select: {
-                            id: true,
-                            productId: true,
-                            quantity: true,
-                            unitPrice: true,
-                            subtotal: true,
-                            product: {
-                                select: { id: true, name: true, sku: true, unit: true, baseSellingPrice: true }
-                            }
-                        }
-                    },
-                    refunds: {
-                        select: {
-                            items: { select: { productId: true, quantity: true } }
-                        }
+                    productId: true,
+                    quantity: true,
+                    unitPrice: true,
+                    subtotal: true,
+                    product: {
+                        select: { id: true, name: true, sku: true, unit: true, baseSellingPrice: true }
                     }
                 }
-            });
+            },
+            refunds: {
+                select: {
+                    items: { select: { productId: true, quantity: true } }
+                }
+            }
+        }
+    });
 
-            return invoices.map(({ refunds, ...inv }) => {
-                const refundedQtyMap = new Map<string, number>();
-                refunds?.forEach(ref => {
-                    ref.items.forEach(ri => {
-                        const current = refundedQtyMap.get(ri.productId) || 0;
-                        refundedQtyMap.set(ri.productId, current + ri.quantity);
-                    });
-                });
-
-                return {
-                    ...inv,
-                    totalAmount: Number(inv.totalAmount),
-                    previousBalance: Number(inv.previousBalance || 0),
-                    amountPaid: Number(inv.amountPaid || 0),
-                    currentBalance: Number(inv.currentBalance || 0),
-                    items: inv.items.map(item => ({
-                        ...item,
-                        product: {
-                            ...item.product,
-                            baseSellingPrice: Number(item.product.baseSellingPrice),
-                        },
-                        unitPrice: Number(item.unitPrice),
-                        subtotal: Number(item.subtotal),
-                        refundableQuantity: Math.max(0, item.quantity - (refundedQtyMap.get(item.productId) || 0))
-                    }))
-                };
+    return invoices.map(({ refunds, ...inv }) => {
+        const refundedQtyMap = new Map<string, number>();
+        refunds?.forEach(ref => {
+            ref.items.forEach(ri => {
+                const current = refundedQtyMap.get(ri.productId) || 0;
+                refundedQtyMap.set(ri.productId, current + ri.quantity);
             });
-        },
-        { ttlMs: 25_000, tags: [CACHE_TAGS.INVOICES, CACHE_TAGS.REFUNDS] }
-    );
-    return value;
+        });
+
+        return {
+            ...inv,
+            totalAmount: Number(inv.totalAmount),
+            previousBalance: Number(inv.previousBalance || 0),
+            amountPaid: Number(inv.amountPaid || 0),
+            currentBalance: Number(inv.currentBalance || 0),
+            items: inv.items.map(item => ({
+                ...item,
+                product: {
+                    ...item.product,
+                    baseSellingPrice: Number(item.product.baseSellingPrice),
+                },
+                unitPrice: Number(item.unitPrice),
+                subtotal: Number(item.subtotal),
+                refundableQuantity: Math.max(0, item.quantity - (refundedQtyMap.get(item.productId) || 0))
+            }))
+        };
+    });
 }
 
 

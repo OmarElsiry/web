@@ -82,13 +82,13 @@ function getStockStatusMeta(stock: number, isAr: boolean): { text: string; color
   if (stock <= 0) {
     return {
       text: isAr ? 'نفذت الكمية' : 'Out of stock',
-      colorClass: 'text-red-600 dark:text-red-400',
+      colorClass: 'text-red-700 dark:text-red-400',
     };
   }
   if (stock <= 5) {
     return {
       text: isAr ? `متاح ${stock}` : `${stock} left`,
-      colorClass: 'text-amber-600 dark:text-amber-400',
+      colorClass: 'text-amber-800 dark:text-amber-400',
     };
   }
   return {
@@ -175,7 +175,7 @@ function PosQtyControls({
         disabled={outOfStock}
         onClick={() => onAdd(product)}
         aria-label={isAr ? `إضافة ${product.name}` : `Add ${product.name}`}
-        className="w-full min-h-[44px] rounded-xl bg-neutral-100 dark:bg-neutral-800 hover:bg-orange-50 dark:hover:bg-orange-500/15 hover:text-[#EA580C] dark:hover:text-[#FB923C] text-neutral-900 dark:text-neutral-100 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-colors disabled:opacity-40"
+        className="w-full min-h-[44px] rounded-xl bg-neutral-100 dark:bg-neutral-800 hover:bg-orange-50 dark:hover:bg-orange-500/15 hover:text-primary dark:hover:text-[#FB923C] text-neutral-900 dark:text-neutral-100 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-colors disabled:opacity-40"
       >
         <Plus size={16} />
         <span>{isAr ? 'إضافة' : 'Add'}</span>
@@ -193,14 +193,14 @@ function PosQtyControls({
       >
         <Minus size={16} />
       </button>
-      <span className="text-sm font-extrabold text-[#EA580C] dark:text-[#FB923C] m3-num px-1">
+      <span className="text-sm font-extrabold text-primary dark:text-[#FB923C] m3-num px-1">
         {qty}
       </span>
       <button
         type="button"
         onClick={() => onAdd(product)}
         aria-label={isAr ? `زيادة ${product.name}` : `Increase ${product.name}`}
-        className="w-10 h-10 rounded-lg bg-[#EA580C] text-white flex items-center justify-center active:scale-95"
+        className="w-10 h-10 rounded-lg bg-brand text-white flex items-center justify-center active:scale-95"
       >
         <Plus size={16} />
       </button>
@@ -231,14 +231,13 @@ const PosProductCard = React.memo(function PosProductCard({
       className={clsx(
         'cv-auto rounded-2xl bg-white dark:bg-[#181B21] border p-3.5 flex flex-col justify-between gap-3 transition-colors',
         qty > 0 ? 'border-[#EA580C] dark:border-[#FB923C]' : 'border-neutral-200 dark:border-neutral-800',
-        outOfStock && 'opacity-65',
       )}
     >
       <div className="space-y-1">
         <p className="text-sm font-bold text-neutral-900 dark:text-neutral-50 line-clamp-2 leading-snug">
           {product.name}
         </p>
-        <p className="text-[11px] text-neutral-500 dark:text-neutral-400 m3-mono truncate">
+        <p className="text-[11px] text-muted-foreground dark:text-neutral-400 m3-mono truncate">
           {product.sku}
           {' · '}
           <span className={clsx('font-sans font-semibold', stockMeta.colorClass)}>
@@ -315,7 +314,7 @@ function PosProductGrid({
         <button
           type="button"
           onClick={onResetFilters}
-          className="text-xs font-bold text-[#EA580C] dark:text-[#FB923C]"
+          className="text-xs font-bold text-primary dark:text-[#FB923C]"
         >
           {isAr ? 'إعادة ضبط الفلتر' : 'Reset filters'}
         </button>
@@ -342,7 +341,7 @@ function PosProductGrid({
         <button
           type="button"
           onClick={onLoadMore}
-          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-[#EA580C] dark:text-[#FB923C]"
+          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
         >
           {isAr
             ? `عرض المزيد (${visible.remainingCount} صنف متبقي)`
@@ -370,12 +369,12 @@ function PosSelectedCustomerCard({
     <div className="p-3.5 rounded-2xl bg-orange-50 dark:bg-orange-500/10 border border-orange-200 dark:border-orange-900 flex items-center justify-between gap-2">
       <div className="min-w-0">
         <p className="text-sm font-bold text-neutral-900 dark:text-neutral-50 flex items-center gap-1.5 truncate">
-          <UserCheck size={15} className="text-[#EA580C] shrink-0" />
+          <UserCheck size={15} className="text-primary shrink-0" />
           <span>{selectedCustomer.name}</span>
         </p>
         <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5 m3-num">
           {isAr ? 'سابق:' : 'Prev:'} {formatEgp(selectedCustomer.balance, locale)} ·{' '}
-          <strong className="text-red-600 dark:text-red-400">
+          <strong className="text-red-700 dark:text-red-400">
             {isAr ? 'جديد:' : 'New:'} {formatEgp(currentBalance, locale)}
           </strong>
         </p>
@@ -384,7 +383,7 @@ function PosSelectedCustomerCard({
         type="button"
         onClick={onClearCustomer}
         aria-label={isAr ? 'إزالة العميل' : 'Remove customer'}
-        className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-neutral-500 hover:bg-white/60 dark:hover:bg-neutral-800"
+        className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-muted-foreground hover:bg-white/60 dark:hover:bg-neutral-800"
       >
         <X size={16} />
       </button>
@@ -474,7 +473,7 @@ function PosCustomerSearchField({
         className="h-11 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115]"
       />
       {searchingCustomers && (
-        <p className="text-xs text-neutral-500">{isAr ? 'جاري البحث...' : 'Searching...'}</p>
+        <p className="text-xs text-muted-foreground">{isAr ? 'جاري البحث...' : 'Searching...'}</p>
       )}
       {showResults && (
         <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl divide-y divide-neutral-100 dark:divide-neutral-800 max-h-40 overflow-y-auto">
@@ -487,7 +486,7 @@ function PosCustomerSearchField({
             >
               <div>
                 <p className="text-sm font-bold">{c.name}</p>
-                <p className="text-[11px] text-neutral-500">{c.phone}</p>
+                <p className="text-[11px] text-muted-foreground">{c.phone}</p>
               </div>
               <span className="text-xs font-bold m3-num text-neutral-600 dark:text-neutral-300">
                 {formatEgp(c.balance, locale)}
@@ -548,13 +547,13 @@ function PosCustomerPicker({
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-bold text-neutral-500 dark:text-neutral-400">
+        <h3 className="text-xs font-bold text-muted-foreground dark:text-neutral-400">
           {isAr ? 'العميل (اختياري)' : 'Customer (Optional)'}
         </h3>
         <button
           type="button"
           onClick={onToggleMode}
-          className="text-xs font-bold text-[#EA580C] dark:text-[#FB923C] flex items-center gap-1"
+          className="text-xs font-bold text-primary dark:text-[#FB923C] flex items-center gap-1"
         >
           <UserPlus size={14} />
           <span>{modeLabel}</span>
@@ -627,13 +626,13 @@ function PosCheckoutCartSection({
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-bold text-neutral-500 dark:text-neutral-400">
+        <h3 className="text-xs font-bold text-muted-foreground dark:text-neutral-400">
           {isAr ? 'الأصناف المختارة' : 'Selected Items'}
         </h3>
         <button
           type="button"
           onClick={onClearCart}
-          className="text-xs font-bold text-red-600 dark:text-red-400 flex items-center gap-1"
+          className="text-xs font-bold text-red-700 dark:text-red-400 flex items-center gap-1"
         >
           <Trash2 size={13} />
           <span>{isAr ? 'تفريغ السلة' : 'Clear cart'}</span>
@@ -647,7 +646,7 @@ function PosCheckoutCartSection({
                 <p className="text-sm font-bold text-neutral-900 dark:text-neutral-100 truncate">
                   {item.name}
                 </p>
-                <p className="text-[11px] text-neutral-500 m3-mono">
+                <p className="text-[11px] text-muted-foreground m3-mono">
                   {item.sku} · {formatEgp(item.quantity * item.unitPrice, locale)}
                 </p>
               </div>
@@ -685,7 +684,7 @@ function PosCheckoutCartSection({
               </div>
 
               <div className="flex items-center gap-1.5">
-                <label className="text-[11px] text-neutral-500" htmlFor={`price-${item.productId}`}>
+                <label className="text-[11px] text-muted-foreground" htmlFor={`price-${item.productId}`}>
                   {isAr ? 'السعر' : 'Price'}
                 </label>
                 <input
@@ -717,7 +716,7 @@ function PosSalespersonBadge({
 }) {
   return (
     <div className="space-y-1.5">
-      <span className="block text-xs font-bold text-neutral-500 dark:text-neutral-400">
+      <span className="block text-xs font-bold text-muted-foreground dark:text-neutral-400">
         {isAr ? 'المندوب / البائع' : 'Salesperson'}
       </span>
       <div
@@ -725,12 +724,12 @@ function PosSalespersonBadge({
         className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-neutral-100/90 dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-2 select-none"
       >
         <div className="flex items-center gap-2 min-w-0">
-          <UserCheck size={16} className="text-[#EA580C] shrink-0" />
+          <UserCheck size={16} className="text-primary shrink-0" />
           <span className="text-sm font-bold text-neutral-900 dark:text-neutral-100 truncate">
             {userDisplayName}
           </span>
         </div>
-        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-neutral-500 dark:text-neutral-400 shrink-0">
+        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground dark:text-neutral-400 shrink-0">
           <Lock size={12} />
           <span>{userRole}</span>
         </span>
@@ -752,7 +751,7 @@ function PosPaymentSelector({
 }) {
   return (
     <div className="space-y-1.5">
-      <span className="block text-xs font-bold text-neutral-500 dark:text-neutral-400">
+      <span className="block text-xs font-bold text-muted-foreground dark:text-neutral-400">
         {isAr ? 'طريقة الدفع' : 'Payment Method'}
       </span>
       <div className="grid grid-cols-3 gap-2">
@@ -768,7 +767,7 @@ function PosPaymentSelector({
               className={clsx(
                 'min-h-[46px] rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40',
                 active
-                  ? 'bg-[#EA580C] border-[#EA580C] text-white'
+                  ? 'bg-brand border-[#EA580C] text-white'
                   : 'bg-[#F8F9FA] dark:bg-[#0F1115] border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300',
               )}
             >
@@ -811,13 +810,13 @@ function PosDiscountPaidGrid({
     <div className="grid grid-cols-2 gap-3">
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <label htmlFor="m-pos-discount" className="text-xs font-bold text-neutral-500">
+          <label htmlFor="m-pos-discount" className="text-xs font-bold text-muted-foreground">
             {isAr ? 'الخصم' : 'Discount'}
           </label>
           <button
             type="button"
             onClick={onToggleDiscountType}
-            className="text-[11px] font-bold text-[#EA580C] dark:text-[#FB923C]"
+            className="text-[11px] font-bold text-primary dark:text-[#FB923C]"
           >
             {discountUnitLabel}
           </button>
@@ -835,7 +834,7 @@ function PosDiscountPaidGrid({
 
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <label htmlFor="m-pos-paid" className="text-xs font-bold text-neutral-500">
+          <label htmlFor="m-pos-paid" className="text-xs font-bold text-muted-foreground">
             {isAr ? 'المدفوع الآن' : 'Paid Now'}
           </label>
           {!walkIn && <button
@@ -843,7 +842,7 @@ function PosDiscountPaidGrid({
             onClick={() =>
               onCustomPaidChange(totals.amountPaid === 0 ? String(totals.netTotal) : '0')
             }
-            className="text-[11px] font-bold text-[#EA580C] dark:text-[#FB923C]"
+            className="text-[11px] font-bold text-primary dark:text-[#FB923C]"
           >
             {paidBtnLabel}
           </button>}
@@ -874,7 +873,7 @@ function PosTotalsSummary({
   return (
     <div className="p-4 rounded-2xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-800 space-y-2 text-xs">
       <div className="flex justify-between">
-        <span className="text-neutral-500">{isAr ? 'الإجمالي الفرعي' : 'Subtotal'}</span>
+        <span className="text-muted-foreground">{isAr ? 'الإجمالي الفرعي' : 'Subtotal'}</span>
         <span className="font-bold m3-num">{formatEgp(totals.subtotal, locale)}</span>
       </div>
       {totals.discountAmount > 0 && (
@@ -884,7 +883,7 @@ function PosTotalsSummary({
         </div>
       )}
       <div className="flex justify-between">
-        <span className="text-neutral-500">{isAr ? 'الرصيد السابق' : 'Previous Balance'}</span>
+        <span className="text-muted-foreground">{isAr ? 'الرصيد السابق' : 'Previous Balance'}</span>
         <span className="font-bold m3-num">{formatEgp(totals.previousBalance, locale)}</span>
       </div>
       <div className="flex justify-between pt-2 border-t border-neutral-200 dark:border-neutral-800">
@@ -895,7 +894,7 @@ function PosTotalsSummary({
           className={clsx(
             'font-extrabold m3-num',
             totals.currentBalance > 0
-              ? 'text-red-600 dark:text-red-400'
+              ? 'text-red-700 dark:text-red-400'
               : 'text-emerald-700 dark:text-emerald-400',
           )}
         >
@@ -976,7 +975,7 @@ function PosCheckoutSheet({
       subtitle={`${totals.itemCount} ${unitLabel} · ${formatEgp(totals.netTotal, locale)}`}
       footer={
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
+          <div className="flex items-center justify-between text-xs text-muted-foreground dark:text-neutral-400">
             <span>{isAr ? 'الإجمالي النهائي' : 'Net Total'}</span>
             <span className="text-base font-extrabold text-neutral-900 dark:text-neutral-50 m3-num">
               {formatEgp(totals.netTotal, locale)}
@@ -986,7 +985,7 @@ function PosCheckoutSheet({
             type="button"
             disabled={submitting || cart.length === 0}
             onClick={onConfirmSale}
-            className="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-colors disabled:opacity-60"
+            className="w-full h-12 rounded-2xl bg-brand hover:bg-brand-hover text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-colors disabled:opacity-60"
           >
             {submitting ? (
               <Loader2 size={18} className="animate-spin" />
@@ -1063,7 +1062,7 @@ function PosOrderSuccessSheet({
         <button
           type="button"
           onClick={onClose}
-          className="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm"
+          className="w-full h-12 rounded-2xl bg-brand hover:bg-brand-hover text-white font-bold text-sm"
         >
           {isAr ? 'بدء أوردر جديد' : 'Start New Order'}
         </button>
@@ -1078,7 +1077,7 @@ function PosOrderSuccessSheet({
             <p className="text-2xl font-extrabold text-neutral-900 dark:text-neutral-50 m3-num">
               {formatEgp(completedInvoice.totalAmount, locale)}
             </p>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+            <p className="text-xs text-muted-foreground dark:text-neutral-400 mt-1">
               {completedInvoice.customerName} · {completedInvoice.paymentMethod}
             </p>
           </div>
@@ -1114,7 +1113,7 @@ function PosOrderSuccessSheet({
 
           <Link
             href={`/m/invoices?open=${completedInvoice.id}` as any}
-            className="block text-xs font-bold text-[#EA580C] dark:text-[#FB923C] pt-1"
+            className="block text-xs font-bold text-primary dark:text-[#FB923C] pt-1"
           >
             {isAr ? 'عرض الفاتورة في سجل الفواتير' : 'View in Invoices History'}
           </Link>
@@ -1183,7 +1182,7 @@ function PosFilterBar({
         className={clsx(
           'min-h-[40px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors border',
           inStockOnly
-            ? 'bg-emerald-600 border-emerald-600 text-white'
+            ? 'bg-emerald-700 border-emerald-600 text-white'
             : 'bg-white dark:bg-[#181B21] border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300',
         )}
       >
@@ -1197,7 +1196,7 @@ function PosFilterBar({
         className={clsx(
           'min-h-[40px] px-4 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors',
           selectedCategory === 'ALL'
-            ? 'bg-[#EA580C] text-white'
+            ? 'bg-brand text-white'
             : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300',
         )}
       >
@@ -1212,7 +1211,7 @@ function PosFilterBar({
           className={clsx(
             'min-h-[40px] px-4 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors',
             selectedCategory === cat.id
-              ? 'bg-[#EA580C] text-white'
+              ? 'bg-brand text-white'
               : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300',
           )}
         >
@@ -1246,14 +1245,14 @@ function PosFloatingCartBar({
         type="button"
         onClick={onClearCart}
         aria-label={isAr ? 'تفريغ السلة' : 'Clear cart'}
-        className="min-h-[56px] min-w-[52px] rounded-2xl bg-white dark:bg-[#181B21] border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 shadow-md flex items-center justify-center active:scale-95 transition-transform shrink-0"
+        className="min-h-[56px] min-w-[52px] rounded-2xl bg-white dark:bg-[#181B21] border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-400 shadow-md flex items-center justify-center active:scale-95 transition-transform shrink-0"
       >
         <Trash2 size={18} />
       </button>
       <button
         type="button"
         onClick={onOpenCheckout}
-        className="flex-1 min-h-[56px] px-4 py-3 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white shadow-md flex items-center justify-between gap-3 active:scale-[0.99] transition-transform"
+        className="flex-1 min-h-[56px] px-4 py-3 rounded-2xl bg-brand hover:bg-brand-hover text-white shadow-md flex items-center justify-between gap-3 active:scale-[0.99] transition-transform"
       >
         <div className="flex items-center gap-3">
           <span className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center font-extrabold text-sm m3-num">
@@ -1362,7 +1361,7 @@ export default function MobilePosSalesPage() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchPosCatalog(false)
+    fetchPosCatalog(true)
       .then(([prods, cats]) => {
         if (cancelled) return;
         setProducts(prods);

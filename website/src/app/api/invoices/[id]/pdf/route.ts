@@ -136,7 +136,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
                 ['Grand Total', money(invoice.totalAmount)],
                 ['Amount Paid', money(invoice.amountPaid)],
                 ['Previous Balance', money(invoice.previousBalance)],
-                ['Balance Due at Issue', money(invoice.currentBalance)],
+                ['Invoice Due at Issue', money(Math.max(0, Number(invoice.totalAmount) - Number(invoice.amountPaid)))],
+                ['Customer Balance at Issue', money(invoice.currentBalance)],
             ];
             if (y + 16 * totals.length + 16 > bottom()) {
                 doc.addPage();

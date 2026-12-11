@@ -16,7 +16,6 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import clsx from 'clsx';
-import { getBuyerReport, getProductReport } from '@/app/actions/analytics';
 import { formatEgp, formatShortDate, sliceVisibleItems } from '@/lib/mobile-erp';
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import { printHtmlDocument } from '@/components/ui/PrintExport';
@@ -48,27 +47,26 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-async function fetchAnalyticsReports(
-  startDate: string,
-  endDate: string,
-  force: boolean,
-): Promise<[ProductStat[], BuyerStat[]]> {
-  const range = startDate && endDate ? { startDate, endDate } : {};
-  const prodKey = `analytics:products:${startDate}:${endDate}`;
-  const buyerKey = `analytics:buyers:${startDate}:${endDate}`;
+interface AnalyticsReports {
+  products: ProductStat[];
+  buyers: BuyerStat[];
+}
 
-  return Promise.all([
-    mobileCache.getOrFetch(
-      prodKey,
-      async () => (await getProductReport(range)) as ProductStat[],
-      { ttlMs: 30_000, tags: [MOBILE_CACHE_TAGS.ANALYTICS, MOBILE_CACHE_TAGS.INVOICES], force },
-    ),
-    mobileCache.getOrFetch(
-      buyerKey,
-      async () => (await getBuyerReport(range)) as BuyerStat[],
-      { ttlMs: 30_000, tags: [MOBILE_CACHE_TAGS.ANALYTICS, MOBILE_CACHE_TAGS.INVOICES], force },
-    ),
-  ]);
+const emptyReports: AnalyticsReports = { products: [], buyers: [] };
+
+function fetchAnalyticsReports(startDate: string, endDate: string) {
+  const range = startDate && endDate ? new URLSearchParams({ startDate, endDate }).toString() : '';
+  return mobileCache.getOrFetch<AnalyticsReports>(
+    `analytics:reports:${range}`,
+    async () => {
+      const response = await fetch(`/api/reports/analytics${range ? `?${range}` : ''}`, {
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (!response.ok) throw new Error('Analytics reports could not be loaded.');
+      return response.json();
+    },
+    { ttlMs: 30_000, tags: [MOBILE_CACHE_TAGS.ANALYTICS, MOBILE_CACHE_TAGS.INVOICES] },
+  );
 }
 
 function buildProductRowsHtml(products: ProductStat[], locale: string): string {
@@ -176,7 +174,7 @@ function AnalyticsDateFilters({
     <div className="p-3.5 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 space-y-2.5">
       <div className="grid grid-cols-2 gap-2.5">
         <div className="space-y-1">
-          <label htmlFor="an-start" className="text-[11px] font-bold text-neutral-500">
+          <label htmlFor="an-start" className="text-[11px] font-bold text-muted-foreground">
             {isAr ? 'من تاريخ' : 'From'}
           </label>
           <input
@@ -188,7 +186,7 @@ function AnalyticsDateFilters({
           />
         </div>
         <div className="space-y-1">
-          <label htmlFor="an-end" className="text-[11px] font-bold text-neutral-500">
+          <label htmlFor="an-end" className="text-[11px] font-bold text-muted-foreground">
             {isAr ? 'إلى تاريخ' : 'To'}
           </label>
           <input
@@ -238,7 +236,7 @@ function AnalyticsProductsList({
 
   if (products.length === 0) {
     return (
-      <div className="p-8 text-center text-sm text-neutral-500 bg-white dark:bg-[#181B21] rounded-2xl border border-neutral-200 dark:border-neutral-800">
+      <div className="p-8 text-center text-sm text-muted-foreground bg-white dark:bg-[#181B21] rounded-2xl border border-neutral-200 dark:border-neutral-800">
         {isAr ? 'لا توجد مبيعات في هذه الفترة.' : 'No product sales in this period.'}
       </div>
     );
@@ -247,10 +245,10 @@ function AnalyticsProductsList({
   return (
     <div className="space-y-2.5">
       <div className="p-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
-        <span className="text-xs font-bold text-neutral-500">
+        <span className="text-xs font-bold text-muted-foreground">
           {isAr ? 'صافي مبيعات الأصناف' : 'Net Product Revenue'}
         </span>
-        <span className="text-base font-extrabold text-[#EA580C] dark:text-[#FB923C] m3-num">
+        <span className="text-base font-extrabold text-primary dark:text-[#FB923C] m3-num">
           {formatEgp(totalProductRevenue, locale)}
         </span>
       </div>
@@ -267,7 +265,7 @@ function AnalyticsProductsList({
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-sm font-bold truncate">{p.name}</p>
-                <p className="text-xs text-neutral-500 mt-0.5 m3-mono">
+                <p className="text-xs text-muted-foreground mt-0.5 m3-mono">
                   {p.sku} · {p.quantitySold} {isAr ? 'وحدة' : 'units'} · {sharePct}%
                 </p>
               </div>
@@ -276,7 +274,7 @@ function AnalyticsProductsList({
               </span>
             </div>
             <div className="h-2 rounded-full bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
-              <div style={{ width: `${barWidth}%` }} className="h-full rounded-full bg-[#EA580C]" />
+              <div style={{ width: `${barWidth}%` }} className="h-full rounded-full bg-brand" />
             </div>
           </div>
         );
@@ -286,7 +284,7 @@ function AnalyticsProductsList({
         <button
           type="button"
           onClick={onLoadMore}
-          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-[#EA580C] dark:text-[#FB923C]"
+          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
         >
           {isAr
             ? `عرض المزيد (${visible.remainingCount} صنف متبقي)`
@@ -323,7 +321,7 @@ function BuyerHistoryCard({
       >
         <div className="min-w-0">
           <p className="text-sm font-bold truncate">{buyer.name}</p>
-          <p className="text-xs text-neutral-500 mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             {buyer.visitCount} {isAr ? 'فواتير' : 'orders'} ·{' '}
             {formatShortDate(buyer.lastVisit, locale)}
           </p>
@@ -333,12 +331,12 @@ function BuyerHistoryCard({
             <p className="text-sm font-extrabold m3-num">
               {formatEgp(buyer.totalSpent, locale)}
             </p>
-            <p className="text-[11px] text-neutral-500 m3-mono">{buyer.phone || '—'}</p>
+            <p className="text-[11px] text-muted-foreground m3-mono">{buyer.phone || '—'}</p>
           </div>
           {isOpen ? (
-            <ChevronUp size={16} className="text-neutral-400" />
+            <ChevronUp size={16} className="text-muted-foreground" />
           ) : (
-            <ChevronDown size={16} className="text-neutral-400" />
+            <ChevronDown size={16} className="text-muted-foreground" />
           )}
         </div>
       </button>
@@ -347,17 +345,17 @@ function BuyerHistoryCard({
         <div className="px-4 pb-4 pt-2 border-t border-neutral-100 dark:border-neutral-800 space-y-2.5 bg-neutral-50/70 dark:bg-[#0F1115]/50">
           {buyer.address && (
             <div className="flex items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-400">
-              <MapPin size={13} className="text-[#EA580C] shrink-0" />
+              <MapPin size={13} className="text-primary shrink-0" />
               <span>{buyer.address}</span>
             </div>
           )}
           <div className="space-y-1.5">
-            <p className="text-[11px] font-bold text-neutral-500 flex items-center gap-1">
+            <p className="text-[11px] font-bold text-muted-foreground flex items-center gap-1">
               <ShoppingBag size={12} />
               <span>{isAr ? 'سجل الأصناف المشتراة' : 'Purchased Items History'}</span>
             </p>
             {history.length === 0 ? (
-              <p className="text-xs text-neutral-400">
+              <p className="text-xs text-muted-foreground">
                 {isAr ? 'لا توجد تفاصيل أصناف.' : 'No itemized purchases recorded.'}
               </p>
             ) : (
@@ -368,7 +366,7 @@ function BuyerHistoryCard({
                     className="flex items-center justify-between text-xs py-1 px-2.5 rounded-lg bg-white dark:bg-[#181B21] border border-neutral-100 dark:border-neutral-800"
                   >
                     <span className="truncate font-medium">{item.name}</span>
-                    <span className="font-bold text-[#EA580C] m3-num shrink-0 ms-2">
+                    <span className="font-bold text-primary m3-num shrink-0 ms-2">
                       ×{item.quantity}
                     </span>
                   </div>
@@ -403,7 +401,7 @@ function AnalyticsBuyersList({
 
   if (buyers.length === 0) {
     return (
-      <div className="p-8 text-center text-sm text-neutral-500 bg-white dark:bg-[#181B21] rounded-2xl border border-neutral-200 dark:border-neutral-800">
+      <div className="p-8 text-center text-sm text-muted-foreground bg-white dark:bg-[#181B21] rounded-2xl border border-neutral-200 dark:border-neutral-800">
         {isAr ? 'لا توجد بيانات عملاء في هذه الفترة.' : 'No buyer activity in this period.'}
       </div>
     );
@@ -429,7 +427,7 @@ function AnalyticsBuyersList({
         <button
           type="button"
           onClick={onLoadMore}
-          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-[#EA580C] dark:text-[#FB923C]"
+          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
         >
           {isAr
             ? `عرض المزيد (${visible.remainingCount} عميل متبقي)`
@@ -437,13 +435,6 @@ function AnalyticsBuyersList({
         </button>
       )}
     </div>
-  );
-}
-
-function hasCachedAnalyticsRange(startDate: string, endDate: string): boolean {
-  return (
-    Boolean(mobileCache.peek(`analytics:products:${startDate}:${endDate}`)) &&
-    Boolean(mobileCache.peek(`analytics:buyers:${startDate}:${endDate}`))
   );
 }
 
@@ -478,7 +469,7 @@ function AnalyticsTabSwitch({
         className={clsx(
           'min-h-[44px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5',
           tab === 'products'
-            ? 'bg-white dark:bg-[#EA580C] text-neutral-900 dark:text-white shadow-xs'
+            ? 'bg-white dark:bg-brand text-neutral-900 dark:text-white shadow-xs'
             : 'text-neutral-600 dark:text-neutral-400',
         )}
       >
@@ -491,7 +482,7 @@ function AnalyticsTabSwitch({
         className={clsx(
           'min-h-[44px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5',
           tab === 'buyers'
-            ? 'bg-white dark:bg-[#EA580C] text-neutral-900 dark:text-white shadow-xs'
+            ? 'bg-white dark:bg-brand text-neutral-900 dark:text-white shadow-xs'
             : 'text-neutral-600 dark:text-neutral-400',
         )}
       >
@@ -511,50 +502,30 @@ export default function MobileAnalyticsPage() {
   const [endDate, setEndDate] = useState('');
   const queryKey = `${startDate}:${endDate}`;
 
-  const [products, setProducts] = useState<ProductStat[]>(
-    () => mobileCache.peek<ProductStat[]>('analytics:products::') ?? [],
-  );
-  const [buyers, setBuyers] = useState<BuyerStat[]>(
-    () => mobileCache.peek<BuyerStat[]>('analytics:buyers::') ?? [],
-  );
-  const [loadedKey, setLoadedKey] = useState<string>(() =>
-    hasCachedAnalyticsRange('', '') ? ':' : '',
-  );
-  const [refreshing, setRefreshing] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const loadKey = `${queryKey}:${attempt}`;
+  const [results, setResults] = useState<{ key: string; reports: AnalyticsReports | null }>();
   const [expandedBuyer, setExpandedBuyer] = useState<string | null>(null);
   const [visibleProductsCount, setVisibleProductsCount] = useState(40);
   const [visibleBuyersCount, setVisibleBuyersCount] = useState(40);
 
   useEffect(() => {
     let cancelled = false;
-    fetchAnalyticsReports(startDate, endDate, false)
-      .then(([prodRep, buyerRep]) => {
-        if (cancelled) return;
-        setProducts(prodRep);
-        setBuyers(buyerRep);
-        setLoadedKey(queryKey);
-      })
-      .catch(() => {
-        if (!cancelled) setLoadedKey(queryKey);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [startDate, endDate, queryKey]);
+    fetchAnalyticsReports(startDate, endDate).then(
+      (reports) => { if (!cancelled) setResults({ key: loadKey, reports }); },
+      () => { if (!cancelled) setResults({ key: loadKey, reports: null }); },
+    );
+    return () => { cancelled = true; };
+  }, [startDate, endDate, loadKey]);
 
-  const loading = loadedKey !== queryKey && !hasCachedAnalyticsRange(startDate, endDate);
+  const loading = results?.key !== loadKey;
+  const loadFailed = !loading && results.reports === null;
+  const { products, buyers } = (!loading && results.reports) || emptyReports;
 
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    try {
-      const [prodRep, buyerRep] = await fetchAnalyticsReports(startDate, endDate, true);
-      setProducts(prodRep);
-      setBuyers(buyerRep);
-      setLoadedKey(queryKey);
-    } finally {
-      setRefreshing(false);
-    }
-  };
+  function handleRefresh() {
+    mobileCache.invalidateTags([MOBILE_CACHE_TAGS.ANALYTICS]);
+    setAttempt((count) => count + 1);
+  }
 
   const maxRevenue = useMemo(
     () => Math.max(1, ...products.map((p) => Math.max(0, p.revenue))),
@@ -586,23 +557,25 @@ export default function MobileAnalyticsPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-xs font-bold text-neutral-500">{summaryText}</div>
+        <div className="text-xs font-bold text-muted-foreground">{summaryText}</div>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={handlePrintReport}
+            disabled={loading || loadFailed}
             className="min-h-[40px] px-3 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold flex items-center gap-1.5"
           >
-            <Printer size={14} className="text-[#EA580C]" />
+            <Printer size={14} className="text-primary" />
             <span>{isAr ? 'طباعة التقرير' : 'Print'}</span>
           </button>
           <button
             type="button"
-            onClick={() => void handleRefresh()}
+            onClick={handleRefresh}
+            disabled={loading}
             aria-label={isAr ? 'تحديث التحليلات' : 'Refresh analytics'}
             className="w-10 h-10 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center"
           >
-            <RefreshCw size={15} className={clsx(refreshing && 'animate-spin text-[#EA580C]')} />
+            <RefreshCw size={15} className={clsx(loading && 'animate-spin text-primary')} />
           </button>
         </div>
       </div>
@@ -623,7 +596,14 @@ export default function MobileAnalyticsPage() {
 
       {loading ? (
         <div className="py-12 flex justify-center">
-          <Loader2 size={24} className="animate-spin text-[#EA580C]" />
+          <Loader2 size={24} className="animate-spin text-primary" />
+        </div>
+      ) : loadFailed ? (
+        <div className="rounded-2xl border border-neutral-300 bg-white p-4 dark:border-neutral-700 dark:bg-[#181B21]">
+          <p role="alert">{isAr ? 'تعذر تحميل التحليلات.' : 'Analytics could not be loaded.'}</p>
+          <button type="button" onClick={handleRefresh} className="mt-2 min-h-11 font-semibold underline">
+            {isAr ? 'إعادة المحاولة' : 'Try again'}
+          </button>
         </div>
       ) : tab === 'products' ? (
         <AnalyticsProductsList
@@ -647,8 +627,8 @@ export default function MobileAnalyticsPage() {
         />
       )}
 
-      {!loading && (
-        <p className="text-center text-[11px] text-neutral-400 flex items-center justify-center gap-1.5">
+      {!loading && !loadFailed && (
+        <p className="text-center text-[11px] text-muted-foreground flex items-center justify-center gap-1.5">
           <BarChart3 size={13} />
           <span>{isAr ? 'الأرقام صافية بعد خصم المرتجعات' : 'Figures reflect net sales after refunds'}</span>
         </p>

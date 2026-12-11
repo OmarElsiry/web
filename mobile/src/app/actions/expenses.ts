@@ -2,6 +2,7 @@
 'use server';
 
 import getPrisma from '@/lib/prisma';
+import { parseDatabaseDate } from '@/lib/cairo-report-date';
 import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
 import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from './auth';
@@ -73,7 +74,7 @@ export async function getExpenses(startDate?: string, endDate?: string) {
             const mapped = expenses.map(e => ({
                 ...e,
                 amount: Number(e.amount),
-                date: e.date.toISOString(),
+                date: parseDatabaseDate(e.date).toISOString(),
                 userName: e.user.name || e.user.username
             }));
 
@@ -125,7 +126,7 @@ export async function getSalaryReport(startDate: string, endDate: string) {
         const emp = employeeMap.get(s.userId)!;
         const amount = Number(s.amount);
         emp.total += amount;
-        emp.entries.push({ date: s.date.toISOString(), amount, description: s.description });
+        emp.entries.push({ date: parseDatabaseDate(s.date).toISOString(), amount, description: s.description });
     });
 
     return {

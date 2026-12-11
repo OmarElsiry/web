@@ -650,7 +650,7 @@ export default function SalesPage() {
             )}
 
             {notice && (
-                <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[200] p-4 bg-green-600 border border-green-500/20 rounded-2xl text-white text-sm font-bold flex items-center gap-3 zone-fade-in shadow-md print-hidden">
+                <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[200] p-4 bg-green-700 border border-green-500/20 rounded-2xl text-white text-sm font-bold flex items-center gap-3 zone-fade-in shadow-md print-hidden">
                     <Check size={20} className="shrink-0" />
                     {notice}
                 </div>
@@ -695,13 +695,13 @@ export default function SalesPage() {
                             <h3 className="text-xs font-bold text-muted-foreground">بيانات الفاتورة</h3>
                             <div>
                                 <label className="block text-xs font-medium text-muted-foreground mb-1">الرقم المرجعي</label>
-                                <input type="text" value={sequenceId} onChange={e => setSequenceId(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
+                                <input type="text" aria-label="الرقم المرجعي" value={sequenceId} onChange={e => setSequenceId(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
                             </div>
                             <div className="flex gap-2 items-center">
                                 <input type="checkbox" checked={showWarehouse} onChange={(e) => setShowWarehouse(e.target.checked)} className="rounded border-border accent-primary w-4 h-4" title="عرض" />
                                 <div className="flex-1">
                                     <label className="block text-xs font-medium text-muted-foreground mb-1">المخزن / المستودع</label>
-                                    <input type="text" list="warehouse-history" value={warehouseName} onChange={e => setWarehouseName(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
+                                    <input type="text" list="warehouse-history" aria-label="المخزن / المستودع" value={warehouseName} onChange={e => setWarehouseName(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
                                 </div>
                             </div>
                         </div>
@@ -711,35 +711,35 @@ export default function SalesPage() {
                             <div className="flex gap-2">
                                 <div className="flex-1">
                                     <label className="block text-xs font-medium text-muted-foreground mb-1">اسم العميل</label>
-                                    <input type="text" value={customerName} onChange={handleCustomerNameChange} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
+                                    <input type="text" aria-label="اسم العميل" value={customerName} onChange={handleCustomerNameChange} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
                                 </div>
                             </div>
                             <div className="flex gap-2 items-center">
                                 <input type="checkbox" checked={showCustomerCode} onChange={(e) => setShowCustomerCode(e.target.checked)} className="rounded border-border accent-primary w-4 h-4" title="عرض" />
                                 <div className="flex-1">
                                     <label className="block text-xs font-medium text-muted-foreground mb-1">كود العميل</label>
-                                    <input type="text" value={customerCode} onChange={e => setCustomerCode(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
+                                    <input type="text" aria-label="كود العميل" value={customerCode} onChange={e => setCustomerCode(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
                                 </div>
                             </div>
                             <div className="flex gap-2 items-center mb-2">
                                 <input type="checkbox" checked={showCity} onChange={(e) => setShowCity(e.target.checked)} className="rounded border-border accent-primary w-4 h-4 shrink-0" title="عرض" />
                                 <div className="flex-1 min-w-0">
                                     <label className="block text-xs font-medium text-muted-foreground mb-1 truncate">المدينة</label>
-                                    <input type="text" list="city-history" value={city} onChange={e => setCity(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
+                                    <input type="text" list="city-history" aria-label="المدينة" value={city} onChange={e => setCity(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
                                 </div>
                             </div>
                             <div className="flex gap-2 items-center">
                                 <input type="checkbox" checked={showAddress} onChange={(e) => setShowAddress(e.target.checked)} className="rounded border-border accent-primary w-4 h-4" title="عرض" />
                                 <div className="flex-1">
                                     <label className="block text-xs font-medium text-muted-foreground mb-1">العنوان</label>
-                                    <input type="text" list="address-history" value={address} onChange={e => setAddress(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
+                                    <input type="text" list="address-history" aria-label="العنوان" value={address} onChange={e => setAddress(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
                                 </div>
                             </div>
                             <div className="flex gap-2 items-center">
                                 <input type="checkbox" checked={showPhone1} onChange={(e) => setShowPhone1(e.target.checked)} className="rounded border-border accent-primary w-4 h-4 shrink-0" title="عرض" />
                                 <div className="flex-1 min-w-0">
                                     <label className="block text-xs font-medium text-muted-foreground mb-1 truncate">الهاتف</label>
-                                    <input type="text" value={phone1} onChange={e => setPhone1(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
+                                    <input type="text" aria-label="الهاتف" value={phone1} onChange={e => setPhone1(e.target.value)} className="w-full text-sm p-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-foreground" />
                                 </div>
                             </div>
                         </div>
@@ -747,7 +747,6 @@ export default function SalesPage() {
                         <div className="border-t border-border pt-4 space-y-2">
                             <h3 className="text-xs font-bold text-muted-foreground">المندوب / البائع</h3>
                             <div
-                                aria-readonly="true"
                                 className="w-full px-3 py-2.5 rounded-xl bg-secondary/70 border border-border flex items-center justify-between gap-2 select-none"
                             >
                                 <span className="text-sm font-bold text-foreground truncate">
@@ -821,7 +820,7 @@ export default function SalesPage() {
                             {showWarehouse && (
                                 <div className="@[640px]:mt-2 flex items-center gap-1 min-w-0">
                                     <span className="bg-gray-100 text-gray-800 px-2 py-1 rounded font-bold text-[11px] @[480px]:text-xs border border-gray-200 flex items-center gap-1 min-w-0">
-                                        المستودع: <input value={warehouseName} onChange={e => setWarehouseName(e.target.value)} className="bg-transparent outline-none w-20 @[480px]:w-24 min-w-0" />
+                                        المستودع: <input aria-label="المخزن / المستودع" value={warehouseName} onChange={e => setWarehouseName(e.target.value)} className="bg-transparent outline-none w-20 @[480px]:w-24 min-w-0" />
                                     </span>
                                 </div>
                             )}
@@ -841,7 +840,7 @@ export default function SalesPage() {
                                 <tbody>
                                     <tr>
                                         <td className="border border-gray-300 px-2 @[640px]:px-3 py-1 bg-gray-100 text-gray-700 font-bold whitespace-nowrap">الرقم</td>
-                                        <td className="border border-gray-300 px-2 @[640px]:px-3 py-1 text-center font-bold text-xs @[640px]:text-base"><input value={sequenceId} onChange={e => setSequenceId(e.target.value)} className="bg-transparent outline-none w-14 text-center" /></td>
+                                        <td className="border border-gray-300 px-2 @[640px]:px-3 py-1 text-center font-bold text-xs @[640px]:text-base"><input aria-label="الرقم المرجعي" value={sequenceId} onChange={e => setSequenceId(e.target.value)} className="bg-transparent outline-none w-14 text-center" /></td>
                                     </tr>
                                     <tr>
                                         <td className="border border-gray-300 px-2 @[640px]:px-3 py-1 bg-gray-100 text-gray-700 font-bold whitespace-nowrap">التاريخ</td>
@@ -864,7 +863,7 @@ export default function SalesPage() {
                             <span>بيانات العميل</span>
                             {showCustomerCode && (
                                 <div className="text-xs font-mono bg-white px-2 py-0.5 rounded border border-gray-200 flex items-center gap-1">
-                                    كود: <input value={customerCode} onChange={e => setCustomerCode(e.target.value)} className="bg-transparent outline-none w-16 @[480px]:w-20" />
+                                    كود: <input aria-label="كود العميل" value={customerCode} onChange={e => setCustomerCode(e.target.value)} className="bg-transparent outline-none w-16 @[480px]:w-20" />
                                 </div>
                             )}
                         </div>
@@ -873,7 +872,8 @@ export default function SalesPage() {
                                 <div className="col-span-12 @[540px]:col-span-6 flex items-center gap-2 min-w-0 relative" data-print-col-6>
                                     <span className="font-bold text-gray-600 shrink-0">اسم العميل:</span>
                                     <input 
-                                        value={customerName} 
+                                        aria-label="اسم العميل"
+                                        value={customerName}
                                         onChange={handleCustomerNameChange} 
                                         onFocus={() => setShowCustomerSuggestions(true)}
                                         className="font-bold text-gray-900 border-b border-gray-300 flex-1 min-w-0 w-full pb-1 bg-transparent outline-none placeholder:font-normal placeholder:text-gray-400" 
@@ -885,9 +885,9 @@ export default function SalesPage() {
                                                 <button key={cust.id} onClick={() => selectCustomer(cust)} className="w-full text-right p-2 border-b hover:bg-gray-50 flex justify-between items-center cv-row">
                                                     <div>
                                                         <div className="font-bold text-sm">{cust.name}</div>
-                                                        <div className="text-xs text-gray-500">{cust.phone}</div>
+                                                        <div className="text-xs text-gray-600">{cust.phone}</div>
                                                     </div>
-                                                    <div className="text-xs font-bold text-blue-600" dir="ltr">{Number(cust.balance || 0).toLocaleString('ar-EG')} رصيد</div>
+                                                    <div className="text-xs font-bold text-blue-700" dir="ltr">{Number(cust.balance || 0).toLocaleString('ar-EG')} رصيد</div>
                                                 </button>
                                             ))}
                                         </div>
@@ -896,26 +896,26 @@ export default function SalesPage() {
                                 {showCity && (
                                     <div className="col-span-12 @[540px]:col-span-6 flex items-center gap-2 min-w-0" data-print-col-6>
                                         <span className="font-bold text-gray-600 shrink-0">المدينة:</span>
-                                        <input value={city} onChange={e => setCity(e.target.value)} className="font-bold text-gray-900 border-b border-gray-300 flex-1 min-w-0 w-full pb-1 bg-transparent outline-none" />
+                                        <input aria-label="المدينة" value={city} onChange={e => setCity(e.target.value)} className="font-bold text-gray-900 border-b border-gray-300 flex-1 min-w-0 w-full pb-1 bg-transparent outline-none" />
                                     </div>
                                 )}
 
                                 {showAddress && (
                                     <div className="col-span-12 @[540px]:col-span-6 flex items-center gap-2 min-w-0" data-print-col-6>
                                         <span className="font-bold text-gray-600 shrink-0">العنوان:</span>
-                                        <input value={address} onChange={e => setAddress(e.target.value)} className="font-bold text-gray-900 border-b border-gray-300 flex-1 min-w-0 w-full pb-1 bg-transparent outline-none" />
+                                        <input aria-label="العنوان" value={address} onChange={e => setAddress(e.target.value)} className="font-bold text-gray-900 border-b border-gray-300 flex-1 min-w-0 w-full pb-1 bg-transparent outline-none" />
                                     </div>
                                 )}
                                 {showPhone1 && (
                                     <div className="col-span-12 @[540px]:col-span-6 flex items-center gap-2 min-w-0" data-print-col-6>
                                         <span className="font-bold text-gray-600 shrink-0">هاتف 1:</span>
-                                        <input value={phone1} onChange={e => setPhone1(e.target.value)} className="font-bold text-gray-900 border-b border-gray-300 flex-1 min-w-0 w-full pb-1 bg-transparent outline-none" />
+                                        <input aria-label="الهاتف" value={phone1} onChange={e => setPhone1(e.target.value)} className="font-bold text-gray-900 border-b border-gray-300 flex-1 min-w-0 w-full pb-1 bg-transparent outline-none" />
                                     </div>
                                 )}
                                 {showPhone2 && (
                                     <div className="col-span-12 @[540px]:col-span-6 flex items-center gap-2 min-w-0" data-print-col-6>
                                         <span className="font-bold text-gray-600 shrink-0">هاتف 2:</span>
-                                        <input value={phone2} onChange={e => setPhone2(e.target.value)} className="font-bold text-gray-900 border-b border-gray-300 flex-1 min-w-0 w-full pb-1 bg-transparent outline-none" />
+                                        <input aria-label="هاتف 2" value={phone2} onChange={e => setPhone2(e.target.value)} className="font-bold text-gray-900 border-b border-gray-300 flex-1 min-w-0 w-full pb-1 bg-transparent outline-none" />
                                     </div>
                                 )}
                             </div>
@@ -942,20 +942,20 @@ export default function SalesPage() {
                                     const rowTotal = item.priceOverride * item.quantity - (Number(item.discountValue) || 0);
                                     return (
                                         <tr key={item.id} className="border-b border-gray-300 even:bg-gray-50/50 group relative">
-                                            <td className="border-l border-gray-300 py-2 text-center text-gray-500 font-medium relative">
+                                            <td className="border-l border-gray-300 py-2 text-center text-gray-600 font-medium relative">
                                                 {idx + 1}
-                                                <button onClick={() => removeFromCart(item.id)} className="absolute -right-3 top-1/2 -translate-y-1/2 text-red-500 opacity-0 group-hover:opacity-100 print-hidden bg-white rounded-full p-0.5 shadow-sm border border-red-200 transition-opacity"><X size={14}/></button>
+                                                <button aria-label={`حذف ${item.nameOverride}`} onClick={() => removeFromCart(item.id)} className="absolute -right-3 top-1/2 -translate-y-1/2 text-red-500 opacity-0 group-hover:opacity-100 print-hidden bg-white rounded-full p-0.5 shadow-sm border border-red-200 transition-opacity"><X size={14}/></button>
                                             </td>
-                                            {showItemCode && <td className="border-l border-gray-300 py-2 px-1 text-center font-mono text-gray-600"><input value={item.codeOverride} onChange={(e) => updateItem(item.id, {codeOverride: e.target.value})} className="w-full bg-transparent outline-none text-center" /></td>}
-                                            <td className="border-l border-gray-300 py-2 px-3 font-bold text-gray-900 text-right"><input value={item.nameOverride} onChange={(e) => updateItem(item.id, {nameOverride: e.target.value})} className="w-full bg-transparent outline-none" /></td>
-                                            {showUnit && <td className="border-l border-gray-300 py-2 text-center text-gray-600"><input value={item.unitOverride} onChange={(e) => updateItem(item.id, {unitOverride: e.target.value})} className="w-full bg-transparent outline-none text-center" /></td>}
-                                            <td className="border-l border-gray-300 py-2 text-center font-bold"><input type="number" value={item.quantity || ''} onChange={(e) => updateItem(item.id, {quantity: Number(e.target.value)})} className="w-full bg-transparent outline-none text-center print-hide-spinners font-bold text-black" /></td>
-                                            <td className="border-l border-gray-300 py-2 text-center font-medium"><input type="number" value={item.priceOverride || ''} onChange={(e) => updateItem(item.id, {priceOverride: Number(e.target.value)})} className="w-full bg-transparent outline-none text-center print-hide-spinners" /></td>
+                                            {showItemCode && <td className="border-l border-gray-300 py-2 px-1 text-center font-mono text-gray-600"><input aria-label={`كود الصنف ${item.nameOverride}`} value={item.codeOverride} onChange={(e) => updateItem(item.id, {codeOverride: e.target.value})} className="w-full bg-transparent outline-none text-center" /></td>}
+                                            <td className="border-l border-gray-300 py-2 px-3 font-bold text-gray-900 text-right"><input aria-label={`اسم الصنف ${item.nameOverride}`} value={item.nameOverride} onChange={(e) => updateItem(item.id, {nameOverride: e.target.value})} className="w-full bg-transparent outline-none" /></td>
+                                            {showUnit && <td className="border-l border-gray-300 py-2 text-center text-gray-600"><input aria-label={`وحدة الصنف ${item.nameOverride}`} value={item.unitOverride} onChange={(e) => updateItem(item.id, {unitOverride: e.target.value})} className="w-full bg-transparent outline-none text-center" /></td>}
+                                            <td className="border-l border-gray-300 py-2 text-center font-bold"><input type="number" aria-label={`كمية الصنف ${item.nameOverride}`} value={item.quantity || ''} onChange={(e) => updateItem(item.id, {quantity: Number(e.target.value)})} className="w-full bg-transparent outline-none text-center print-hide-spinners font-bold text-black" /></td>
+                                            <td className="border-l border-gray-300 py-2 text-center font-medium"><input type="number" aria-label={`سعر الصنف ${item.nameOverride}`} value={item.priceOverride || ''} onChange={(e) => updateItem(item.id, {priceOverride: Number(e.target.value)})} className="w-full bg-transparent outline-none text-center print-hide-spinners" /></td>
                                             {(showDiscountPercent || showDiscountValue) && (
                                                 <td className="border-l border-gray-300 p-1">
                                                     <div className="flex flex-col gap-1 justify-center items-center h-full">
                                                         {showDiscountPercent && <input type="number" value={item.discountPercent} onChange={(e) => updateItem(item.id, {discountPercent: e.target.value === '' ? '' : Number(e.target.value)})} className={clsx("w-full bg-transparent outline-none text-center print-hide-spinners text-xs font-medium text-blue-700", showDiscountValue && "border-b border-dashed border-gray-200 pb-1")} placeholder="نسبة %" title="نسبة الخصم" />}
-                                                        {showDiscountValue && <input type="number" value={item.discountValue} onChange={(e) => updateItem(item.id, {discountValue: e.target.value === '' ? '' : Number(e.target.value)})} className="w-full bg-transparent outline-none text-center print-hide-spinners text-xs font-medium text-red-600" placeholder="قيمة" title="قيمة الخصم" />}
+                                                        {showDiscountValue && <input type="number" value={item.discountValue} onChange={(e) => updateItem(item.id, {discountValue: e.target.value === '' ? '' : Number(e.target.value)})} className="w-full bg-transparent outline-none text-center print-hide-spinners text-xs font-medium text-red-700" placeholder="قيمة" title="قيمة الخصم" />}
                                                     </div>
                                                 </td>
                                             )}
@@ -986,13 +986,13 @@ export default function SalesPage() {
                                                     <button key={p.id} onClick={() => addToCart(p)} className="w-full text-right p-3 border-b hover:bg-gray-50 flex justify-between items-center group cv-row">
                                                         <div>
                                                             <div className="font-bold group-hover:text-blue-600 transition-colors">{p.name}</div>
-                                                            <div className="text-xs text-gray-500 mt-0.5">{p.sku} <span className="mx-1">•</span> متوفر: <span className="font-bold text-gray-800">{p.stock}</span></div>
+                                                            <div className="text-xs text-gray-600 mt-0.5">{p.sku} <span className="mx-1">•</span> متوفر: <span className="font-bold text-gray-800">{p.stock}</span></div>
                                                         </div>
-                                                        <div className="font-black text-blue-600">{p.baseSellingPrice}</div>
+                                                        <div className="font-black text-blue-700">{p.baseSellingPrice}</div>
                                                     </button>
                                                 ))}
                                                 {filteredProducts.length === 0 && (
-                                                    <div className="p-4 text-center text-gray-500 text-sm">لا توجد نتائج مطابقة</div>
+                                                    <div className="p-4 text-center text-gray-600 text-sm">لا توجد نتائج مطابقة</div>
                                                 )}
                                             </div>
                                         )}
@@ -1027,7 +1027,7 @@ export default function SalesPage() {
                             </div>
 
                             <div className="border border-gray-800 p-2.5 @[440px]:p-3 text-center rounded bg-white relative">
-                                <span className="absolute -top-2.5 right-3 bg-white px-1.5 text-[11px] font-bold text-gray-500">المبلغ بالحروف</span>
+                                <span className="absolute -top-2.5 right-3 bg-white px-1.5 text-[11px] font-bold text-gray-600">المبلغ بالحروف</span>
                                 <p className="font-bold text-gray-900 text-xs @[440px]:text-sm @[640px]:text-base leading-relaxed">
                                     فقط وقدره ( {tafqeet(invoiceTotal)} ) لا غير.
                                 </p>
@@ -1044,7 +1044,7 @@ export default function SalesPage() {
                                 <div className="p-2 font-black text-center text-gray-700">
                                     <input 
                                         type="number" 
-                                        value={savedTotals?.previousBalance ?? previousBalance}
+                                        aria-label="الرصيد السابق" value={savedTotals?.previousBalance ?? previousBalance}
                                         readOnly
                                         className="w-full bg-transparent outline-none text-center print-hide-spinners" 
                                     />
@@ -1056,23 +1056,23 @@ export default function SalesPage() {
                                 <div className="bg-gray-100 p-1.5 font-bold text-gray-700 border-t border-gray-200 flex flex-col justify-center relative group cursor-pointer print:cursor-default">
                                     <span>المدفوع</span>
                                     <select 
-                                        value={checkoutMethod}
+                                        aria-label="طريقة الدفع" value={checkoutMethod}
                                         onChange={e => {
                                             const m = e.target.value as PaymentMethodType;
                                             setPaymentMethod(m);
                                             setAmountPaid('');
                                         }}
-                                        className="text-[10px] bg-transparent text-gray-500 font-normal outline-none print-appearance-none text-right cursor-pointer"
+                                        className="text-[10px] bg-transparent text-gray-600 font-normal outline-none print-appearance-none text-right cursor-pointer"
                                     >
                                         <option value="CASH">نقداً</option>
                                         <option value="CREDIT" disabled={walkIn}>آجل</option>
                                         <option value="INSTAPAY">انستا باي</option>
                                     </select>
                                 </div>
-                                <div className="p-1 border-t border-gray-200 text-green-600 flex items-center justify-center group bg-green-50/30 hover:bg-green-50 transition-colors relative">
+                                <div className="p-1 border-t border-gray-200 text-green-800 flex items-center justify-center group bg-green-50/30 hover:bg-green-50 transition-colors relative">
                                     <input 
                                         type="number" 
-                                        value={savedTotals?.amountPaid ?? (walkIn ? invoiceTotal : amountPaid)}
+                                        aria-label="المدفوع" value={savedTotals?.amountPaid ?? (walkIn ? invoiceTotal : amountPaid)}
                                         readOnly={walkIn || !!savedTotals}
                                         onChange={e => setAmountPaid(e.target.value === '' ? '' : Number(e.target.value))}
                                         placeholder={checkoutMethod === 'CREDIT' ? "0.00" : invoiceTotal.toFixed(2)}
@@ -1081,7 +1081,7 @@ export default function SalesPage() {
                                 </div>
 
                                 <div className="bg-gray-200 p-2 font-black text-gray-900 border-t border-gray-300 flex items-center">الرصيد المتبقي</div>
-                                <div className="p-2 font-black text-center text-lg @[440px]:text-xl border-t border-gray-300 bg-gray-50 text-red-600 flex items-center justify-center">
+                                <div className="p-2 font-black text-center text-lg @[440px]:text-xl border-t border-gray-300 bg-gray-50 text-red-700 flex items-center justify-center">
                                     {currentBalance.toLocaleString('ar-EG', { maximumFractionDigits: 2 })}
                                 </div>
                             </div>
@@ -1121,7 +1121,7 @@ export default function SalesPage() {
                         </div>
                         <div className="text-center">
                             <h2 className="text-3xl font-black tracking-tight mb-1">تم إصدار الفاتورة</h2>
-                            <p className="text-gray-500 font-medium">جاري تجهيز الطباعة...</p>
+                            <p className="text-gray-600 font-medium">جاري تجهيز الطباعة...</p>
                         </div>
                     </div>
                 </div>

@@ -211,7 +211,7 @@ function CustomerCard({
           <p className="text-sm font-bold text-neutral-900 dark:text-neutral-50 truncate">
             {customer.name}
           </p>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 flex items-center gap-2 flex-wrap">
+          <p className="text-xs text-muted-foreground dark:text-neutral-400 mt-0.5 flex items-center gap-2 flex-wrap">
             {customer.phone && (
               <span className="inline-flex items-center gap-1 m3-mono">
                 <Phone size={12} />
@@ -239,7 +239,7 @@ function CustomerCard({
             type="button"
             onClick={() => onDelete(customer)}
             aria-label={`Delete ${customer.name}`}
-            className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center"
+            className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 flex items-center justify-center"
           >
             <Trash2 size={15} />
           </button>
@@ -250,7 +250,7 @@ function CustomerCard({
         <button
           type="button"
           onClick={() => onOpenProfile(customer.id)}
-          className="font-bold text-[#EA580C] dark:text-[#FB923C] inline-flex items-center gap-1"
+          className="font-bold text-primary dark:text-[#FB923C] inline-flex items-center gap-1"
         >
           <span>{isAr ? 'كشف الحساب والفواتير' : 'Account & Invoices'}</span>
           <ArrowIcon size={14} />
@@ -258,7 +258,7 @@ function CustomerCard({
         <span
           className={clsx(
             'font-extrabold m3-num',
-            bal > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400',
+            bal > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400',
           )}
         >
           {formatEgp(bal, locale)}
@@ -332,7 +332,7 @@ function CustomersAllTab({
         <button
           type="button"
           onClick={onOpenCreate}
-          className="flex-1 min-h-[44px] px-4 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold flex items-center justify-center gap-1.5"
+          className="flex-1 min-h-[44px] px-4 rounded-2xl bg-brand hover:bg-brand-hover text-white text-xs font-bold flex items-center justify-center gap-1.5"
         >
           <UserPlus size={16} />
           <span>{isAr ? 'إضافة عميل جديد' : 'Add Customer'}</span>
@@ -370,7 +370,7 @@ function CustomersAllTab({
             <button
               type="button"
               onClick={onLoadMore}
-              className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-[#EA580C] dark:text-[#FB923C]"
+              className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
             >
               {isAr
                 ? `عرض المزيد (${visible.remainingCount} عميل متبقي)`
@@ -410,10 +410,10 @@ function CustomerDebtsTab({
       <div className="p-5 rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-muted-foreground">
               {isAr ? 'إجمالي مديونيات العملاء' : 'Total Client Debts'}
             </p>
-            <p className="text-2xl font-extrabold text-red-600 dark:text-red-400 m3-num mt-1">
+            <p className="text-2xl font-extrabold text-red-700 dark:text-red-400 m3-num mt-1">
               {formatEgp(totalDebt, locale)}
             </p>
           </div>
@@ -438,9 +438,9 @@ function CustomerDebtsTab({
           >
             <div>
               <p className="text-sm font-bold">{d.name}</p>
-              <p className="text-xs text-neutral-500 m3-mono">{d.phone || '—'}</p>
+              <p className="text-xs text-muted-foreground m3-mono">{d.phone || '—'}</p>
             </div>
-            <span className="text-sm font-extrabold text-red-600 dark:text-red-400 m3-num">
+            <span className="text-sm font-extrabold text-red-700 dark:text-red-400 m3-num">
               {formatEgp(d.balance, locale)}
             </span>
           </button>
@@ -449,7 +449,7 @@ function CustomerDebtsTab({
           <button
             type="button"
             onClick={onLoadMore}
-            className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-[#EA580C] dark:text-[#FB923C]"
+            className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
           >
             {isAr
               ? `عرض المزيد (${visible.remainingCount} عميل متبقي)`
@@ -506,7 +506,7 @@ function CustomerFormSheet({
           type="button"
           disabled={saving}
           onClick={onSave}
-          className="w-full h-12 rounded-2xl bg-[#EA580C] text-white font-bold text-sm flex items-center justify-center"
+          className="w-full h-12 rounded-2xl bg-brand text-white font-bold text-sm flex items-center justify-center"
         >
           {saving ? <Loader2 size={18} className="animate-spin" /> : isAr ? 'حفظ' : 'Save'}
         </button>
@@ -514,7 +514,7 @@ function CustomerFormSheet({
     >
       <div className="space-y-3.5">
         <div className="space-y-1">
-          <label htmlFor="cust-name" className="text-xs font-bold text-neutral-500">
+          <label htmlFor="cust-name" className="text-xs font-bold text-muted-foreground">
             {isAr ? 'الاسم' : 'Name'}
           </label>
           <input
@@ -527,7 +527,7 @@ function CustomerFormSheet({
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           <div className="space-y-1">
-            <label htmlFor="cust-phone" className="text-xs font-bold text-neutral-500">
+            <label htmlFor="cust-phone" className="text-xs font-bold text-muted-foreground">
               {isAr ? 'الهاتف' : 'Phone'}
             </label>
             <input
@@ -540,7 +540,7 @@ function CustomerFormSheet({
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="cust-gov" className="text-xs font-bold text-neutral-500">
+            <label htmlFor="cust-gov" className="text-xs font-bold text-muted-foreground">
               {isAr ? 'المحافظة' : 'Governorate'}
             </label>
             <input
@@ -554,7 +554,7 @@ function CustomerFormSheet({
           </div>
         </div>
         <div className="space-y-1">
-          <label htmlFor="cust-addr" className="text-xs font-bold text-neutral-500">
+          <label htmlFor="cust-addr" className="text-xs font-bold text-muted-foreground">
             {isAr ? 'العنوان' : 'Address'}
           </label>
           <input
@@ -598,7 +598,7 @@ function CustomerBulkCsvSheet({
             type="button"
             disabled={uploadingBulk}
             onClick={onUpload}
-            className="w-full h-12 rounded-2xl bg-[#EA580C] text-white font-bold text-sm flex items-center justify-center gap-2"
+            className="w-full h-12 rounded-2xl bg-brand text-white font-bold text-sm flex items-center justify-center gap-2"
           >
             {uploadingBulk ? (
               <Loader2 size={18} className="animate-spin" />
@@ -614,13 +614,13 @@ function CustomerBulkCsvSheet({
       <div className="space-y-4">
         {!parsedRows ? (
           <div className="p-6 rounded-2xl border-2 border-dashed border-neutral-300 dark:border-neutral-700 text-center space-y-3">
-            <Upload size={28} className="mx-auto text-neutral-400" />
-            <p className="text-xs text-neutral-500">
+            <Upload size={28} className="mx-auto text-muted-foreground" />
+            <p className="text-xs text-muted-foreground">
               {isAr
                 ? 'اختر ملف CSV يحتوي على الأعمدة: name, phone, address, governorate, balance'
                 : 'Select a CSV file with columns: name, phone, address, governorate, balance'}
             </p>
-            <label className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-xl bg-[#EA580C] text-white text-xs font-bold cursor-pointer">
+            <label className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-xl bg-brand text-white text-xs font-bold cursor-pointer">
               <span>{isAr ? 'اختيار ملف CSV' : 'Choose CSV File'}</span>
               <input type="file" accept=".csv" className="hidden" onChange={onFileChange} />
             </label>
@@ -636,7 +636,7 @@ function CustomerBulkCsvSheet({
               {parsedRows.slice(0, 20).map((r, idx) => (
                 <div key={idx} className="px-3.5 py-2.5 flex items-center justify-between text-xs">
                   <span className="font-bold truncate">{r.name}</span>
-                  <span className="text-neutral-500 m3-mono">{r.governorate || r.phone || '—'}</span>
+                  <span className="text-muted-foreground m3-mono">{r.governorate || r.phone || '—'}</span>
                 </div>
               ))}
             </div>
@@ -663,7 +663,7 @@ function CustomerProfileBody({
   if (loading) {
     return (
       <div className="py-10 flex justify-center">
-        <Loader2 size={24} className="animate-spin text-[#EA580C]" />
+        <Loader2 size={24} className="animate-spin text-primary" />
       </div>
     );
   }
@@ -672,10 +672,10 @@ function CustomerProfileBody({
   return (
     <div className="space-y-4">
       <div className="p-4 rounded-2xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
-        <span className="text-xs font-bold text-neutral-500">
+        <span className="text-xs font-bold text-muted-foreground">
           {isAr ? 'الرصيد الحالي المستحق' : 'Current Balance'}
         </span>
-        <span className="text-lg font-extrabold text-red-600 dark:text-red-400 m3-num">
+        <span className="text-lg font-extrabold text-red-700 dark:text-red-400 m3-num">
           {formatEgp(profileData.profile.balance, locale)}
         </span>
       </div>
@@ -686,22 +686,22 @@ function CustomerProfileBody({
           <div key={payment.id} className="space-y-2 rounded-xl border border-neutral-200 p-3 text-sm dark:border-neutral-800">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <strong>{formatEgp(payment.amount, locale)}</strong>
-              <span className="text-xs text-neutral-500 dark:text-neutral-400">
+              <span className="text-xs text-muted-foreground dark:text-neutral-400">
                 {getPaymentMethodLabel(payment.method, isAr)} · {formatShortDate(payment.eventDate ?? payment.recordedAt, locale)}
               </span>
             </div>
             {payment.notes && <p className="break-words text-xs text-neutral-600 dark:text-neutral-300">{payment.notes}</p>}
             <PaymentCorrectionButton onClick={() => onCorrectPayment(payment.id)} />
           </div>
-        )) : <p className="text-xs text-neutral-500">{isAr ? 'لا توجد دفعات مستقلة لهذا العميل.' : 'No standalone payments for this customer.'}</p>}
+        )) : <p className="text-xs text-muted-foreground">{isAr ? 'لا توجد دفعات مستقلة لهذا العميل.' : 'No standalone payments for this customer.'}</p>}
       </section>
 
       <div className="space-y-2">
-        <h3 className="text-xs font-bold text-neutral-500">
+        <h3 className="text-xs font-bold text-muted-foreground">
           {isAr ? 'سجل الفواتير' : 'Invoice History'} ({profileData.invoices.length})
         </h3>
         {profileData.invoices.length === 0 ? (
-          <p className="text-xs text-neutral-500 py-4 text-center">
+          <p className="text-xs text-muted-foreground py-4 text-center">
             {isAr ? 'لا توجد فواتير لهذا العميل.' : 'No invoices for this customer.'}
           </p>
         ) : (
@@ -712,13 +712,13 @@ function CustomerProfileBody({
             >
               <div>
                 <p className="font-bold m3-mono">#{inv.id.slice(0, 8)}</p>
-                <p className="text-neutral-500 mt-0.5">
+                <p className="text-muted-foreground mt-0.5">
                   {inv.method} · {formatShortDate(inv.date, locale)}
                 </p>
               </div>
               <div className="text-end">
                 <p className="font-extrabold m3-num">{formatEgp(inv.total, locale)}</p>
-                <p className="text-neutral-500 m3-num">
+                <p className="text-muted-foreground m3-num">
                   {isAr ? 'دفع:' : 'Paid:'} {formatEgp(inv.paid, locale)}
                 </p>
               </div>
@@ -763,7 +763,7 @@ function CustomerProfileSheet({
           <button
             type="button"
             onClick={onPrint}
-            className="w-full h-12 rounded-2xl bg-[#EA580C] text-white font-bold text-sm flex items-center justify-center gap-2"
+            className="w-full h-12 rounded-2xl bg-brand text-white font-bold text-sm flex items-center justify-center gap-2"
           >
             <Printer size={16} />
             <span>{isAr ? 'طباعة كشف الحساب PDF' : 'Print Account Statement'}</span>
@@ -811,7 +811,7 @@ function CustomersTabSwitch({
         className={clsx(
           'min-h-[44px] rounded-xl text-xs font-bold transition-colors',
           tab === 'all'
-            ? 'bg-white dark:bg-[#EA580C] text-neutral-900 dark:text-white shadow-xs'
+            ? 'bg-white dark:bg-brand text-neutral-900 dark:text-white shadow-xs'
             : 'text-neutral-600 dark:text-neutral-400',
         )}
       >
@@ -823,7 +823,7 @@ function CustomersTabSwitch({
         className={clsx(
           'min-h-[44px] rounded-xl text-xs font-bold transition-colors',
           tab === 'debts'
-            ? 'bg-white dark:bg-[#EA580C] text-neutral-900 dark:text-white shadow-xs'
+            ? 'bg-white dark:bg-brand text-neutral-900 dark:text-white shadow-xs'
             : 'text-neutral-600 dark:text-neutral-400',
         )}
       >

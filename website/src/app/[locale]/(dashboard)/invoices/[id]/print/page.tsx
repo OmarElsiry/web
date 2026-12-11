@@ -80,7 +80,7 @@ export default function InvoicePrintPage() {
     if (loading) {
         return (
             <div className="flex h-screen items-center justify-center bg-gray-50">
-                <div className="flex flex-col items-center gap-4 text-blue-600">
+                <div className="flex flex-col items-center gap-4 text-blue-700">
                     <Loader2 className="animate-spin" size={40} />
                     <p className="font-bold">جاري تحميل الفاتورة...</p>
                 </div>
@@ -93,7 +93,7 @@ export default function InvoicePrintPage() {
             <div className="flex h-screen items-center justify-center bg-gray-50">
                 <div className="bg-white p-10 rounded-2xl shadow-md text-center">
                     <p className="font-bold text-red-500 text-xl mb-2">الفاتورة غير موجودة</p>
-                    <p className="text-gray-500">تأكد من الرابط وحاول مرة أخرى.</p>
+                    <p className="text-gray-600">تأكد من الرابط وحاول مرة أخرى.</p>
                 </div>
             </div>
         );
@@ -226,7 +226,7 @@ export default function InvoicePrintPage() {
                                 <input type="text" value={sequenceId} onChange={e => setSequenceId(e.target.value)} className="w-full text-sm p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
                             </div>
                             <div className="flex gap-2 items-center">
-                                <input type="checkbox" checked={showWarehouse} onChange={(e) => setShowWarehouse(e.target.checked)} className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4" title="عرض" />
+                                <input type="checkbox" checked={showWarehouse} onChange={(e) => setShowWarehouse(e.target.checked)} className="rounded border-gray-300 text-blue-700 focus:ring-blue-500 w-4 h-4" title="عرض" />
                                 <div className="flex-1">
                                     <label className="block text-xs font-medium text-gray-700 mb-1">المخزن / المستودع</label>
                                     <input type="text" value={warehouseName} onChange={e => setWarehouseName(e.target.value)} className="w-full text-sm p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
@@ -243,7 +243,7 @@ export default function InvoicePrintPage() {
                                 </div>
                             </div>
                             <div className="flex gap-2 items-center">
-                                <input type="checkbox" checked={showCustomerCode} onChange={(e) => setShowCustomerCode(e.target.checked)} className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4" title="عرض" />
+                                <input type="checkbox" checked={showCustomerCode} onChange={(e) => setShowCustomerCode(e.target.checked)} className="rounded border-gray-300 text-blue-700 focus:ring-blue-500 w-4 h-4" title="عرض" />
                                 <div className="flex-1">
                                     <label className="block text-xs font-medium text-gray-700 mb-1">كود العميل</label>
                                     <input type="text" value={customerCode} onChange={e => setCustomerCode(e.target.value)} className="w-full text-sm p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
@@ -251,14 +251,14 @@ export default function InvoicePrintPage() {
                             </div>
                             <div className="grid grid-cols-2 gap-2">
                                 <div className="flex gap-2 items-center">
-                                    <input type="checkbox" checked={showCity} onChange={(e) => setShowCity(e.target.checked)} className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4 shrink-0" title="عرض" />
+                                    <input type="checkbox" checked={showCity} onChange={(e) => setShowCity(e.target.checked)} className="rounded border-gray-300 text-blue-700 focus:ring-blue-500 w-4 h-4 shrink-0" title="عرض" />
                                     <div className="flex-1 min-w-0">
                                         <label className="block text-xs font-medium text-gray-700 mb-1 truncate">المدينة</label>
                                         <input type="text" value={city} onChange={e => setCity(e.target.value)} className="w-full text-sm p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
                                     </div>
                                 </div>
                                 <div className="flex gap-2 items-center">
-                                    <input type="checkbox" checked={showCategory} onChange={(e) => setShowCategory(e.target.checked)} className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4 shrink-0" title="عرض" />
+                                    <input type="checkbox" checked={showCategory} onChange={(e) => setShowCategory(e.target.checked)} className="rounded border-gray-300 text-blue-700 focus:ring-blue-500 w-4 h-4 shrink-0" title="عرض" />
                                     <div className="flex-1 min-w-0">
                                         <label className="block text-xs font-medium text-gray-700 mb-1 truncate">الفئة</label>
                                         <input type="text" value={category} onChange={e => setCategory(e.target.value)} className="w-full text-sm p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
@@ -266,14 +266,14 @@ export default function InvoicePrintPage() {
                                 </div>
                             </div>
                             <div className="flex gap-2 items-center">
-                                <input type="checkbox" checked={showAddress} onChange={(e) => setShowAddress(e.target.checked)} className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4" title="عرض" />
+                                <input type="checkbox" checked={showAddress} onChange={(e) => setShowAddress(e.target.checked)} className="rounded border-gray-300 text-blue-700 focus:ring-blue-500 w-4 h-4" title="عرض" />
                                 <div className="flex-1">
                                     <label className="block text-xs font-medium text-gray-700 mb-1">العنوان</label>
                                     <input type="text" value={address} onChange={e => setAddress(e.target.value)} className="w-full text-sm p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
                                 </div>
                             </div>
                             <div className="flex gap-2 items-center">
-                                <input type="checkbox" checked={showPhone1} onChange={(e) => setShowPhone1(e.target.checked)} className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4 shrink-0" title="عرض" />
+                                <input type="checkbox" checked={showPhone1} onChange={(e) => setShowPhone1(e.target.checked)} className="rounded border-gray-300 text-blue-700 focus:ring-blue-500 w-4 h-4 shrink-0" title="عرض" />
                                 <div className="flex-1 min-w-0">
                                     <label className="block text-xs font-medium text-gray-700 mb-1 truncate">الهاتف</label>
                                     <input type="text" value={phone1} onChange={e => setPhone1(e.target.value)} className="w-full text-sm p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
@@ -299,11 +299,11 @@ export default function InvoicePrintPage() {
                             <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider">إعدادات الجدول</h3>
                             <div className="grid grid-cols-2 gap-2">
                                 <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer hover:bg-gray-50 p-1 rounded transition-colors">
-                                    <input type="checkbox" checked={showItemCode} onChange={(e) => setShowItemCode(e.target.checked)} className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4" />
+                                    <input type="checkbox" checked={showItemCode} onChange={(e) => setShowItemCode(e.target.checked)} className="rounded border-gray-300 text-blue-700 focus:ring-blue-500 w-4 h-4" />
                                     <span>رقم الصنف</span>
                                 </label>
                                 <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer hover:bg-gray-50 p-1 rounded transition-colors">
-                                    <input type="checkbox" checked={showUnit} onChange={(e) => setShowUnit(e.target.checked)} className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4" />
+                                    <input type="checkbox" checked={showUnit} onChange={(e) => setShowUnit(e.target.checked)} className="rounded border-gray-300 text-blue-700 focus:ring-blue-500 w-4 h-4" />
                                     <span>الوحدة</span>
                                 </label>
                             </div>
@@ -436,7 +436,7 @@ export default function InvoicePrintPage() {
                                 {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                                 {invoice.items.map((item: any, idx: number) => (
                                     <tr key={idx} className="border-b border-gray-300 even:bg-gray-50/50">
-                                        <td className="border-l border-gray-300 py-2 text-center text-gray-500 font-medium">{idx + 1}</td>
+                                        <td className="border-l border-gray-300 py-2 text-center text-gray-600 font-medium">{idx + 1}</td>
                                         {showItemCode && <td className="border-l border-gray-300 py-2 text-center font-mono text-gray-600">{item.productCode || '---'}</td>}
                                         <td className="border-l border-gray-300 py-2 px-3 font-bold text-gray-900 text-right">{item.productName}</td>
                                         {showUnit && <td className="border-l border-gray-300 py-2 text-center text-gray-600">{item.productUnit || 'قطعة'}</td>}
@@ -469,7 +469,7 @@ export default function InvoicePrintPage() {
                             </div>
 
                             <div className="border border-gray-800 p-2.5 @[440px]:p-3 text-center rounded bg-white relative">
-                                <span className="absolute -top-2.5 right-3 bg-white px-1.5 text-[11px] font-bold text-gray-500">المبلغ بالحروف</span>
+                                <span className="absolute -top-2.5 right-3 bg-white px-1.5 text-[11px] font-bold text-gray-600">المبلغ بالحروف</span>
                                 <p className="font-bold text-gray-900 text-xs @[440px]:text-sm @[640px]:text-base leading-relaxed">
                                     فقط وقدره ( {tafqeet(Number(invoice.totalAmount))} ) لا غير.
                                 </p>
@@ -490,14 +490,19 @@ export default function InvoicePrintPage() {
 
                                 <div className="bg-gray-100 p-2 font-bold text-gray-700 border-t border-gray-200 flex flex-col justify-center">
                                     <span>المدفوع</span>
-                                    <span className="text-[10px] font-normal text-gray-500">{invoice.paymentMethod === 'CREDIT' ? 'آجل' : 'نقداً'}</span>
+                                    <span className="text-[10px] font-normal text-gray-600">{invoice.paymentMethod === 'CREDIT' ? 'آجل' : 'نقداً'}</span>
                                 </div>
-                                <div className="p-2 font-black text-center border-t border-gray-200 text-green-600 flex items-center justify-center">
+                                <div className="p-2 font-black text-center border-t border-gray-200 text-green-800 flex items-center justify-center">
                                     {Number(invoice.amountPaid || 0).toLocaleString('ar-EG')}
                                 </div>
 
-                                <div className="bg-gray-200 p-2 font-black text-gray-900 border-t border-gray-300">الرصيد المتبقي</div>
-                                <div className="p-2 font-black text-center text-lg @[440px]:text-xl border-t border-gray-300 bg-gray-50 text-red-600">
+                                <div className="bg-gray-100 p-2 font-bold text-gray-700 border-t border-gray-200">متبقي الفاتورة</div>
+                                <div className="p-2 font-black text-center border-t border-gray-200">
+                                    {Math.max(0, Number(invoice.totalAmount) - Number(invoice.amountPaid || 0)).toLocaleString('ar-EG')}
+                                </div>
+
+                                <div className="bg-gray-200 p-2 font-black text-gray-900 border-t border-gray-300">رصيد حساب العميل بعد الفاتورة</div>
+                                <div className="p-2 font-black text-center text-lg @[440px]:text-xl border-t border-gray-300 bg-gray-50 text-red-700">
                                     {Number(invoice.currentBalance || 0).toLocaleString('ar-EG')}
                                 </div>
                             </div>

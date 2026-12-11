@@ -165,7 +165,8 @@ export default async function DashboardPage({
     getCurrentUser(),
   ]);
   const currency = ts('currency');
-  const maxWeekly = Math.max(1, ...stats.weeklyData.map((d) => Number(d.amount || 0)));
+  const maxWeekly = Math.max(1, ...stats.weeklyData.map(({ amount }) => Math.abs(amount)));
+  const hasNegative = stats.weeklyData.some(({ amount }) => amount < 0);
 
   return (
     <div className="space-y-3 sm:space-y-4" dir={isAr ? 'rtl' : 'ltr'}>
@@ -192,14 +193,14 @@ export default async function DashboardPage({
             href={'/reports/debts' as any}
             className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg bg-card border border-border hover:bg-secondary text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
           >
-            <FileText size={13} className="text-amber-600" />
+            <FileText size={13} className="text-amber-800" />
             <span>{isAr ? 'كشف المديونيات' : 'Debts Ledger'}</span>
           </Link>
           <ReportDownloadButton
             url="/api/exports?type=daily"
             fallbackFilename="sales_export_daily.csv"
             label={isAr ? 'مبيعات اليوم CSV' : 'Daily Sales CSV'}
-            icon={<FileSpreadsheet size={13} className="text-emerald-600 shrink-0" />}
+            icon={<FileSpreadsheet size={13} className="text-emerald-800 shrink-0" />}
             className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg bg-card border border-border hover:bg-secondary text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
           />
         </div>
@@ -274,13 +275,13 @@ export default async function DashboardPage({
             <span className="text-[clamp(9.5px,0.9cqw+6px,12px)] font-semibold text-muted-foreground truncate">
               {isAr ? 'مديونيات العملاء' : 'Customer Debts'}
             </span>
-            <span className="w-5 h-5 sm:w-7 sm:h-7 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+            <span className="w-5 h-5 sm:w-7 sm:h-7 rounded-lg bg-red-500/10 text-red-700 dark:text-red-400 flex items-center justify-center shrink-0">
               <Wallet size={13} />
             </span>
           </div>
-          <div className="text-[clamp(12px,1.2cqw+7px,20px)] font-extrabold text-red-600 dark:text-red-400 m3-num leading-tight truncate">
+          <div className="text-[clamp(12px,1.2cqw+7px,20px)] font-extrabold text-red-700 dark:text-red-400 m3-num leading-tight truncate">
             {totalDebts.toLocaleString(locale)}{' '}
-            <span className="text-[10px] sm:text-xs font-semibold opacity-75">{currency}</span>
+            <span className="text-[10px] sm:text-xs font-semibold">{currency}</span>
           </div>
           <p className="hidden @[480px]:block text-[11px] text-muted-foreground truncate">
             {debtorCount} {isAr ? 'عميل برصيد مستحق' : 'accounts with balance'}
@@ -316,17 +317,21 @@ export default async function DashboardPage({
           <div className="flex-1 grid grid-cols-7 gap-1.5 sm:gap-2 items-end min-h-[150px] pt-2 border-b border-border pb-2">
             {stats.weeklyData.map((day, i) => {
               const amount = Number(day.amount || 0);
-              const heightPercent = amount > 0 ? Math.max(10, Math.round((amount / maxWeekly) * 100)) : 5;
+              const heightPercent = (Math.abs(amount) / maxWeekly) * (hasNegative ? 50 : 100);
               const label = isAr ? DAY_LABELS_AR[day.day] || day.day : day.day;
               return (
                 <div key={`${day.day}-${i}`} className="flex flex-col items-center gap-1 h-full justify-end group min-w-0">
-                  <span className="text-[10px] sm:text-[11px] font-semibold text-muted-foreground m3-num truncate max-w-full">
-                    {amount > 0 ? amount.toLocaleString(locale) : '0'}
+                  <span dir="ltr" className="max-w-full break-all text-center text-[10px] sm:text-[11px] font-semibold text-muted-foreground m3-num">
+                    {amount.toLocaleString(locale)}
                   </span>
-                  <div className="w-full max-w-[34px] h-[108px] flex items-end">
+                  <div className="relative h-[108px] w-full" aria-hidden="true">
+                    {hasNegative && <div className="absolute inset-x-0 top-1/2 border-t border-border" />}
                     <div
-                      className="w-full rounded-t-lg bg-primary/85 group-hover:bg-primary transition-colors"
-                      style={{ height: `${heightPercent}%` }}
+                      className={`absolute inset-x-0 mx-auto w-full max-w-[34px] ${amount < 0 ? 'rounded-b bg-red-700 dark:bg-red-400' : 'rounded-t bg-primary/85'}`}
+                      style={{
+                        height: `${heightPercent}%`,
+                        ...(amount < 0 ? { top: '50%' } : { bottom: hasNegative ? '50%' : '0' }),
+                      }}
                     />
                   </div>
                   <span className="text-[10px] sm:text-[11px] font-semibold text-muted-foreground">{label}</span>

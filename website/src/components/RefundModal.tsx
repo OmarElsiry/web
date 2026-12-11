@@ -136,7 +136,7 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
             <div className="bg-card w-full max-w-2xl rounded-2xl border border-border shadow-lg overflow-hidden flex flex-col max-h-[90vh]">
                 <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-red-50/50 dark:bg-red-950/10">
                     <div className="flex items-center gap-2.5">
-                        <div className="p-2 bg-red-100 dark:bg-red-900/30 text-red-600 rounded-lg">
+                        <div className="p-2 bg-red-100 dark:bg-red-900/30 text-red-700 rounded-lg">
                             <RefreshCcw size={18} />
                         </div>
                         <div>
@@ -151,7 +151,7 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
 
                 <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
                     {error && (
-                        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-xs flex items-center gap-2">
+                        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex items-center gap-2">
                             <AlertCircle size={16} className="shrink-0" />
                             {error}
                         </div>
@@ -226,7 +226,7 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
                                 <tfoot className="bg-secondary/10 font-bold border-t border-border">
                                     <tr>
                                         <td colSpan={3} className="px-3 py-3 text-right text-xs">TOTAL REFUND</td>
-                                        <td className="px-3 py-3 text-right text-red-600 text-base whitespace-nowrap">EGP {totalRefundAmount.toLocaleString()}</td>
+                                        <td className="px-3 py-3 text-right text-red-700 text-base whitespace-nowrap">EGP {totalRefundAmount.toLocaleString()}</td>
                                     </tr>
                                 </tfoot>
                             </table>

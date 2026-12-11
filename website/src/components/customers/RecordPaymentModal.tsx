@@ -73,7 +73,7 @@ function PaymentSuccessView({
 }) {
   return (
     <div className="p-6 text-center space-y-4">
-      <div className="h-12 w-12 mx-auto rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+      <div className="h-12 w-12 mx-auto rounded-2xl bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 flex items-center justify-center">
         <CheckCircle2 size={26} />
       </div>
       <div className="space-y-1">
@@ -95,8 +95,8 @@ function PaymentSuccessView({
           className={clsx(
             'font-extrabold m3-num text-base',
             remainingBalance > 0
-              ? 'text-red-600 dark:text-red-400'
-              : 'text-emerald-600 dark:text-emerald-400',
+              ? 'text-red-700 dark:text-red-400'
+              : 'text-emerald-800 dark:text-emerald-400',
           )}
         >
           {remainingBalance.toLocaleString(locale)} {currency}
@@ -132,7 +132,7 @@ function BalancePreviewCard({
         <span className="text-muted-foreground font-semibold">
           {isAr ? 'المديونية الحالية' : 'Current Balance'}
         </span>
-        <span className="font-extrabold text-red-600 dark:text-red-400 m3-num text-sm">
+        <span className="font-extrabold text-red-700 dark:text-red-400 m3-num text-sm">
           {currentBalance.toLocaleString(locale)} {currency}
         </span>
       </div>
@@ -141,10 +141,10 @@ function BalancePreviewCard({
         <>
           <div className="flex items-center justify-between text-xs">
             <span className="text-muted-foreground font-semibold flex items-center gap-1">
-              <ArrowDownRight size={13} className="text-emerald-600" />
+              <ArrowDownRight size={13} className="text-emerald-800" />
               {isAr ? 'الدفعة المسجلة' : 'Payment Amount'}
             </span>
-            <span className="font-bold text-emerald-600 dark:text-emerald-400 m3-num">
+            <span className="font-bold text-emerald-800 dark:text-emerald-400 m3-num">
               - {preview.amount.toLocaleString(locale)} {currency}
             </span>
           </div>
@@ -157,7 +157,7 @@ function BalancePreviewCard({
               className={clsx(
                 'font-extrabold text-base m3-num',
                 preview.isFullSettlement
-                  ? 'text-emerald-600 dark:text-emerald-400'
+                  ? 'text-emerald-800 dark:text-emerald-400'
                   : 'text-foreground',
               )}
             >
@@ -262,8 +262,8 @@ function PaymentFormBody({
   );
 
   return (
-    <form onSubmit={onSubmit}>
-      <div className="p-5 space-y-4">
+    <form onSubmit={onSubmit} className="flex min-h-0 flex-col">
+      <div className="min-h-0 overflow-y-auto p-5 space-y-4">
         <BalancePreviewCard
           currentBalance={currentBalance}
           preview={preview}
@@ -275,7 +275,7 @@ function PaymentFormBody({
         {inlineError && (
           <div
             role="alert"
-            className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-600 dark:text-red-400 text-xs font-semibold flex items-center gap-2"
+            className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-700 dark:text-red-400 text-xs font-semibold flex items-center gap-2"
           >
             <AlertCircle size={15} className="shrink-0" />
             <span>{inlineError}</span>
@@ -347,7 +347,7 @@ function PaymentFormBody({
         </div>
       </div>
 
-      <div className="px-5 py-3.5 bg-secondary/30 border-t border-border flex justify-end gap-2">
+      <div className="shrink-0 px-5 py-3.5 bg-secondary/30 border-t border-border flex flex-wrap justify-end gap-2">
         <button
           type="button"
           onClick={onClose}
@@ -360,7 +360,7 @@ function PaymentFormBody({
           type="submit"
           data-testid="payment-submit-btn"
           disabled={!canSubmit}
-          className="h-10 px-5 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-700 transition-colors disabled:opacity-50 inline-flex items-center gap-2 shadow-sm"
+          className="h-10 px-5 rounded-xl font-bold text-xs bg-emerald-700 text-white hover:bg-emerald-700 transition-colors disabled:opacity-50 inline-flex items-center gap-2 shadow-sm"
         >
           {submitting ? (
             <Loader2 size={15} className="animate-spin" />
@@ -504,12 +504,12 @@ export function RecordPaymentModal({
       onClick={onClose}
     >
       <div
-        className="bg-card w-full max-w-md rounded-2xl border border-border shadow-xl overflow-hidden zone-sheet-in"
+        className="bg-card flex w-full max-w-md max-h-full flex-col rounded-2xl border border-border shadow-xl overflow-hidden zone-sheet-in"
         onClick={stopPropagation}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-secondary/20">
+        <div className="flex shrink-0 items-center justify-between px-5 py-4 border-b border-border bg-secondary/20">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <Banknote size={20} />
             </div>
             <div className="min-w-0">
@@ -530,15 +530,17 @@ export function RecordPaymentModal({
         </div>
 
         {successInfo ? (
-          <PaymentSuccessView
-            customerName={customer.name}
-            amountPaid={successInfo.amountPaid}
-            remainingBalance={successInfo.remainingBalance}
-            locale={locale}
-            currency={currency}
-            isAr={isAr}
-            onClose={onClose}
-          />
+          <div className="min-h-0 overflow-y-auto">
+            <PaymentSuccessView
+              customerName={customer.name}
+              amountPaid={successInfo.amountPaid}
+              remainingBalance={successInfo.remainingBalance}
+              locale={locale}
+              currency={currency}
+              isAr={isAr}
+              onClose={onClose}
+            />
+          </div>
         ) : (
           <PaymentFormBody
             currentBalance={currentBalance}

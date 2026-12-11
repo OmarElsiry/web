@@ -123,7 +123,7 @@ export function BottomSheet({
               {title}
             </h2>
             {subtitle && (
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 truncate">
+              <p className="text-xs text-muted-foreground dark:text-neutral-400 mt-0.5 truncate">
                 {subtitle}
               </p>
             )}
@@ -133,7 +133,7 @@ export function BottomSheet({
             type="button"
             onClick={onClose}
             aria-label={locale === 'ar' ? 'إغلاق' : 'Close'}
-            className="min-h-[44px] min-w-[44px] -m-1.5 flex items-center justify-center rounded-full text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors shrink-0"
+            className="min-h-[44px] min-w-[44px] -m-1.5 flex items-center justify-center rounded-full text-muted-foreground dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors shrink-0"
           >
             <X size={20} />
           </button>

@@ -261,7 +261,7 @@ function HelpTopic({ topic, language }: { topic: Topic; language: 'ar' | 'en' })
           <Icon aria-hidden size={18} />
         </span>
         <h2 className="flex-1 text-sm font-bold">{copy.title}</h2>
-        <ChevronDown aria-hidden size={16} className="shrink-0 text-neutral-500 group-open:rotate-180" />
+        <ChevronDown aria-hidden size={16} className="shrink-0 text-muted-foreground group-open:rotate-180" />
       </summary>
       <div className="space-y-3 border-t border-neutral-100 px-4 py-3 dark:border-neutral-800">
         <ol className="list-decimal space-y-2 ps-6 text-[13px] leading-relaxed text-neutral-700 dark:text-neutral-200">

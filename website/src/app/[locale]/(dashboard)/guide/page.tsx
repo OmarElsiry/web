@@ -142,7 +142,7 @@ function GuideAccordionCard({
 
         {tip && (
           <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-foreground">
-            <Lightbulb size={15} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <Lightbulb size={15} className="text-amber-800 dark:text-amber-400 shrink-0 mt-0.5" />
             <span className="leading-relaxed">{tip}</span>
           </div>
         )}
@@ -494,7 +494,7 @@ export default function SystemGuidePage() {
       {/* Results Count */}
       <div className="flex items-center justify-between px-1 text-xs text-muted-foreground font-medium">
         <span className="inline-flex items-center gap-1.5">
-          <CheckCircle2 size={14} className="text-emerald-600" />
+          <CheckCircle2 size={14} className="text-emerald-800" />
           {isAr
             ? `عرض ${filteredItems.length} من أصل ${GUIDE_FAQ_ITEMS.length} موضوع`
             : `Showing ${filteredItems.length} of ${GUIDE_FAQ_ITEMS.length} topics`}

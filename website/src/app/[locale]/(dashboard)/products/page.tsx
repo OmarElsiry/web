@@ -370,7 +370,7 @@ export default function ProductsPage() {
 
             <ArchivedProducts onRestore={fetchData} />
             {productDeleteError && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm flex items-center gap-2">
+                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm flex items-center gap-2">
                     <AlertCircle size={18} className="shrink-0" />
                     {productDeleteError}
                 </div>
@@ -380,6 +380,7 @@ export default function ProductsPage() {
             <div className="flex flex-wrap items-center gap-2.5 bg-card p-3 rounded-xl border border-border shadow-sm">
                 {/* Category Filter */}
                     <select
+                        aria-label={t('table.category')}
                         value={categoryFilter}
                         onChange={handleCategoryFilterChange}
                         className="px-3 py-1.5 bg-background border border-input rounded-lg text-xs sm:text-sm"
@@ -620,6 +621,7 @@ function ProductsPagination({
             <div className="flex items-center gap-2">
                 <button
                     onClick={onPrevPage}
+                    aria-label={isRtl ? 'الصفحة السابقة' : 'Previous page'}
                     disabled={currentPage === 1}
                     className="p-2 rounded-lg border border-border hover:bg-secondary disabled:opacity-30 disabled:cursor-not-allowed"
                 >
@@ -631,6 +633,7 @@ function ProductsPagination({
                         return (
                             <button
                                 key={page}
+                                aria-current={page === currentPage ? 'page' : undefined}
                                 data-page={page}
                                 onClick={onPageChange}
                                 className={clsx(
@@ -645,6 +648,7 @@ function ProductsPagination({
                 </div>
                 <button
                     onClick={onNextPage}
+                    aria-label={isRtl ? 'الصفحة التالية' : 'Next page'}
                     disabled={currentPage >= totalPages}
                     className="p-2 rounded-lg border border-border hover:bg-secondary disabled:opacity-30 disabled:cursor-not-allowed"
                 >
@@ -718,7 +722,7 @@ function ProductFormModal({
                     <button onClick={onClose} className="p-1 hover:bg-secondary rounded-full"><X size={18} /></button>
                 </div>
                 <form onSubmit={onSubmit} className="p-4 space-y-3 overflow-y-auto">
-                    {error && <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-red-600 text-xs flex items-center gap-2"><AlertCircle size={15} />{error}</div>}
+                    {error && <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs flex items-center gap-2"><AlertCircle size={15} />{error}</div>}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="space-y-1">
                             <label className="text-[11px] font-bold uppercase text-muted-foreground">{t('modal.nameLabel')}</label>
@@ -732,14 +736,14 @@ function ProductFormModal({
                     <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1">
                             <label className="text-[11px] font-bold uppercase text-muted-foreground">{t('modal.categoryLabel')}</label>
-                            <select className="w-full p-2.5 text-sm rounded-xl border border-border bg-background" required value={formData.categoryId} onChange={onCategoryChange}>
+                            <select aria-label={t('modal.categoryLabel')} className="w-full p-2.5 text-sm rounded-xl border border-border bg-background" required value={formData.categoryId} onChange={onCategoryChange}>
                                 <option value="">{t('modal.selectCategory')}</option>
                                 {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                             </select>
                         </div>
                         <div className="space-y-1">
                             <label className="text-[11px] font-bold uppercase text-muted-foreground">{t('modal.unitLabel')}</label>
-                            <select className="w-full p-2.5 text-sm rounded-xl border border-border bg-background" value={formData.unit} onChange={onUnitChange}>
+                            <select aria-label={t('modal.unitLabel')} className="w-full p-2.5 text-sm rounded-xl border border-border bg-background" value={formData.unit} onChange={onUnitChange}>
                                 <option value="piece">{t('units.piece')}</option>
                                 <option value="kg">{t('units.kg')}</option>
                                 <option value="carton">{t('units.carton')}</option>
@@ -811,7 +815,7 @@ function CategoryManagementModal({
                 </div>
                 <div className="p-4 space-y-3">
                     {categoryError && (
-                        <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-red-600 text-xs flex items-center gap-2"><AlertCircle size={15} />{categoryError}</div>
+                        <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs flex items-center gap-2"><AlertCircle size={15} />{categoryError}</div>
                     )}
                     <form onSubmit={onAddCategory} className="flex gap-2">
                         <input

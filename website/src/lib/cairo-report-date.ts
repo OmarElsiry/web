@@ -5,8 +5,14 @@ const dateFormatter = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 });
 
+export function parseDatabaseDate(date: Date | string) {
+  if (typeof date !== 'string') return date;
+  // PostgREST sends timestamps without an offset for PostgreSQL timestamp columns.
+  return new Date(/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(date) ? date + 'Z' : date);
+}
+
 export function cairoReportDate(date: Date | string) {
-  return dateFormatter.format(new Date(date));
+  return dateFormatter.format(parseDatabaseDate(date));
 }
 
 // Find the first instant on the requested Cairo date, including DST changes at midnight.
@@ -23,8 +29,12 @@ export function startOfCairoDate(day: string) {
   return new Date(after);
 }
 
+export function addCairoCalendarDays(day: string, days: number) {
+  const date = new Date(day + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 export function endOfCairoDate(day: string) {
-  const next = new Date(day + 'T00:00:00Z');
-  next.setUTCDate(next.getUTCDate() + 1);
-  return startOfCairoDate(next.toISOString().slice(0, 10));
+  return startOfCairoDate(addCairoCalendarDays(day, 1));
 }

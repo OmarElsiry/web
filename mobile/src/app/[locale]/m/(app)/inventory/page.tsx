@@ -133,8 +133,8 @@ function calcMarginPct(cost: number, sell: number): number {
 }
 
 function getStockBadgeClass(stock: number): string {
-  if (stock <= 0) return 'text-red-600 dark:text-red-400';
-  if (stock <= 5) return 'text-amber-600 dark:text-amber-400';
+  if (stock <= 0) return 'text-red-700 dark:text-red-400';
+  if (stock <= 5) return 'text-amber-800 dark:text-amber-400';
   return 'text-emerald-700 dark:text-emerald-400';
 }
 
@@ -266,7 +266,7 @@ function InventoryProductCard({
           <p className="text-sm font-bold text-neutral-900 dark:text-neutral-50 truncate">
             {product.name}
           </p>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+          <p className="text-xs text-muted-foreground dark:text-neutral-400 mt-0.5">
             <span className="m3-mono">{product.sku}</span> · {product.categoryName} · {product.unit}
           </p>
         </button>
@@ -283,7 +283,7 @@ function InventoryProductCard({
             type="button"
             onClick={() => onDelete(product)}
             aria-label={`Archive ${product.name}`}
-            className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/40 flex items-center justify-center text-red-600 dark:text-red-400"
+            className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/40 flex items-center justify-center text-red-700 dark:text-red-400"
           >
             <Trash2 size={15} />
           </button>
@@ -291,7 +291,7 @@ function InventoryProductCard({
       </div>
 
       <div className="flex items-center justify-between text-xs pt-2 border-t border-neutral-100 dark:border-neutral-800">
-        <span className="text-neutral-500 dark:text-neutral-400 m3-num">
+        <span className="text-muted-foreground dark:text-neutral-400 m3-num">
           {isAr ? 'التكلفة:' : 'Cost:'} {formatEgp(product.costPrice, locale)} ·{' '}
           <strong className="text-neutral-900 dark:text-neutral-50">
             {isAr ? 'البيع:' : 'Sell:'} {formatEgp(product.baseSellingPrice, locale)}
@@ -315,7 +315,7 @@ function InventoryProductCard({
 
       {isExpanded && (
         <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800 space-y-2 text-xs">
-          <div className="flex items-center justify-between text-neutral-500">
+          <div className="flex items-center justify-between text-muted-foreground">
             <span className="flex items-center gap-1 font-bold">
               <MapPin size={13} />
               {isAr ? 'توزيع المخازن والسيارات' : 'Location Breakdown'}
@@ -327,7 +327,7 @@ function InventoryProductCard({
             )}
           </div>
           {product.locationBreakdown.length === 0 ? (
-            <p className="text-neutral-400">
+            <p className="text-muted-foreground">
               {isAr ? 'لا يوجد رصيد مسجل في المخازن.' : 'No location stock recorded.'}
             </p>
           ) : (
@@ -399,7 +399,7 @@ function InventoryProductsTab({
         <button
           type="button"
           onClick={onOpenNewProduct}
-          className="min-h-[44px] px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          className="min-h-[44px] px-4 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
         >
           <Plus size={16} />
           <span>{isAr ? 'صنف جديد' : 'New Product'}</span>
@@ -455,11 +455,11 @@ function InventoryProductsTab({
       </div>
 
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-bold text-neutral-500">
+        <span className="text-xs font-bold text-muted-foreground">
           {filteredProducts.length} {isAr ? 'صنف معروض' : 'products shown'}
         </span>
         <div className="flex items-center gap-1.5 h-9 px-2.5 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 shrink-0 focus-within:border-[#EA580C] focus-within:ring-2 focus-within:ring-[#EA580C]/20">
-          <ArrowUpDown size={13} className="text-neutral-400 shrink-0 pointer-events-none" />
+          <ArrowUpDown size={13} className="text-muted-foreground shrink-0 pointer-events-none" />
           <select
             value={sortMode}
             onChange={(e) => onSortChange(e.target.value as SortMode)}
@@ -499,7 +499,7 @@ function InventoryProductsTab({
             <button
               type="button"
               onClick={onLoadMore}
-              className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-[#EA580C] dark:text-[#FB923C]"
+              className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
             >
               {isAr
                 ? `عرض المزيد (${visible.remainingCount} صنف متبقي)`
@@ -537,13 +537,13 @@ function InventoryPricingTab({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-bold text-neutral-500">
+        <p className="text-xs font-bold text-muted-foreground">
           {filteredProducts.length} {isAr ? 'صنف مسعّر' : 'priced items'}
         </p>
         <button
           type="button"
           onClick={onOpenBulk}
-          className="min-h-[42px] px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold flex items-center gap-1.5"
+          className="min-h-[42px] px-4 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-bold flex items-center gap-1.5"
         >
           <Percent size={15} />
           <span>{isAr ? 'تعديل جماعي %' : 'Bulk % Adjust'}</span>
@@ -561,7 +561,7 @@ function InventoryPricingTab({
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-sm font-bold truncate">{p.name}</p>
-                  <p className="text-xs text-neutral-500 mt-0.5">
+                  <p className="text-xs text-muted-foreground mt-0.5">
                     <span className="m3-mono">{p.sku}</span> ·{' '}
                     <span className="font-bold text-emerald-700 dark:text-emerald-400 m3-num">
                       {isAr ? 'الهامش:' : 'Margin:'} {marginPct.toFixed(1)}%
@@ -571,7 +571,7 @@ function InventoryPricingTab({
                 <button
                   type="button"
                   onClick={() => onEdit(p)}
-                  className="min-h-[40px] px-3 rounded-xl bg-orange-50 dark:bg-orange-500/15 text-[#EA580C] dark:text-[#FB923C] text-xs font-bold flex items-center gap-1 shrink-0"
+                  className="min-h-[40px] px-3 rounded-xl bg-orange-50 dark:bg-orange-500/15 text-primary dark:text-[#FB923C] text-xs font-bold flex items-center gap-1 shrink-0"
                 >
                   <Tags size={14} />
                   <span>{isAr ? 'تعديل الأسعار' : 'Edit Prices'}</span>
@@ -579,17 +579,17 @@ function InventoryPricingTab({
               </div>
               <div className="grid grid-cols-3 gap-2 text-xs">
                 <div className="p-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115]">
-                  <p className="text-[11px] text-neutral-500">{isAr ? 'التكلفة' : 'Cost'}</p>
+                  <p className="text-[11px] text-muted-foreground">{isAr ? 'التكلفة' : 'Cost'}</p>
                   <p className="font-bold m3-num mt-0.5">{formatEgp(p.costPrice, locale)}</p>
                 </div>
                 <div className="p-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115]">
-                  <p className="text-[11px] text-neutral-500">{isAr ? 'قطاعي' : 'Retail'}</p>
+                  <p className="text-[11px] text-muted-foreground">{isAr ? 'قطاعي' : 'Retail'}</p>
                   <p className="font-bold m3-num mt-0.5">
                     {formatEgp(p.retailPrice || p.baseSellingPrice, locale)}
                   </p>
                 </div>
                 <div className="p-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115]">
-                  <p className="text-[11px] text-neutral-500">{isAr ? 'جملة' : 'Wholesale'}</p>
+                  <p className="text-[11px] text-muted-foreground">{isAr ? 'جملة' : 'Wholesale'}</p>
                   <p className="font-bold m3-num mt-0.5">{formatEgp(p.wholesalePrice, locale)}</p>
                 </div>
               </div>
@@ -600,7 +600,7 @@ function InventoryPricingTab({
           <button
             type="button"
             onClick={onLoadMore}
-            className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-[#EA580C] dark:text-[#FB923C]"
+            className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
           >
             {isAr
               ? `عرض المزيد (${visible.remainingCount} صنف متبقي)`
@@ -671,7 +671,7 @@ function InventoryStocktakeTab({
 
       {loadingStocktake ? (
         <div className="py-10 flex justify-center">
-          <Loader2 size={24} className="animate-spin text-[#EA580C]" />
+          <Loader2 size={24} className="animate-spin text-primary" />
         </div>
       ) : (
         <div className="space-y-2.5">
@@ -688,7 +688,7 @@ function InventoryStocktakeTab({
               >
                 <div className="min-w-0">
                   <p className="text-sm font-bold truncate">{item.name}</p>
-                  <p className="text-xs text-neutral-500 mt-0.5 m3-num">
+                  <p className="text-xs text-muted-foreground mt-0.5 m3-num">
                     {isAr ? 'الدفتري:' : 'System:'} {item.stock}
                     {diff !== 0 && (
                       <span
@@ -696,7 +696,7 @@ function InventoryStocktakeTab({
                           'font-bold',
                           diff > 0
                             ? 'text-emerald-700 dark:text-emerald-400'
-                            : 'text-red-600 dark:text-red-400',
+                            : 'text-red-700 dark:text-red-400',
                         )}
                       >
                         {' · '}
@@ -727,7 +727,7 @@ function InventoryStocktakeTab({
                     type="button"
                     onClick={() => onCountChange(item.id, actual + 1)}
                     aria-label={`Increase count for ${item.name}`}
-                    className="w-10 h-10 rounded-xl bg-[#EA580C] text-white flex items-center justify-center"
+                    className="w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center"
                   >
                     <Plus size={15} />
                   </button>
@@ -739,7 +739,7 @@ function InventoryStocktakeTab({
             <button
               type="button"
               onClick={onLoadMore}
-              className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-[#EA580C] dark:text-[#FB923C]"
+              className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
             >
               {isAr
                 ? `عرض المزيد (${visible.remainingCount} صنف متبقي)`
@@ -754,7 +754,7 @@ function InventoryStocktakeTab({
           <button
             type="button"
             onClick={onOpenConfirm}
-            className="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm shadow-md flex items-center justify-center gap-2"
+            className="w-full h-12 rounded-2xl bg-brand hover:bg-brand-hover text-white font-bold text-sm shadow-md flex items-center justify-center gap-2"
           >
             <ClipboardCheck size={18} />
             <span>
@@ -826,7 +826,7 @@ function MovementsLedgerView({
             <button
               type="button"
               onClick={onClearDates}
-              className="text-xs font-bold text-red-600 dark:text-red-400 flex items-center gap-1"
+              className="text-xs font-bold text-red-700 dark:text-red-400 flex items-center gap-1"
             >
               <X size={13} />
               <span>{isAr ? 'مسح التاريخ' : 'Clear dates'}</span>
@@ -855,7 +855,7 @@ function MovementsLedgerView({
 
       {loadingMovements ? (
         <div className="py-10 flex justify-center">
-          <Loader2 size={24} className="animate-spin text-[#EA580C]" />
+          <Loader2 size={24} className="animate-spin text-primary" />
         </div>
       ) : (
         <>
@@ -866,8 +866,8 @@ function MovementsLedgerView({
                 className="cv-auto p-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 space-y-2"
               >
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-extrabold text-[#EA580C] dark:text-[#FB923C]">{m.type}</span>
-                  <span className="text-neutral-500">{formatShortDate(m.date, locale)}</span>
+                  <span className="font-extrabold text-primary dark:text-[#FB923C]">{m.type}</span>
+                  <span className="text-muted-foreground">{formatShortDate(m.date, locale)}</span>
                 </div>
                 {(m.fromLocation || m.toLocation) && (
                   <p className="text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 flex items-center gap-1">
@@ -884,7 +884,7 @@ function MovementsLedgerView({
                     </p>
                   ))}
                 </div>
-                {m.notes && <p className="text-[11px] text-neutral-500">{m.notes}</p>}
+                {m.notes && <p className="text-[11px] text-muted-foreground">{m.notes}</p>}
               </div>
             ))}
           </div>
@@ -899,7 +899,7 @@ function MovementsLedgerView({
               >
                 {isAr ? 'السابق' : 'Previous'}
               </button>
-              <span className="text-xs font-bold text-neutral-500 m3-num">
+              <span className="text-xs font-bold text-muted-foreground m3-num">
                 {movementsPage} / {movementsTotalPages}
               </span>
               <button
@@ -935,7 +935,7 @@ function MovementsIncomingView({
 
   if (incoming.length === 0) {
     return (
-      <div className="p-8 text-center text-sm text-neutral-500 bg-white dark:bg-[#181B21] rounded-2xl border border-neutral-200 dark:border-neutral-800">
+      <div className="p-8 text-center text-sm text-muted-foreground bg-white dark:bg-[#181B21] rounded-2xl border border-neutral-200 dark:border-neutral-800">
         {isAr ? 'لا توجد حركات وارد مسجلة.' : 'No incoming stock transactions yet.'}
       </div>
     );
@@ -950,7 +950,7 @@ function MovementsIncomingView({
         >
           <div className="min-w-0">
             <p className="text-sm font-bold truncate">{row.productName}</p>
-            <p className="text-xs text-neutral-500 truncate mt-0.5">
+            <p className="text-xs text-muted-foreground truncate mt-0.5">
               {row.supplier} · {formatShortDate(row.date, locale)}
             </p>
           </div>
@@ -958,7 +958,7 @@ function MovementsIncomingView({
             <p className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 m3-num">
               +{row.quantity}
             </p>
-            <p className="text-[11px] text-neutral-500 m3-num">
+            <p className="text-[11px] text-muted-foreground m3-num">
               {formatEgp(row.costPrice, locale)}
             </p>
           </div>
@@ -968,7 +968,7 @@ function MovementsIncomingView({
         <button
           type="button"
           onClick={onLoadMore}
-          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-[#EA580C] dark:text-[#FB923C]"
+          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
         >
           {isAr
             ? `عرض المزيد (${visible.remainingCount} حركة متبقية)`
@@ -994,7 +994,7 @@ function ProductNumberField({
 }) {
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className="text-xs font-bold text-neutral-500">
+      <label htmlFor={id} className="text-xs font-bold text-muted-foreground">
         {label}
       </label>
       <input
@@ -1026,7 +1026,7 @@ function ProductMetaInputs({
   return (
     <>
       <div className="space-y-1">
-        <label htmlFor="m-prod-name" className="text-xs font-bold text-neutral-500">
+        <label htmlFor="m-prod-name" className="text-xs font-bold text-muted-foreground">
           {isAr ? 'اسم الصنف' : 'Product Name'}
         </label>
         <input
@@ -1040,7 +1040,7 @@ function ProductMetaInputs({
 
       <div className="grid grid-cols-2 gap-2.5">
         <div className="space-y-1">
-          <label htmlFor="m-prod-sku" className="text-xs font-bold text-neutral-500">
+          <label htmlFor="m-prod-sku" className="text-xs font-bold text-muted-foreground">
             SKU
           </label>
           <input
@@ -1053,7 +1053,7 @@ function ProductMetaInputs({
           />
         </div>
         <div className="space-y-1">
-          <label htmlFor="m-prod-unit" className="text-xs font-bold text-neutral-500">
+          <label htmlFor="m-prod-unit" className="text-xs font-bold text-muted-foreground">
             {isAr ? 'الوحدة' : 'Unit'}
           </label>
           <select
@@ -1071,7 +1071,7 @@ function ProductMetaInputs({
       </div>
 
       <div className="space-y-1">
-        <label htmlFor="m-prod-cat" className="text-xs font-bold text-neutral-500">
+        <label htmlFor="m-prod-cat" className="text-xs font-bold text-muted-foreground">
           {isAr ? 'الفئة' : 'Category'}
         </label>
         <select
@@ -1142,7 +1142,7 @@ function ProductFormSheet({
           type="button"
           disabled={saving}
           onClick={onSave}
-          className="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm flex items-center justify-center gap-2"
+          className="w-full h-12 rounded-2xl bg-brand hover:bg-brand-hover text-white font-bold text-sm flex items-center justify-center gap-2"
         >
           {saving ? (
             <Loader2 size={18} className="animate-spin" />
@@ -1252,7 +1252,7 @@ function BulkPricingSheet({
           type="button"
           disabled={savingBulkPrice}
           onClick={onApply}
-          className="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm flex items-center justify-center gap-2"
+          className="w-full h-12 rounded-2xl bg-brand hover:bg-brand-hover text-white font-bold text-sm flex items-center justify-center gap-2"
         >
           {savingBulkPrice ? (
             <Loader2 size={18} className="animate-spin" />
@@ -1275,7 +1275,7 @@ function BulkPricingSheet({
               className={clsx(
                 'min-h-[40px] px-3.5 rounded-xl text-xs font-bold m3-num border',
                 bulkPercent === preset
-                  ? 'bg-[#EA580C] border-[#EA580C] text-white'
+                  ? 'bg-brand border-[#EA580C] text-white'
                   : 'bg-[#F8F9FA] dark:bg-[#0F1115] border-neutral-200 dark:border-neutral-700',
               )}
             >
@@ -1285,7 +1285,7 @@ function BulkPricingSheet({
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="bulk-pct" className="text-xs font-bold text-neutral-500">
+          <label htmlFor="bulk-pct" className="text-xs font-bold text-muted-foreground">
             {isAr ? 'النسبة المئوية (موجب للزيادة / سالب للخصم)' : 'Percentage (+ increase / - decrease)'}
           </label>
           <input
@@ -1368,7 +1368,7 @@ function IncomingStockSheet({
           type="button"
           disabled={savingIncoming}
           onClick={onSave}
-          className="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm flex items-center justify-center gap-2"
+          className="w-full h-12 rounded-2xl bg-brand hover:bg-brand-hover text-white font-bold text-sm flex items-center justify-center gap-2"
         >
           {savingIncoming ? (
             <Loader2 size={18} className="animate-spin" />
@@ -1382,7 +1382,7 @@ function IncomingStockSheet({
     >
       <div className="space-y-3.5">
         <div className="space-y-1">
-          <label htmlFor="inc-prod" className="text-xs font-bold text-neutral-500">
+          <label htmlFor="inc-prod" className="text-xs font-bold text-muted-foreground">
             {isAr ? 'الصنف' : 'Product'}
           </label>
           <select
@@ -1399,13 +1399,13 @@ function IncomingStockSheet({
           </select>
         </div>
         <div className="space-y-1">
-          <p className="text-xs font-bold text-neutral-500">{isAr ? 'المخزن' : 'Warehouse'}</p>
+          <p className="text-xs font-bold text-muted-foreground">{isAr ? 'المخزن' : 'Warehouse'}</p>
           <p className="flex min-h-11 items-center rounded-xl border border-neutral-200 px-3 text-sm font-semibold dark:border-neutral-700">
             {warehouse?.name ?? (isAr ? 'المخزن الرئيسي' : 'Main Warehouse')}
           </p>
         </div>
         <div className="space-y-1">
-          <label htmlFor="inc-qty" className="text-xs font-bold text-neutral-500">
+          <label htmlFor="inc-qty" className="text-xs font-bold text-muted-foreground">
             {isAr ? 'الكمية الواردة' : 'Quantity'}
           </label>
           <input
@@ -1418,7 +1418,7 @@ function IncomingStockSheet({
           />
         </div>
         <div className="space-y-1">
-          <label htmlFor="inc-notes" className="text-xs font-bold text-neutral-500">
+          <label htmlFor="inc-notes" className="text-xs font-bold text-muted-foreground">
             {isAr ? 'المورد / ملاحظات' : 'Supplier / Notes'}
           </label>
           <input
@@ -1575,7 +1575,7 @@ function InventoryMovementsTab({
             className={clsx(
               'min-h-[42px] px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5',
               movementsSub === 'ledger'
-                ? 'bg-[#EA580C] text-white'
+                ? 'bg-brand text-white'
                 : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800',
             )}
           >
@@ -1588,7 +1588,7 @@ function InventoryMovementsTab({
             className={clsx(
               'min-h-[42px] px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5',
               movementsSub === 'incoming'
-                ? 'bg-[#EA580C] text-white'
+                ? 'bg-brand text-white'
                 : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800',
             )}
           >
@@ -1606,7 +1606,7 @@ function InventoryMovementsTab({
               className={clsx(
                 'min-h-[42px] min-w-[42px] rounded-xl border flex items-center justify-center',
                 dateActive
-                  ? 'bg-[#EA580C] border-[#EA580C] text-white'
+                  ? 'bg-brand border-[#EA580C] text-white'
                   : 'bg-white dark:bg-[#181B21] border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300',
               )}
             >
@@ -1707,7 +1707,7 @@ function ConfirmStocktakeSheet({
             type="button"
             disabled={savingStocktake}
             onClick={onConfirm}
-            className="h-12 rounded-2xl bg-[#EA580C] text-white text-xs font-bold flex items-center justify-center gap-2"
+            className="h-12 rounded-2xl bg-brand text-white text-xs font-bold flex items-center justify-center gap-2"
           >
             {savingStocktake ? (
               <Loader2 size={16} className="animate-spin" />
@@ -1726,14 +1726,14 @@ function ConfirmStocktakeSheet({
           <div key={adj.productId} className="p-3 flex items-center justify-between text-xs gap-2">
             <div className="min-w-0">
               <p className="font-bold truncate">{adj.name}</p>
-              <p className="text-neutral-500 m3-num">
+              <p className="text-muted-foreground m3-num">
                 {adj.currentStock} → {adj.actualStock}
               </p>
             </div>
             <span
               className={clsx(
                 'font-extrabold m3-num shrink-0',
-                adj.diff > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400',
+                adj.diff > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400',
               )}
             >
               {adj.diff > 0 ? `+${adj.diff}` : adj.diff}
@@ -1828,7 +1828,7 @@ function ManageCategoriesSheet({
             type="button"
             disabled={savingCategory}
             onClick={onCreate}
-            className="min-h-[44px] px-4 rounded-xl bg-[#EA580C] text-white text-xs font-bold"
+            className="min-h-[44px] px-4 rounded-xl bg-brand text-white text-xs font-bold"
           >
             {isAr ? 'إضافة' : 'Add'}
           </button>
@@ -1838,7 +1838,7 @@ function ManageCategoriesSheet({
             <div key={cat.id} className="px-4 py-3 flex items-center justify-between">
               <div>
                 <p className="text-sm font-bold">{cat.name}</p>
-                <p className="text-[11px] text-neutral-500">
+                <p className="text-[11px] text-muted-foreground">
                   {cat._count?.products ?? 0} {isAr ? 'صنف' : 'products'}
                 </p>
               </div>
@@ -1846,7 +1846,7 @@ function ManageCategoriesSheet({
                 type="button"
                 onClick={() => onDelete(cat.id)}
                 aria-label={`Delete ${cat.name}`}
-                className="w-10 h-10 rounded-xl text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center"
+                className="w-10 h-10 rounded-xl text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center"
               >
                 <Trash2 size={16} />
               </button>
@@ -2277,7 +2277,7 @@ export default function MobileInventoryHubPage() {
             className={clsx(
               'flex-1 min-h-[42px] px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-colors',
               activeTab === tab.id
-                ? 'bg-white dark:bg-[#EA580C] text-neutral-900 dark:text-white shadow-xs'
+                ? 'bg-white dark:bg-brand text-neutral-900 dark:text-white shadow-xs'
                 : 'text-neutral-600 dark:text-neutral-400',
             )}
           >

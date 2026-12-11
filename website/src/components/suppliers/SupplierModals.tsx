@@ -151,7 +151,7 @@ function SupplyLivePreview({
         <div className="text-[10px] font-bold text-muted-foreground">
           {isAr ? 'المدفوع الآن' : 'Paid Now'}
         </div>
-        <div className="text-xs sm:text-sm font-black text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
+        <div className="text-xs sm:text-sm font-black text-emerald-800 dark:text-emerald-400 tabular-nums mt-0.5">
           {preview.amountPaid.toLocaleString(locale)} {currency}
         </div>
       </div>
@@ -159,7 +159,7 @@ function SupplyLivePreview({
         <div className="text-[10px] font-bold text-muted-foreground">
           {isAr ? 'المتبقي من التوريدة' : 'Unpaid Here'}
         </div>
-        <div className="text-xs sm:text-sm font-black text-amber-600 dark:text-amber-400 tabular-nums mt-0.5">
+        <div className="text-xs sm:text-sm font-black text-amber-800 dark:text-amber-400 tabular-nums mt-0.5">
           {preview.unpaidAmount.toLocaleString(locale)} {currency}
         </div>
       </div>
@@ -172,8 +172,8 @@ function SupplyLivePreview({
           className={clsx(
             'text-xs sm:text-sm font-black tabular-nums mt-0.5',
             preview.newBalance > 0
-              ? 'text-red-600 dark:text-red-400'
-              : 'text-emerald-600 dark:text-emerald-400',
+              ? 'text-red-700 dark:text-red-400'
+              : 'text-emerald-800 dark:text-emerald-400',
           )}
         >
           {preview.newBalance.toLocaleString(locale)} {currency}
@@ -741,7 +741,7 @@ export function PaySupplierModal({
     <SupplierDialog id="pay-supplier-modal" isAr={isAr} submitting={submitting} onClose={onClose} className="max-w-md">
         <div className="px-4 py-3.5 border-b border-border flex items-center justify-between bg-secondary/20 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="h-9 w-9 rounded-xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-xl bg-emerald-500/15 text-emerald-800 flex items-center justify-center shrink-0">
               <Banknote size={18} />
             </div>
             <div className="min-w-0">
@@ -884,8 +884,8 @@ export function PaySupplierModal({
               className={clsx(
                 'text-sm font-black tabular-nums',
                 remainingPreview > 0
-                  ? 'text-red-600 dark:text-red-400'
-                  : 'text-emerald-600 dark:text-emerald-400',
+                  ? 'text-red-700 dark:text-red-400'
+                  : 'text-emerald-800 dark:text-emerald-400',
               )}
             >
               {remainingPreview.toLocaleString(locale)} {currency}

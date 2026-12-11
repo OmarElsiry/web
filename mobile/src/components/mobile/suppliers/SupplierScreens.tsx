@@ -110,7 +110,7 @@ function BalanceCard({ title, amount, subtitle }: { title: string; amount: numbe
 function SearchField({ value, onChange, label }: { value: string; onChange: (query: string) => void; label: string }) {
   return (
     <label className={clsx(cardClass, 'flex items-center gap-2 px-3 focus-within:outline-2 focus-within:outline-orange-700')}>
-      <Search aria-hidden size={16} className="shrink-0 text-neutral-500" />
+      <Search aria-hidden size={16} className="shrink-0 text-muted-foreground" />
       <span className="sr-only">{label}</span>
       <input type="search" value={value} onChange={(event) => onChange(event.target.value)} placeholder={label} className="min-h-[44px] min-w-0 flex-1 bg-transparent text-sm outline-none" />
     </label>
@@ -132,13 +132,13 @@ function SupplierRow({ supplier }: { supplier: SupplierOverviewItem }) {
       <SupplierAvatar supplier={supplier} />
       <div className="min-w-0 flex-1">
         <p className="break-words text-sm font-bold" dir="auto">{supplier.name}</p>
-        {supplier.phone && <p className="text-xs text-neutral-500 dark:text-neutral-400" dir="auto">{supplier.phone}</p>}
+        {supplier.phone && <p className="text-xs text-muted-foreground dark:text-neutral-400" dir="auto">{supplier.phone}</p>}
       </div>
       <div className="shrink-0 text-end">
         <p className={clsx('text-sm font-bold tabular-nums', hasBalance && 'text-orange-800 dark:text-orange-300')}>{formatEgp(supplier.balance, locale)}</p>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">{hasBalance ? (copy.outstanding) : (copy.noBalance)}</p>
+        <p className="text-xs text-muted-foreground dark:text-neutral-400">{hasBalance ? (copy.outstanding) : (copy.noBalance)}</p>
       </div>
-      <Arrow aria-hidden size={15} className="shrink-0 text-neutral-500" />
+      <Arrow aria-hidden size={15} className="shrink-0 text-muted-foreground" />
     </Link>
   );
 }
@@ -289,7 +289,7 @@ function EntryCard({ entry, showSupplier = false, onEdit }: { entry: SupplierLed
                 </Link>
               ) : returned ? (isAr ? 'مرتجع مورد' : 'Supplier return') : receipt ? copy.receipt : copy.payment}
             </h3>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            <p className="text-xs text-muted-foreground dark:text-neutral-400">
               {entry.eventDate ? date : (isAr ? `سُجل ${date}` : `Recorded ${date}`)}
             </p>
           </div>

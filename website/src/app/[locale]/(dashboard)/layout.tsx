@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, useRef, memo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, memo, Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import { Link, usePathname, useRouter } from '@/i18n/routing';
 import { useTranslations, useLocale } from 'next-intl';
@@ -182,7 +182,7 @@ const SidebarGroup = memo(function SidebarGroup({
           aria-expanded={showItems}
           aria-controls={panelId}
           onClick={() => setIsOpen((prev) => !prev)}
-          className="w-full flex items-center justify-between px-5 py-1.5 text-xs font-semibold text-muted-foreground/80 hover:text-foreground transition-colors"
+          className="w-full flex items-center justify-between px-5 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
         >
           <span>{t(`groups.${id}`)}</span>
           {isOpen ? (
@@ -358,14 +358,14 @@ function QuickExportsPopover({
             onClick={onCloseExports}
             className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-secondary text-xs font-semibold transition-colors"
           >
-            <FileText size={15} className="text-amber-600 shrink-0" />
+            <FileText size={15} className="text-amber-800 shrink-0" />
             <span>{isAr ? 'كشف المديونيات للطباعة' : 'Printable Debts Ledger'}</span>
           </Link>
           <ReportDownloadButton
             url="/api/exports?type=daily"
             fallbackFilename="sales_export_daily.csv"
             label={isAr ? 'مبيعات اليوم (CSV)' : 'Daily Sales (CSV)'}
-            icon={<FileSpreadsheet size={15} className="text-emerald-600 shrink-0" />}
+            icon={<FileSpreadsheet size={15} className="text-emerald-800 shrink-0" />}
             onComplete={onCloseExports}
             className="w-full text-start flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-secondary text-xs font-semibold transition-colors disabled:opacity-60"
           />
@@ -549,7 +549,7 @@ function SidebarFooterActions({
           data-testid="sidebar-hidden-guide-link"
           title={isAr ? 'دليل الاستخدام والأسئلة الشائعة' : 'System Guide & FAQ'}
           className={clsx(
-            'flex items-center gap-2 w-full rounded-lg text-[11px] text-muted-foreground/65 hover:text-muted-foreground hover:bg-secondary/50 transition-colors',
+            'flex items-center gap-2 w-full rounded-lg text-[11px] text-muted-foreground hover:text-muted-foreground hover:bg-secondary/50 transition-colors',
             isCollapsed ? 'md:justify-center p-1.5' : 'px-3 py-1.5',
           )}
         >
@@ -687,7 +687,7 @@ function DashboardTopHeader({
         <button
           type="button"
           onClick={onToggleLocale}
-          aria-label={isAr ? 'Switch to English' : 'التبديل للعربية'}
+          aria-label={isAr ? 'EN – Switch to English' : 'عربي – التبديل للعربية'}
           className="h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl bg-background border border-border hover:bg-secondary text-xs font-bold flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
         >
           <Globe size={14} />
@@ -982,9 +982,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         <div
           data-testid="website-dashboard-scroll"
-          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain touch-scroll p-3 sm:p-4 lg:p-5 pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-5 bg-background print:overflow-visible print:p-0"
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain touch-scroll mb-[calc(64px+env(safe-area-inset-bottom))] p-3 sm:p-4 md:mb-0 lg:p-5 bg-background print:mb-0 print:overflow-visible print:p-0"
         >
-          <div className="@container max-w-[1440px] mx-auto min-w-0">{children}</div>
+          <div className="@container max-w-[1440px] mx-auto min-w-0">
+            <Suspense fallback={<p role="status" className="p-4 text-sm text-muted-foreground">{isAr ? 'جارٍ التحميل…' : 'Loading…'}</p>}>
+              {children}
+            </Suspense>
+          </div>
         </div>
       </main>
 

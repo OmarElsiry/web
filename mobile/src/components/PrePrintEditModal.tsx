@@ -65,10 +65,10 @@ export default memo(function PrePrintEditModal({ customer, onClose, onPrint }: P
           <div className="flex justify-between items-start">
             <div>
               <h2 className="text-xl font-bold text-gray-800">تعديل الفاتورة قبل الطباعة</h2>
-              <p className="text-sm text-gray-500 mt-1">{customer.name} - {customer.governorate}</p>
+              <p className="text-sm text-gray-600 mt-1">{customer.name} - {customer.governorate}</p>
             </div>
             <button onClick={onClose} className="p-2 hover:bg-gray-200/50 rounded-full transition-colors">
-              <X className="w-5 h-5 text-gray-500" />
+              <X className="w-5 h-5 text-gray-600" />
             </button>
           </div>
         </div>
@@ -90,7 +90,7 @@ export default memo(function PrePrintEditModal({ customer, onClose, onPrint }: P
 
           <div className="bg-blue-50/70 rounded-2xl p-5 border border-blue-100">
             <div className="flex items-center gap-2 mb-4">
-              <Calculator className="w-4 h-4 text-blue-600" />
+              <Calculator className="w-4 h-4 text-blue-700" />
               <h3 className="text-sm font-semibold text-blue-800">تطبيق خصم</h3>
             </div>
             
@@ -124,7 +124,7 @@ export default memo(function PrePrintEditModal({ customer, onClose, onPrint }: P
 
           <div className="pt-4 border-t border-gray-100 flex justify-between items-end">
             <div>
-              <p className="text-sm text-gray-500">الإجمالي النهائي</p>
+              <p className="text-sm text-gray-600">الإجمالي النهائي</p>
               <p className="text-3xl font-bold text-gray-900 mt-1">{finalTotal.toFixed(2)}</p>
             </div>
           </div>

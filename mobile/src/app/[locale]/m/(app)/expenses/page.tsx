@@ -182,7 +182,7 @@ function ExpensesSummaryCard({
     <section className="p-5 rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 space-y-3">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-xs text-neutral-500">{isAr ? 'إجمالي المصروفات' : 'Total Expenses'}</p>
+          <p className="text-xs text-muted-foreground">{isAr ? 'إجمالي المصروفات' : 'Total Expenses'}</p>
           <p className="text-2xl font-extrabold m3-num mt-1">{formatEgp(grandTotal, locale)}</p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -193,7 +193,7 @@ function ExpensesSummaryCard({
             className={clsx(
               'min-h-[44px] min-w-[44px] rounded-2xl border flex items-center justify-center',
               showDateFilter || hasDates
-                ? 'bg-[#EA580C] border-[#EA580C] text-white'
+                ? 'bg-brand border-[#EA580C] text-white'
                 : 'bg-[#F8F9FA] dark:bg-[#0F1115] border-neutral-200 dark:border-neutral-800',
             )}
           >
@@ -213,11 +213,11 @@ function ExpensesSummaryCard({
 
       <div className="grid grid-cols-2 gap-3 pt-3 border-t border-neutral-100 dark:border-neutral-800 text-xs">
         <div>
-          <p className="text-neutral-500">{isAr ? 'مرتبات' : 'Salaries'}</p>
+          <p className="text-muted-foreground">{isAr ? 'مرتبات' : 'Salaries'}</p>
           <p className="font-extrabold m3-num mt-0.5">{formatEgp(salaryTotal, locale)}</p>
         </div>
         <div>
-          <p className="text-neutral-500">{isAr ? 'مصروفات تشغيل' : 'Operating'}</p>
+          <p className="text-muted-foreground">{isAr ? 'مصروفات تشغيل' : 'Operating'}</p>
           <p className="font-extrabold m3-num mt-0.5">{formatEgp(nonSalaryTotal, locale)}</p>
         </div>
       </div>
@@ -226,7 +226,7 @@ function ExpensesSummaryCard({
         <button
           type="button"
           onClick={onOpenAdd}
-          className="min-h-[44px] px-3 rounded-2xl bg-[#EA580C] text-white text-xs font-bold flex items-center justify-center gap-1.5"
+          className="min-h-[44px] px-3 rounded-2xl bg-brand text-white text-xs font-bold flex items-center justify-center gap-1.5"
         >
           <Plus size={16} />
           <span>{isAr ? 'مصروف جديد' : 'Add Expense'}</span>
@@ -270,14 +270,14 @@ function ExpensesListSection({
   if (loading) {
     return (
       <div className="py-10 flex justify-center">
-        <Loader2 size={24} className="animate-spin text-[#EA580C]" />
+        <Loader2 size={24} className="animate-spin text-primary" />
       </div>
     );
   }
 
   if (filteredExpenses.length === 0) {
     return (
-      <div className="p-8 text-center text-sm text-neutral-500 bg-white dark:bg-[#181B21] rounded-2xl border border-neutral-200 dark:border-neutral-800">
+      <div className="p-8 text-center text-sm text-muted-foreground bg-white dark:bg-[#181B21] rounded-2xl border border-neutral-200 dark:border-neutral-800">
         {isAr ? 'لا توجد مصروفات مطابقة.' : 'No matching expenses found.'}
       </div>
     );
@@ -292,19 +292,19 @@ function ExpensesListSection({
         >
           <div className="min-w-0">
             <p className="text-sm font-bold truncate">{exp.description}</p>
-            <p className="text-xs text-neutral-500 mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               {exp.category || 'GENERAL'} · {exp.userName} · {formatShortDate(exp.date, locale)}
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span className="text-sm font-extrabold text-red-600 dark:text-red-400 m3-num">
+            <span className="text-sm font-extrabold text-red-700 dark:text-red-400 m3-num">
               {formatEgp(exp.amount, locale)}
             </span>
             <button
               type="button"
               onClick={() => onDelete(exp)}
               aria-label={`Delete ${exp.description}`}
-              className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center"
+              className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 flex items-center justify-center"
             >
               <Trash2 size={15} />
             </button>
@@ -315,7 +315,7 @@ function ExpensesListSection({
         <button
           type="button"
           onClick={onLoadMore}
-          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-[#EA580C] dark:text-[#FB923C]"
+          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
         >
           {isAr
             ? `عرض المزيد (${visible.remainingCount} مصروف متبقي)`
@@ -371,7 +371,7 @@ function AddExpenseSheet({
           type="button"
           disabled={saving}
           onClick={onSave}
-          className="w-full h-12 rounded-2xl bg-[#EA580C] text-white font-bold text-sm flex items-center justify-center gap-2"
+          className="w-full h-12 rounded-2xl bg-brand text-white font-bold text-sm flex items-center justify-center gap-2"
         >
           {saving ? (
             <Loader2 size={18} className="animate-spin" />
@@ -386,7 +386,7 @@ function AddExpenseSheet({
     >
       <div className="space-y-3.5">
         <div className="space-y-1">
-          <label htmlFor="exp-desc" className="text-xs font-bold text-neutral-500">
+          <label htmlFor="exp-desc" className="text-xs font-bold text-muted-foreground">
             {isAr ? 'الوصف' : 'Description'}
           </label>
           <input
@@ -400,7 +400,7 @@ function AddExpenseSheet({
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           <div className="space-y-1">
-            <label htmlFor="exp-amt" className="text-xs font-bold text-neutral-500">
+            <label htmlFor="exp-amt" className="text-xs font-bold text-muted-foreground">
               {isAr ? 'المبلغ (ج.م)' : 'Amount (EGP)'}
             </label>
             <input
@@ -414,7 +414,7 @@ function AddExpenseSheet({
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="exp-date" className="text-xs font-bold text-neutral-500">
+            <label htmlFor="exp-date" className="text-xs font-bold text-muted-foreground">
               {isAr ? 'التاريخ' : 'Date'}
             </label>
             <input
@@ -428,7 +428,7 @@ function AddExpenseSheet({
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           <div className="space-y-1">
-            <label htmlFor="exp-cat" className="text-xs font-bold text-neutral-500">
+            <label htmlFor="exp-cat" className="text-xs font-bold text-muted-foreground">
               {isAr ? 'التصنيف' : 'Category'}
             </label>
             <select
@@ -445,7 +445,7 @@ function AddExpenseSheet({
             </select>
           </div>
           <div className="space-y-1">
-            <label htmlFor="exp-user" className="text-xs font-bold text-neutral-500">
+            <label htmlFor="exp-user" className="text-xs font-bold text-muted-foreground">
               {isAr ? 'الموظف' : 'Staff'}
             </label>
             <select
@@ -646,7 +646,7 @@ export default function MobileExpensesPage() {
                 setStartDate('');
                 setEndDate('');
               }}
-              className="text-xs font-bold text-red-600 dark:text-red-400 flex items-center gap-1"
+              className="text-xs font-bold text-red-700 dark:text-red-400 flex items-center gap-1"
             >
               <X size={13} />
               <span>{isAr ? 'مسح التاريخ' : 'Clear dates'}</span>
@@ -667,7 +667,7 @@ export default function MobileExpensesPage() {
             className={clsx(
               'min-h-[38px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0',
               catFilter === c.id
-                ? 'bg-[#EA580C] text-white'
+                ? 'bg-brand text-white'
                 : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300',
             )}
           >

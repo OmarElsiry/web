@@ -41,7 +41,7 @@ export function ReportDownloadButton({
   if (status === 'loading') {
     activeIcon = <Loader2 size={14} className="animate-spin shrink-0 text-primary" />;
   } else if (status === 'done') {
-    activeIcon = <Check size={14} className="shrink-0 text-emerald-600" />;
+    activeIcon = <Check size={14} className="shrink-0 text-emerald-800" />;
   } else if (status === 'error') {
     activeIcon = <AlertCircle size={14} className="shrink-0 text-destructive" />;
   }

@@ -30,7 +30,11 @@ function buildServerActionResponse(request: NextRequest): NextResponse {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('X-NEXT-INTL-LOCALE', locale);
 
-  const pathname = request.nextUrl.pathname;
+  // Next can forward an action to a worker using its dynamic route template.
+  // Resolve that segment before rewriting so the request reaches the worker's page.
+  const pathname = request.headers.get('x-action-forwarded') === '1'
+    ? request.nextUrl.pathname.replace(/^\/(?:\[locale\]|%5Blocale%5D)(?=\/|$)/i, '')
+    : request.nextUrl.pathname;
   const hasLocalePrefix = /^\/(en|ar)(\/|$)/.test(pathname);
   if (hasLocalePrefix) {
     return NextResponse.next({ request: { headers: requestHeaders } });

@@ -825,6 +825,12 @@ function SupplierReturnForm({ receiptId, locale, working, onWorking, onBack, onS
   const items = Object.entries(quantities).filter(([, quantity]) => Number(quantity) > 0)
     .map(([productId, quantity]) => ({ productId, quantity: Number(quantity) }));
 
+  const invalidQuantity = quote?.lines.some(line => {
+    const quantity = Number(quantities[line.id] || 0);
+    return !Number.isInteger(quantity) || quantity < 0 || quantity > line.available;
+  });
+  const invalidAmount = Boolean(quote && amount && (credit <= 0 || credit > quote.creditLimit));
+
   useEffect(() => {
     let active = true;
     void manageSupplierReturn(receiptId).then(result => {
@@ -837,7 +843,7 @@ function SupplierReturnForm({ receiptId, locale, working, onWorking, onBack, onS
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!quote || !items.length || saving.current) return;
+    if (!quote || !items.length || invalidQuantity || invalidAmount || saving.current) return;
     saving.current = true;
     onWorking(true);
     setError('');
@@ -867,7 +873,7 @@ function SupplierReturnForm({ receiptId, locale, working, onWorking, onBack, onS
               <div>
                 <strong>{line.name} · {line.sku}</strong>
                 <p className="text-sm">{ar ? 'متاح للرد' : 'Available to return'} {line.available}</p>
-                <p className="text-sm">{ar ? 'المخزون بعد الرد' : 'Stock after return'} {line.stock} → {line.stock - Number(quantities[line.id] || 0)}</p>
+                <p className="text-sm">{ar ? 'المخزون بعد الرد' : 'Stock after return'} {line.stock} → {invalidQuantity ? '—' : line.stock - Number(quantities[line.id] || 0)}</p>
               </div>
               <label className="grid gap-1 text-sm">
                 {ar ? 'كمية الرد' : 'Return quantity'}
@@ -891,10 +897,16 @@ function SupplierReturnForm({ receiptId, locale, working, onWorking, onBack, onS
           )}
         </>
       )}
+      {invalidQuantity && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">
+        {ar ? 'أدخل عددًا صحيحًا لا يتجاوز الكمية المتاحة للرد.' : 'Enter a whole quantity within the available return limit.'}
+      </p>}
+      {invalidAmount && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">
+        {ar ? 'أدخل قيمة موجبة في حدود القيمة المتبقية للتوريد.' : 'Enter a positive value within the remaining receipt value.'}
+      </p>}
       {error && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{(messages[error] ?? messages.save_failed)[ar ? 0 : 1]}</p>}
       <div className="grid gap-2 sm:flex sm:justify-end">
         <button type="button" onClick={onBack} disabled={working} className={secondaryClass}>{ar ? 'رجوع' : 'Go back'}</button>
-        <button type="submit" disabled={working || error === 'receipt_changed' || !quote || items.length === 0 || credit <= 0 || (recovery > 0 && !recoverOutside)}
+        <button type="submit" disabled={working || error === 'receipt_changed' || !quote || items.length === 0 || invalidQuantity || invalidAmount || credit <= 0 || (recovery > 0 && !recoverOutside)}
           className={primaryClass}>{ar ? 'تأكيد مرتجع المورد' : 'Confirm supplier return'}</button>
       </div>
     </form>
