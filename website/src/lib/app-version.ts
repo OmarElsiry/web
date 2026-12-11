@@ -12,8 +12,8 @@ export interface AppReleaseManifest {
 }
 
 /**
- * Single source of truth for the latest packaged Android APK release.
- * Keep versionCode and versionName synchronized with mobile/android/app/build.gradle.
+ * Release manifest for installed com.zone.erp.android devices.
+ * Its entries must use the signer and package ID accepted by those devices.
  */
 export const CURRENT_ANDROID_RELEASE: AppReleaseManifest = {
   appId: 'com.zone.erp.android',
@@ -27,3 +27,8 @@ export const CURRENT_ANDROID_RELEASE: AppReleaseManifest = {
   },
   releasedAt: '2026-11-30T22:25:00.000Z',
 };
+
+export const ANDROID_MOBILE_DOWNLOAD = {
+  filename: 'zone-erp-mobile-1.2.1.apk',
+  version: '1.2.1',
+} as const;

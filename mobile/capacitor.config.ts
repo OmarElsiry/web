@@ -7,8 +7,8 @@
 const serverUrl = process.env.CAPACITOR_SERVER_URL || 'https://web-mobile-sepia-tau.vercel.app/ar/m';
 
 const config = {
-  appId: 'com.zone.erp.android',
-  appName: 'ZONE ERP',
+  appId: 'com.zone.erp.mobile',
+  appName: 'ZONE ERP Mobile',
   webDir: 'public',
   bundledWebRuntime: false,
   server: {

@@ -4,7 +4,7 @@ android {
     namespace = "com.zone.erp.android"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.zone.erp.android"
+        applicationId "com.zone.erp.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 4

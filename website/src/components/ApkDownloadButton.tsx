@@ -3,6 +3,7 @@
 import { useState, useCallback, useSyncExternalStore } from 'react';
 import { Download, Loader2, Check, AlertCircle } from 'lucide-react';
 import clsx from 'clsx';
+import { ANDROID_MOBILE_DOWNLOAD } from '@/lib/app-version';
 
 const subscribeNoop = () => () => {};
 
@@ -44,7 +45,7 @@ export function ApkDownloadButton({
     if (status === 'downloading') return;
     setStatus('downloading');
     try {
-      const response = await fetch('/api/download-apk', {
+      const response = await fetch(`/${ANDROID_MOBILE_DOWNLOAD.filename}`, {
         method: 'GET',
         credentials: 'same-origin',
         cache: 'no-store',
@@ -56,7 +57,7 @@ export function ApkDownloadButton({
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = objectUrl;
-      anchor.download = 'zone-erp-debug.apk';
+      anchor.download = ANDROID_MOBILE_DOWNLOAD.filename;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -78,7 +79,9 @@ export function ApkDownloadButton({
     if (status === 'downloading') return isAr ? 'جاري التحميل...' : 'Downloading...';
     if (status === 'done') return isAr ? 'تم تحميل APK' : 'APK Downloaded';
     if (status === 'error') return isAr ? 'فشل التحميل' : 'Download Failed';
-    return isAr ? 'تحميل Android APK' : 'Download APK';
+    return isAr
+      ? `تحميل Android ${ANDROID_MOBILE_DOWNLOAD.version}`
+      : `Download Android ${ANDROID_MOBILE_DOWNLOAD.version}`;
   })();
 
   const icon = (() => {

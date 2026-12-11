@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { ANDROID_MOBILE_DOWNLOAD } from "./src/lib/app-version";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
@@ -29,6 +30,13 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      {
+        source: `/${ANDROID_MOBILE_DOWNLOAD.filename}`,
+        headers: [
+          { key: "Content-Type", value: "application/vnd.android.package-archive" },
+          { key: "Content-Disposition", value: `attachment; filename="${ANDROID_MOBILE_DOWNLOAD.filename}"` },
+        ],
+      },
       {
         source: "/(.*)",
         headers: [
