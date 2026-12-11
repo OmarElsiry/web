@@ -35,6 +35,7 @@ interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
   locale: string;
+  showInventory: boolean;
   navItems: Array<{
     to: string;
     label: string;
@@ -125,6 +126,7 @@ function buildPreferenceItems(params: {
 
 function buildCommandItems(params: {
   navItems: CommandPaletteProps['navItems'];
+  showInventory: boolean;
   isAr: boolean;
   theme: 'light' | 'dark';
   onClose: () => void;
@@ -213,7 +215,7 @@ function buildCommandItems(params: {
     onSwitchToMobile,
   });
 
-  return [...pages, ...reports, ...preferences];
+  return [...pages, ...reports.filter(({ id }) => params.showInventory || id !== 'report:inventory-pdf'), ...preferences];
 }
 
 export const CommandPalette = memo(function CommandPalette({
@@ -221,6 +223,7 @@ export const CommandPalette = memo(function CommandPalette({
   onClose,
   locale,
   navItems,
+  showInventory,
   onNavigate,
   onToggleTheme,
   theme,
@@ -245,6 +248,7 @@ export const CommandPalette = memo(function CommandPalette({
     () =>
       buildCommandItems({
         navItems,
+        showInventory,
         isAr,
         theme,
         onClose,
@@ -253,7 +257,7 @@ export const CommandPalette = memo(function CommandPalette({
         onToggleLocale,
         onSwitchToMobile,
       }),
-    [navItems, isAr, theme, onClose, onNavigate, onToggleTheme, onToggleLocale, onSwitchToMobile],
+    [navItems, showInventory, isAr, theme, onClose, onNavigate, onToggleTheme, onToggleLocale, onSwitchToMobile],
   );
 
   const filtered = useMemo(() => {

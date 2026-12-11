@@ -2,6 +2,8 @@
 'use server'
 
 import getPrisma from '@/lib/prisma';
+import { getCurrentUser } from './permissions';
+import { canManageInvoices } from '@/lib/permissions';
 import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
 import { revalidatePath } from 'next/cache';
 import { PrismaClient } from '@/generated/client';
@@ -16,7 +18,6 @@ type RefundItemInput = {
 
 type CreateRefundInput = {
     invoiceId?: string;
-    userId: string;
     items: RefundItemInput[];
     reason?: string;
 };
@@ -120,12 +121,21 @@ async function processRefundStockUpdates(tx: any, items: RefundItemInput[], user
 
 export async function createRefund(data: CreateRefundInput) {
     const prisma: PrismaClient = getPrisma();
-    const { invoiceId, userId, items, reason } = data;
+    const { invoiceId, items, reason } = data;
 
     // Calculate total amount
     const totalAmount = items.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
 
     try {
+        const session = await getCurrentUser();
+        const actor = session && await prisma.user.findUnique({
+            where: { id: session.id },
+            select: { id: true, role: true, permissions: true },
+        });
+        if (!actor || !canManageInvoices(actor)) {
+            return { success: false, error: 'You do not have permission to process refunds.' };
+        }
+        const userId = actor.id;
         await prisma.$transaction(async (tx) => {
             // 0. Verify quantities if linked to an invoice (Security & Integrity Check)
             if (invoiceId) {

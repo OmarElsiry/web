@@ -2,7 +2,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import PDFDocument from 'pdfkit';
 import getPrisma from '@/lib/prisma';
-import { jsonErrorResponse } from '@/lib/errors';
+import { canViewInventoryReport } from '@/lib/permissions';
+import { AuthorizationError, jsonErrorResponse } from '@/lib/errors';
 import { checkApiRateLimit, requireApiAuth } from '@/lib/security';
 import path from 'path';
 import fs from 'fs';
@@ -22,6 +23,12 @@ export async function GET(request: NextRequest) {
 
     try {
         const prisma = getPrisma();
+        const actor = await prisma.user.findUnique({
+            where: { id: auth.userId },
+            select: { role: true, permissions: true },
+        });
+        if (!canViewInventoryReport(actor)) throw new AuthorizationError();
+
 
         // Fetch all products with categories and inventory locations
         const products = await prisma.product.findMany({

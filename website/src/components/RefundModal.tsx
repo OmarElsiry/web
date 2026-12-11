@@ -3,7 +3,6 @@
 import { useState, useCallback, useMemo, memo } from 'react';
 import { X, AlertCircle, Loader2, RefreshCcw, ShieldAlert, Check } from 'lucide-react';
 import { createRefund } from '@/app/actions/refunds';
-import { getCurrentUser } from '@/app/actions/auth';
 import clsx from 'clsx';
 
 interface Product {
@@ -105,9 +104,6 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
         setError(null);
 
         try {
-            const user = await getCurrentUser();
-            if (!user) throw new Error('User not authenticated.');
-
             const itemsToRefund = refundItems
                 .filter(item => item.refundQuantity > 0)
                 .map(item => ({
@@ -119,7 +115,6 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
 
             const result = await createRefund({
                 invoiceId: invoice.id,
-                userId: user.id,
                 items: itemsToRefund,
                 reason
             });

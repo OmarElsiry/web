@@ -1,3 +1,5 @@
+import { getCurrentUser } from '@/app/actions/permissions';
+import { canViewInventoryReport, hasBusinessPermission } from '@/lib/permissions';
 import { getDashboardStats } from '@/app/actions/dashboard';
 import { getAuditLogs } from '@/app/actions/audit';
 import { getDebts } from '@/app/actions/debts';
@@ -82,15 +84,23 @@ async function fetchDashboardOverview() {
 }
 
 function DashboardQuickOps({
+  user,
   isAr,
   t,
 }: {
+  user: Awaited<ReturnType<typeof getCurrentUser>>;
   isAr: boolean;
   t: Awaited<ReturnType<typeof getTranslations>>;
 }) {
+  const sales = hasBusinessPermission(user, 'sales');
+  const incoming = hasBusinessPermission(user, 'movements');
+  const stocktake = hasBusinessPermission(user, 'stocktake');
+  const refunds = hasBusinessPermission(user, 'invoices');
+  if (!sales && !incoming && !stocktake && !refunds) return null;
+
   return (
     <section aria-label={isAr ? 'إجراءات سريعة' : 'Quick actions'} className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
-      <Link
+      {sales && (<Link
         href="/sales"
         className="p-2 sm:p-2.5 rounded-xl bg-card border border-border hover:border-primary/40 transition-colors flex flex-col items-center justify-center gap-1 text-center min-w-0 group"
       >
@@ -100,9 +110,9 @@ function DashboardQuickOps({
         <span className="text-[clamp(10px,1.1cqw+6px,12.5px)] font-bold text-foreground leading-tight truncate max-w-full">
           {t('actions.newSale')}
         </span>
-      </Link>
+      </Link>)}
 
-      <Link
+      {incoming && (<Link
         href="/incoming"
         className="p-2 sm:p-2.5 rounded-xl bg-card border border-border hover:border-primary/40 transition-colors flex flex-col items-center justify-center gap-1 text-center min-w-0 group"
       >
@@ -112,9 +122,9 @@ function DashboardQuickOps({
         <span className="text-[clamp(10px,1.1cqw+6px,12.5px)] font-bold text-foreground leading-tight truncate max-w-full">
           {t('actions.addStock')}
         </span>
-      </Link>
+      </Link>)}
 
-      <Link
+      {stocktake && (<Link
         href="/stocktake"
         className="p-2 sm:p-2.5 rounded-xl bg-card border border-border hover:border-primary/40 transition-colors flex flex-col items-center justify-center gap-1 text-center min-w-0 group"
       >
@@ -124,9 +134,9 @@ function DashboardQuickOps({
         <span className="text-[clamp(10px,1.1cqw+6px,12.5px)] font-bold text-foreground leading-tight truncate max-w-full">
           {isAr ? 'جرد المخزون' : 'Stocktake'}
         </span>
-      </Link>
+      </Link>)}
 
-      <Link
+      {refunds && (<Link
         href="/refunds"
         className="p-2 sm:p-2.5 rounded-xl bg-card border border-border hover:border-primary/40 transition-colors flex flex-col items-center justify-center gap-1 text-center min-w-0 group"
       >
@@ -136,7 +146,7 @@ function DashboardQuickOps({
         <span className="text-[clamp(10px,1.1cqw+6px,12.5px)] font-bold text-foreground leading-tight truncate max-w-full">
           {isAr ? 'المرتجعات' : 'Refunds'}
         </span>
-      </Link>
+      </Link>)}
     </section>
   );
 }
@@ -148,10 +158,11 @@ export default async function DashboardPage({
 }) {
   const { locale } = await params;
   const isAr = locale === 'ar';
-  const [{ stats, recentLogs, totalDebts, debtorCount }, t, ts] = await Promise.all([
+  const [{ stats, recentLogs, totalDebts, debtorCount }, t, ts, user] = await Promise.all([
     fetchDashboardOverview(),
     getTranslations({ locale, namespace: 'Home' }),
     getTranslations({ locale, namespace: 'Sales' }),
+    getCurrentUser(),
   ]);
   const currency = ts('currency');
   const maxWeekly = Math.max(1, ...stats.weeklyData.map((d) => Number(d.amount || 0)));
@@ -168,6 +179,7 @@ export default async function DashboardPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+          {canViewInventoryReport(user) && (
           <ReportDownloadButton
             url="/api/reports/inventory/pdf"
             fallbackFilename="inventory-valuation.pdf"
@@ -175,6 +187,7 @@ export default async function DashboardPage({
             icon={<FileDown size={13} className="text-primary shrink-0" />}
             className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg bg-card border border-border hover:bg-secondary text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
           />
+          )}
           <Link
             href={'/reports/debts' as any}
             className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg bg-card border border-border hover:bg-secondary text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
@@ -276,7 +289,7 @@ export default async function DashboardPage({
       </section>
 
       {/* Compact 4-Icon Quick Operations Row */}
-      <DashboardQuickOps isAr={isAr} t={t} />
+      <DashboardQuickOps user={user} isAr={isAr} t={t} />
 
       {/* 12-Col Analytics + Recent Sales Row */}
       <section className="grid gap-3 @3xl:grid-cols-12">

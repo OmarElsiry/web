@@ -88,7 +88,7 @@ export function sanitizeCsvValue(rawValue: string): string {
 export function extractTablesToCsv(html: string): string | null {
   const tableRegex = /<table\b[^>]*>([\s\S]*?)<\/table>/gi;
   const rowRegex = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
-  const cellRegex = /<(th|td)\b[^>]*>([\s\S]*?)<\/\1>/gi;
+  const cellRegex = /<(th|td)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
 
   const csvLines: string[] = [];
   let tableMatch: RegExpExecArray | null;
@@ -103,7 +103,9 @@ export function extractTablesToCsv(html: string): string | null {
       const cells: string[] = [];
       let cellMatch: RegExpExecArray | null;
       while ((cellMatch = cellRegex.exec(rowMatch[1])) !== null) {
-        cells.push(sanitizeCsvValue(stripHtmlTags(cellMatch[2])));
+        cells.push(sanitizeCsvValue(stripHtmlTags(cellMatch[3])));
+        const span = /\bcolspan\s*=\s*["']?(\d+)/i.exec(cellMatch[2]);
+        if (span) cells.push(...Array(Math.max(0, Math.min(100, Number(span[1])) - 1)).fill(''));
       }
       if (cells.length > 0 && cells.some((c) => c !== '' && c !== '""')) {
         csvLines.push(cells.join(','));

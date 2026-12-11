@@ -78,3 +78,11 @@ test('buildStandaloneReportHtml injects print toolbar and print-hide styles', ()
   assert.ok(out.includes('@media print'));
   assert.ok(out.includes('Print / Save as PDF'));
 });
+
+test('the totals from a report footer stay in the amount column in CSV', () => {
+  const html = '<table><thead><tr><th>Date</th><th>Invoice</th><th>Buyer</th><th>Amount</th><th>Payment</th></tr></thead>'
+    + '<tfoot><tr><td colspan="3">TOTAL</td><td>EGP 7,915</td><td></td></tr></tfoot></table>';
+  const csv = extractTablesToCsv(html);
+  assert.ok(csv);
+  assert.equal(csv.split('\r\n')[1], 'TOTAL,,,"EGP 7,915",');
+});

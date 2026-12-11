@@ -37,6 +37,7 @@ import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import { roundCurrency } from '@/lib/customer-payments';
 import { printHtmlDocument } from '@/components/ui/PrintExport';
 import { BottomSheet } from '@/components/mobile/BottomSheet';
+import { canManageInvoices } from '@/lib/permissions';
 import { useMobileSession } from '@/components/mobile/MobileShell';
 import { useMobileToast } from '@/components/mobile/ToastProvider';
 import { SearchInput } from '@/components/ui/SearchInput';
@@ -445,7 +446,7 @@ function RefundsTabView({
   visibleCount: number;
   isAr: boolean;
   locale: string;
-  onOpenStandalone: () => void;
+  onOpenStandalone?: () => void;
   onLoadMore: () => void;
 }) {
   const visible = useMemo(
@@ -456,14 +457,14 @@ function RefundsTabView({
   return (
     <div className="space-y-3">
       <div className="flex justify-end">
-        <button
+        {onOpenStandalone && <button
           type="button"
           onClick={onOpenStandalone}
           className="min-h-[44px] px-4 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold flex items-center gap-2"
         >
           <RefreshCcw size={16} />
           <span>{isAr ? 'مرتجع مباشر جديد' : 'New Direct Refund'}</span>
-        </button>
+        </button>}
       </div>
 
       {loading ? (
@@ -567,6 +568,7 @@ function InvoiceDetailsSheet({
   onClose,
   onOpenRefund,
   onOpenEdit,
+  allowInvoiceChanges,
 }: {
   invoice: InvoiceRecord | null;
   isAr: boolean;
@@ -574,6 +576,7 @@ function InvoiceDetailsSheet({
   onClose: () => void;
   onOpenRefund: (inv: InvoiceRecord) => void;
   onOpenEdit: (inv: InvoiceRecord) => void;
+  allowInvoiceChanges: boolean;
 }) {
   return (
     <BottomSheet
@@ -586,7 +589,7 @@ function InvoiceDetailsSheet({
           : undefined
       }
       footer={
-        invoice && (
+        invoice && allowInvoiceChanges && (
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
@@ -1071,7 +1074,8 @@ export default function MobileInvoicesAndRefundsPage() {
   const locale = useLocale();
   const isAr = locale === 'ar';
   const searchParams = useSearchParams();
-  const { user } = useMobileSession();
+  const { user, loadingUser } = useMobileSession();
+  const allowInvoiceChanges = !loadingUser && canManageInvoices(user);
   const { showToast } = useMobileToast();
 
   const initialTab = searchParams.get('tab') === 'refunds' ? 'refunds' : 'invoices';
@@ -1248,7 +1252,7 @@ export default function MobileInvoicesAndRefundsPage() {
   const refundValidation = useMemo(() => validateRefundDraft(refundLines), [refundLines]);
 
   const handleSubmitRefund = async () => {
-    if (!refundValidation.valid || submittingRefund) return;
+    if (!allowInvoiceChanges || !refundValidation.valid || submittingRefund) return;
     if (!user?.id) {
       showToast(isAr ? 'يرجى تسجيل الدخول أولاً.' : 'User session required.', 'error');
       return;
@@ -1257,7 +1261,6 @@ export default function MobileInvoicesAndRefundsPage() {
     try {
       const res = await createRefund({
         invoiceId: refundInvoiceId,
-        userId: user.id,
         items: refundValidation.selectedItems,
         reason: refundReason.trim() || undefined,
       });
@@ -1357,7 +1360,7 @@ export default function MobileInvoicesAndRefundsPage() {
             setPreparingReport(true);
             try {
               const due = await getCurrentInvoiceReportDue(invoicesForReport.map(({ id }) => id));
-              printHtmlDocument(buildInvoicesReportHtml(invoicesForReport, due, isAr, locale));
+              printHtmlDocument(buildInvoicesReportHtml(invoicesForReport, due, isAr, locale), { locale: isAr ? 'ar' : 'en' });
             } catch {
               showToast(isAr ? 'تعذّر تجهيز تقرير الفواتير.' : 'Could not prepare the invoice report.', 'error');
             } finally {
@@ -1374,7 +1377,7 @@ export default function MobileInvoicesAndRefundsPage() {
           visibleCount={visibleCount}
           isAr={isAr}
           locale={locale}
-          onOpenStandalone={() => void openStandaloneRefundSheet()}
+          onOpenStandalone={allowInvoiceChanges ? () => void openStandaloneRefundSheet() : undefined}
           onLoadMore={() => setVisibleCount((prev) => prev + 40)}
         />
       )}
@@ -1384,6 +1387,7 @@ export default function MobileInvoicesAndRefundsPage() {
         isAr={isAr}
         locale={locale}
         onClose={() => setSelectedInvoice(null)}
+        allowInvoiceChanges={allowInvoiceChanges}
         onOpenRefund={openInvoiceRefundSheet}
         onOpenEdit={(inv) => {
           setSelectedInvoice(null);

@@ -12,6 +12,22 @@ export function getDefaultPermissions(role: string): string[] {
     return DEFAULT_PERMISSIONS[role] || [];
 }
 
+type PermissionUser = { role: string; permissions?: readonly string[] } | null | undefined;
+
+export function hasBusinessPermission(user: PermissionUser, permission: string) {
+    if (!user) return false;
+    if (user.role === 'ROOT') return true;
+    return (user.permissions?.length ? user.permissions : getDefaultPermissions(user.role)).includes(permission);
+}
+
+export function canManageInvoices(user: PermissionUser) {
+    return Boolean(user && user.role !== 'READ_ONLY' && hasBusinessPermission(user, 'invoices'));
+}
+
+export function canViewInventoryReport(user: PermissionUser) {
+    return ['products', 'stocktake', 'movements'].some((permission) => hasBusinessPermission(user, permission));
+}
+
 // All available permissions for UI
 export const ALL_PERMISSIONS = [
     { key: 'dashboard', label: 'Dashboard' },

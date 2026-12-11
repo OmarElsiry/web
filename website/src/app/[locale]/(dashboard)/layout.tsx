@@ -42,6 +42,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import clsx from 'clsx';
+import { canViewInventoryReport } from '@/lib/permissions';
 import { getMenuItemsForUser, getCurrentUser } from '@/app/actions/permissions';
 import { getProducts } from '@/app/actions/sales';
 import { getInvoices } from '@/app/actions/invoices';
@@ -91,6 +92,7 @@ interface CurrentUser {
   username: string;
   name: string | null;
   role: string;
+  permissions?: string[];
 }
 
 const OVERVIEW_ROUTES = new Set(['/dashboard', '/analytics']);
@@ -313,12 +315,14 @@ function SidebarBrandHeader({
 }
 
 function QuickExportsPopover({
+  showInventory,
   isAr,
   exportsOpen,
   exportsRef,
   onToggleExports,
   onCloseExports,
 }: {
+  showInventory: boolean;
   isAr: boolean;
   exportsOpen: boolean;
   exportsRef: React.RefObject<HTMLDivElement | null>;
@@ -339,6 +343,7 @@ function QuickExportsPopover({
 
       {exportsOpen && (
         <div className="absolute top-12 end-0 w-64 rounded-2xl bg-card border border-border shadow-md p-1.5 z-50 space-y-0.5">
+          {showInventory && (
           <ReportDownloadButton
             url="/api/reports/inventory/pdf"
             fallbackFilename="inventory-valuation.pdf"
@@ -347,6 +352,7 @@ function QuickExportsPopover({
             onComplete={onCloseExports}
             className="w-full text-start flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-secondary text-xs font-semibold transition-colors disabled:opacity-60"
           />
+          )}
           <Link
             href={'/reports/debts' as any}
             onClick={onCloseExports}
@@ -560,6 +566,7 @@ function SidebarFooterActions({
 }
 
 function DashboardTopHeader({
+  showInventory,
   isAr,
   activePageTitle,
   exportsOpen,
@@ -575,6 +582,7 @@ function DashboardTopHeader({
   onToggleTheme,
   onToggleLocale,
 }: {
+  showInventory: boolean;
   isAr: boolean;
   activePageTitle: string;
   exportsOpen: boolean;
@@ -647,6 +655,7 @@ function DashboardTopHeader({
         </button>
 
         <QuickExportsPopover
+          showInventory={showInventory}
           isAr={isAr}
           exportsOpen={exportsOpen}
           exportsRef={exportsRef}
@@ -954,6 +963,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       <main className="flex-1 flex flex-col h-full overflow-hidden min-w-0">
         <DashboardTopHeader
+          showInventory={canViewInventoryReport(currentUser)}
           isAr={isAr}
           activePageTitle={activePageTitle}
           exportsOpen={exportsOpen}
@@ -1005,6 +1015,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           onClose={handleClosePalette}
           locale={locale}
           navItems={paletteNavItems}
+          showInventory={canViewInventoryReport(currentUser)}
           onNavigate={handlePaletteNavigate}
           onToggleTheme={toggleTheme}
           theme={theme}

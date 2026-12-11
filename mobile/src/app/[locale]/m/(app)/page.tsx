@@ -27,6 +27,7 @@ import { getDebts } from '@/app/actions/debts';
 import { getAuditLogs } from '@/app/actions/audit';
 import { formatEgp, formatShortDate } from '@/lib/mobile-erp';
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
+import { canViewInventoryReport } from '@/lib/permissions';
 import { useMobileSession } from '@/components/mobile/MobileShell';
 
 interface DashboardData {
@@ -308,7 +309,7 @@ export default function MobileDashboardPage() {
           <Wallet size={14} className="text-red-500" />
           <span>{isAr ? 'مديونيات العملاء' : 'Customer Debts'}</span>
         </Link>
-        <a
+        {canViewInventoryReport(user) && (<a
           href="/api/reports/inventory/pdf"
           target="_blank"
           rel="noopener noreferrer"
@@ -316,7 +317,7 @@ export default function MobileDashboardPage() {
         >
           <FileDown size={14} className="text-[#EA580C]" />
           <span>{isAr ? 'تقرير المخزون PDF' : 'Inventory PDF'}</span>
-        </a>
+        </a>)}
         <a
           href="/api/exports?type=daily"
           target="_blank"

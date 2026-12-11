@@ -2,6 +2,7 @@ import { createObjectCsvStringifier } from 'csv-writer';
 import { NextRequest, NextResponse } from 'next/server';
 import { jsonErrorResponse, ValidationError } from '@/lib/errors';
 import getPrisma from '@/lib/prisma';
+import { cairoReportDate, endOfCairoDate, startOfCairoDate } from '@/lib/cairo-report-date';
 import { checkApiRateLimit, requireApiAuth, sanitizeCsvCell } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
@@ -19,21 +20,16 @@ export async function GET(req: NextRequest) {
     return jsonErrorResponse(new ValidationError('Query parameter "type" must be "daily" or "monthly".'));
   }
 
-  const now = new Date();
-  const endDate = new Date(now);
-  endDate.setHours(23, 59, 59, 999);
-
-  const startDate =
-    rawType === 'monthly'
-      ? new Date(now.getFullYear(), now.getMonth(), 1)
-      : new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  const today = cairoReportDate(new Date());
+  const startDate = startOfCairoDate(rawType === 'monthly' ? today.slice(0, 7) + '-01' : today);
+  const endDate = endOfCairoDate(today);
 
   try {
     const prisma = getPrisma();
     // Explicit slim query — removed unused items/product join that previously wasted DB I/O
     const invoices = await prisma.invoice.findMany({
       where: {
-        date: { gte: startDate, lte: endDate },
+        date: { gte: startDate, lt: endDate },
       },
       include: {
         customer: { select: { name: true } },
@@ -53,20 +49,20 @@ export async function GET(req: NextRequest) {
 
     const records = invoices.map((inv) => ({
       id: sanitizeCsvCell(inv.id),
-      date: new Date(inv.date).toISOString().split('T')[0],
+      date: cairoReportDate(inv.date),
       customer: sanitizeCsvCell(inv.customer?.name || inv.customerName || 'Walk-in'),
       totalAmount: Number(inv.totalAmount).toFixed(2),
       paymentMethod: sanitizeCsvCell(inv.paymentMethod),
     }));
 
-    const csvString = csvStringifier.getHeaderString() + csvStringifier.stringifyRecords(records);
+    const csvString = '\uFEFF' + csvStringifier.getHeaderString() + csvStringifier.stringifyRecords(records);
 
     return new NextResponse(csvString, {
       status: 200,
       headers: {
         ...rate.headers,
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="sales_export_${rawType}_${now.toISOString().split('T')[0]}.csv"`,
+        'Content-Disposition': `attachment; filename="sales_export_${rawType}_${today}.csv"`,
         'Cache-Control': 'no-store',
       },
     });

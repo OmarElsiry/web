@@ -27,6 +27,7 @@ import {
   Wallet,
   BookOpen,
 } from 'lucide-react';
+import { canViewInventoryReport } from '@/lib/permissions';
 import { useMobileSession } from '@/components/mobile/MobileShell';
 import { useMobileTheme } from '@/components/mobile/ThemeProvider';
 import { PWAInstallCard } from '@/components/mobile/PWAControls';
@@ -139,7 +140,7 @@ export default function MobileMoreHubPage() {
       })}
 
       {/* Reports & Exports Center */}
-      <ReportsAndExportsSection isAr={isAr} ArrowIcon={ArrowIcon} />
+      <ReportsAndExportsSection isAr={isAr} ArrowIcon={ArrowIcon} showInventory={canViewInventoryReport(user)} />
 
       {/* App Preferences & Sign Out */}
       <AppPreferencesSection
@@ -157,9 +158,11 @@ export default function MobileMoreHubPage() {
 }
 
 function ReportsAndExportsSection({
+  showInventory,
   isAr,
   ArrowIcon,
 }: {
+  showInventory: boolean;
   isAr: boolean;
   ArrowIcon: React.ElementType;
 }) {
@@ -169,7 +172,7 @@ function ReportsAndExportsSection({
         {isAr ? 'مركز التقارير والتصدير' : 'Reports & Exports Center'}
       </h2>
       <div className="rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800 overflow-hidden">
-        <a
+        {showInventory && (<a
           href="/api/reports/inventory/pdf"
           download
           className="min-h-[58px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
@@ -188,7 +191,7 @@ function ReportsAndExportsSection({
             </div>
           </div>
           <Download size={16} className="text-neutral-400 shrink-0" />
-        </a>
+        </a>)}
 
         <Link
           href={'/reports/debts' as any}

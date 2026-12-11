@@ -47,11 +47,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
             const doc = new PDFDocument({
                 margin: 50,
+                size: 'A4',
                 font: hasArabicFont ? fontPath : undefined,
             });
-            if (hasArabicFont) {
-                doc.registerFont('ArabicFont', fontPath);
-            }
             const buffers: Buffer[] = [];
 
             doc.on('data', buffers.push.bind(buffers));
@@ -66,64 +64,92 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
                 titleX = 140;
             }
 
-            doc.fillColor('#444444')
-                .fontSize(20)
-                .text('ZONE', titleX, 57)
-                .fontSize(10)
-                .text('123 Coffee Lane', 200, 65, { align: 'right' })
-                .text('Cairo, Egypt', 200, 80, { align: 'right' })
+            const left = doc.page.margins.left;
+            const right = doc.page.width - doc.page.margins.right;
+            const bottom = () => doc.page.height - doc.page.margins.bottom;
+            const font = hasArabicFont ? fontPath : 'Helvetica';
+            const headingFont = hasArabicFont ? fontPath : 'Helvetica-Bold';
+            const invoiceNumber = invoice.id.slice(0, 8).toUpperCase();
+            const money = (value: Parameters<typeof Number>[0]) => Number(value).toFixed(2);
+            const date = new Intl.DateTimeFormat('en-GB', {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+                timeZone: 'Africa/Cairo',
+            }).format(new Date(invoice.date));
+
+            doc.font(headingFont).fontSize(20).fillColor('#444444').text('ZONE', titleX, 57);
+            doc.fillColor('#000000').text('INVOICE', left, 130);
+            doc.font(font).fontSize(10)
+                .text(`Invoice Number: ${invoiceNumber}`, left, 164)
+                .text(`Date & Time: ${date} (Cairo)`, left, 182)
                 .moveDown();
 
-            doc.fillColor('#000000').fontSize(20).text('INVOICE', 50, 130);
-
-            // Invoice Details
-            doc.fontSize(10)
-                .text(`Invoice Number: ${invoice.id.slice(0, 8).toUpperCase()}`, 50, 170)
-                .text(`Date & Time: ${new Date(invoice.date).toLocaleString()}`, 50, 185)
-                .moveDown();
-
-            // Salesperson (Recorded By)
-            doc.fontSize(12).fillColor('#0055AA').text('Salesperson (Recorded By)', 50, 210);
-            doc.fontSize(10).fillColor('#000000')
-                .text(`Name: ${invoice.user?.name || invoice.user?.username || 'N/A'}`, 50, 230)
-                .text(`Username: @${invoice.user?.username || 'N/A'}`, 250, 230)
-                .text(`Phone: ${invoice.user?.phone || 'N/A'}`, 50, 245)
-                .text(`Address: ${invoice.user?.address || 'N/A'}`, 250, 245);
-
-            // Buyer Information
-            doc.fontSize(12).fillColor('#AA5500').text('Buyer Information', 50, 275);
-            doc.fontSize(10).fillColor('#000000')
-                .text(`Name: ${invoice.customerName || 'Walk-in Customer'}`, 50, 295)
-                .text(`Phone: ${invoice.customerPhone || 'N/A'}`, 250, 295)
-                .text(`Address: ${invoice.customerAddress || 'N/A'}`, 50, 310)
-                .moveDown();
-
-            const tableTop = 350;
-            doc.font(hasArabicFont ? 'ArabicFont' : 'Helvetica-Bold');
-            doc.text('Item / الصنف', 50, tableTop);
-            doc.text('Quantity', 280, tableTop, { width: 90, align: 'right' });
-            doc.text('Unit Price', 370, tableTop, { width: 90, align: 'right' });
-            doc.text('Total', 0, tableTop, { align: 'right' });
-
-            doc.moveTo(50, tableTop + 15).lineTo(550, tableTop + 15).stroke();
-
-            let i = 0;
-            doc.font(hasArabicFont ? 'ArabicFont' : 'Helvetica');
-            for (const item of invoice.items) {
-                const y = tableTop + 30 + (i * 30);
-                doc.text(item.product.name, 50, y);
-                doc.text(item.quantity.toString(), 280, y, { width: 90, align: 'right' });
-                doc.text(Number(item.unitPrice).toFixed(2), 370, y, { width: 90, align: 'right' });
-                doc.text(Number(item.subtotal).toFixed(2), 0, y, { align: 'right' });
-                i++;
+            function contact(title: string, name: string, phone?: string | null, address?: string | null, username?: string | null) {
+                doc.font(headingFont).fontSize(12).text(title, left, doc.y);
+                doc.font(font).fontSize(10).text([
+                    `Name: ${name}`,
+                    username && `Username: @${username}`,
+                    phone && `Phone: ${phone}`,
+                    address && `Address: ${address}`,
+                ].filter(Boolean).join('    '), left, doc.y, { width: right - left });
+                doc.moveDown();
             }
 
-            doc.moveTo(50, tableTop + 30 + (i * 30)).lineTo(550, tableTop + 30 + (i * 30)).stroke();
+            contact('Salesperson (Recorded By)', invoice.user?.name || invoice.user?.username || 'N/A', invoice.user?.phone, invoice.user?.address, invoice.user?.username);
+            contact('Buyer Information', invoice.customerName || 'Walk-in Customer', invoice.customerPhone, invoice.customerAddress);
 
-            const subtotalPosition = tableTop + 30 + (i * 30) + 15;
-            doc.font(hasArabicFont ? 'ArabicFont' : 'Helvetica-Bold');
-            doc.text('Grand Total / الاجمالي:', 350, subtotalPosition, { width: 90, align: 'right' });
-            doc.text(Number(invoice.totalAmount).toFixed(2), 0, subtotalPosition, { align: 'right' });
+            const itemWidth = right - left - 210;
+            const columns = [
+                { x: left, width: itemWidth, align: 'left' as const },
+                { x: right - 210, width: 65, align: 'right' as const },
+                { x: right - 145, width: 70, align: 'right' as const },
+                { x: right - 75, width: 75, align: 'right' as const },
+            ];
+            const row = (cells: string[], y: number) => {
+                cells.forEach((cell, index) => {
+                    const { x, width, align } = columns[index];
+                    doc.text(cell, x, y, { width, align });
+                });
+            };
+            const separator = (y: number) => doc.moveTo(left, y).lineTo(right, y).strokeColor('#cbd5e1').stroke();
+            const header = (y: number) => {
+                doc.font(headingFont).fontSize(10);
+                row([hasArabicFont ? 'Item / الصنف' : 'Item', 'Quantity', 'Unit Price', 'Total'], y);
+                separator(y + 16);
+                doc.font(font);
+                return y + 24;
+            };
+
+            let y = header(doc.y + 14);
+            for (const item of invoice.items) {
+                const height = Math.max(18, doc.heightOfString(item.product.name, { width: itemWidth }) + 6);
+                if (y + height > bottom()) {
+                    doc.addPage();
+                    doc.font(headingFont).fontSize(11).text(`Invoice ${invoiceNumber} (continued)`, left);
+                    y = header(doc.y + 12);
+                }
+                row([item.product.name, String(item.quantity), money(item.unitPrice), money(item.subtotal)], y);
+                y += height;
+            }
+
+            const totals: Array<[string, string]> = [
+                ['Grand Total', money(invoice.totalAmount)],
+                ['Amount Paid', money(invoice.amountPaid)],
+                ['Previous Balance', money(invoice.previousBalance)],
+                ['Balance Due at Issue', money(invoice.currentBalance)],
+            ];
+            if (y + 16 * totals.length + 16 > bottom()) {
+                doc.addPage();
+                doc.font(headingFont).fontSize(11).text(`Invoice ${invoiceNumber} (continued)`, left);
+                y = doc.y + 12;
+            }
+            separator(y + 4);
+            doc.font(headingFont).fontSize(10);
+            for (const [label, amount] of totals) {
+                y += 16;
+                doc.text(label, right - 225, y, { width: 145, align: 'right' });
+                doc.text(`EGP ${amount}`, right - 80, y, { width: 80, align: 'right' });
+            }
 
             doc.end();
         });

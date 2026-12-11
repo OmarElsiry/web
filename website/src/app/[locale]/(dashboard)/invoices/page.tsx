@@ -6,6 +6,8 @@ import { useTranslations, useLocale } from 'next-intl';
 import { FileText, Calendar, Loader2, X, Printer, RefreshCcw, Pencil, Eye, EyeOff } from 'lucide-react';
 import { getInvoices } from '@/app/actions/invoices';
 import { OrderEditing } from '@/components/orders/OrderEditing';
+import { getCurrentUser } from '@/app/actions/permissions';
+import { canManageInvoices } from '@/lib/permissions';
 import { printElement } from '@/components/ui/PrintExport';
 import clsx from 'clsx';
 import { useRouter } from '@/i18n/routing';
@@ -142,6 +144,14 @@ export default function InvoicesPage() {
     const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
     const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
     const [showRefundModal, setShowRefundModal] = useState(false);
+    const [allowInvoiceChanges, setAllowInvoiceChanges] = useState(false);
+    useEffect(() => {
+        let alive = true;
+        getCurrentUser().then((user) => {
+            if (alive) setAllowInvoiceChanges(canManageInvoices(user));
+        }).catch(() => {});
+        return () => { alive = false; };
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -266,7 +276,8 @@ export default function InvoicesPage() {
                     </button>
                     <button
                         onClick={handlePrintReport}
-                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg whitespace-nowrap"
+                        disabled={loading || filteredInvoices.length === 0}
+                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg whitespace-nowrap disabled:opacity-50"
                     >
                         <Printer size={14} />
                         {t('exportReport')}
@@ -394,6 +405,7 @@ export default function InvoicesPage() {
                     currency={ts('currency')}
                     t={t}
                     onClose={handleCloseModal}
+                    allowInvoiceChanges={allowInvoiceChanges}
                     onOpenPrintTab={handleOpenPrintTab}
                     onOpenRefundModal={handleOpenRefundModal}
                     onEdit={() => {
@@ -404,7 +416,7 @@ export default function InvoicesPage() {
             )}
 
             {/* Refund Modal */}
-            {showRefundModal && selectedInvoice && (
+            {allowInvoiceChanges && showRefundModal && selectedInvoice && (
                 <RefundModal
                     invoice={selectedInvoice as any}
                     onClose={handleCloseRefundModal}
@@ -434,6 +446,7 @@ function InvoiceDetailsModal({
     onClose,
     onOpenPrintTab,
     onOpenRefundModal,
+    allowInvoiceChanges,
     onEdit,
 }: {
     selectedInvoice: Invoice;
@@ -444,6 +457,7 @@ function InvoiceDetailsModal({
     onClose: () => void;
     onOpenPrintTab: () => void;
     onOpenRefundModal: () => void;
+    allowInvoiceChanges: boolean;
     onEdit: () => void;
 }) {
     const [customizingFields, setCustomizingFields] = useState(false);
@@ -579,7 +593,7 @@ function InvoiceDetailsModal({
                 {/* Compact Single-Row Sticky Footer */}
                 <div className="px-3 py-2.5 sm:px-4 sm:py-3 border-t border-border/50 bg-background shrink-0">
                     <div className="grid grid-cols-3 sm:flex sm:items-center sm:justify-between gap-2">
-                        <div className="contents sm:flex sm:items-center sm:gap-2">
+                        {allowInvoiceChanges && <div className="contents sm:flex sm:items-center sm:gap-2">
                             <button
                                 type="button"
                                 onClick={onEdit}
@@ -591,12 +605,13 @@ function InvoiceDetailsModal({
                             <button
                                 type="button"
                                 onClick={onOpenRefundModal}
-                                className="h-9 flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 text-xs bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl font-bold transition-colors whitespace-nowrap"
+                                disabled={!selectedInvoice.items?.some((item) => item.refundableQuantity > 0)}
+                                className="h-9 flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 text-xs bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl font-bold transition-colors whitespace-nowrap disabled:opacity-50"
                             >
                                 <RefreshCcw size={14} />
                                 <span className="truncate">{t('details.refund')}</span>
                             </button>
-                        </div>
+                        </div>}
                         <button
                             type="button"
                             onClick={onOpenPrintTab}
@@ -870,7 +885,7 @@ function PrintableInvoiceList({
                         <tr key={inv.id}>
                             <td>{new Date(inv.date).toLocaleDateString(locale)}</td>
                             <td>{inv.id.slice(0, 8).toUpperCase()}</td>
-                            <td>{inv.customerName || (inv.user ? inv.user.username : walkInLabel)}</td>
+                            <td>{inv.customerName || walkInLabel}</td>
                             <td className={numAlign}>{currency} {Number(inv.totalAmount).toLocaleString(locale)}</td>
                             <td>{inv.paymentMethod}</td>
                         </tr>
