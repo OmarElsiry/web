@@ -2698,6 +2698,37 @@ export namespace Prisma {
 
 
   /**
+   * Count Type InvoiceItemCountOutputType
+   */
+
+  export type InvoiceItemCountOutputType = {
+    refunds: number
+  }
+
+  export type InvoiceItemCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    refunds?: boolean | InvoiceItemCountOutputTypeCountRefundsArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * InvoiceItemCountOutputType without action
+   */
+  export type InvoiceItemCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the InvoiceItemCountOutputType
+     */
+    select?: InvoiceItemCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * InvoiceItemCountOutputType without action
+   */
+  export type InvoiceItemCountOutputTypeCountRefundsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: RefundItemWhereInput
+  }
+
+
+  /**
    * Count Type RefundCountOutputType
    */
 
@@ -15932,6 +15963,8 @@ export namespace Prisma {
     subtotal?: boolean
     invoice?: boolean | InvoiceDefaultArgs<ExtArgs>
     product?: boolean | ProductDefaultArgs<ExtArgs>
+    refunds?: boolean | InvoiceItem$refundsArgs<ExtArgs>
+    _count?: boolean | InvoiceItemCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["invoiceItem"]>
 
   export type InvoiceItemSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -15969,6 +16002,8 @@ export namespace Prisma {
   export type InvoiceItemInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     invoice?: boolean | InvoiceDefaultArgs<ExtArgs>
     product?: boolean | ProductDefaultArgs<ExtArgs>
+    refunds?: boolean | InvoiceItem$refundsArgs<ExtArgs>
+    _count?: boolean | InvoiceItemCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type InvoiceItemIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     invoice?: boolean | InvoiceDefaultArgs<ExtArgs>
@@ -15984,6 +16019,7 @@ export namespace Prisma {
     objects: {
       invoice: Prisma.$InvoicePayload<ExtArgs>
       product: Prisma.$ProductPayload<ExtArgs>
+      refunds: Prisma.$RefundItemPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -16388,6 +16424,7 @@ export namespace Prisma {
     readonly [Symbol.toStringTag]: "PrismaPromise"
     invoice<T extends InvoiceDefaultArgs<ExtArgs> = {}>(args?: Subset<T, InvoiceDefaultArgs<ExtArgs>>): Prisma__InvoiceClient<$Result.GetResult<Prisma.$InvoicePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
     product<T extends ProductDefaultArgs<ExtArgs> = {}>(args?: Subset<T, ProductDefaultArgs<ExtArgs>>): Prisma__ProductClient<$Result.GetResult<Prisma.$ProductPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    refunds<T extends InvoiceItem$refundsArgs<ExtArgs> = {}>(args?: Subset<T, InvoiceItem$refundsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RefundItemPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -16824,6 +16861,30 @@ export namespace Prisma {
   }
 
   /**
+   * InvoiceItem.refunds
+   */
+  export type InvoiceItem$refundsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RefundItem
+     */
+    select?: RefundItemSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RefundItem
+     */
+    omit?: RefundItemOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RefundItemInclude<ExtArgs> | null
+    where?: RefundItemWhereInput
+    orderBy?: RefundItemOrderByWithRelationInput | RefundItemOrderByWithRelationInput[]
+    cursor?: RefundItemWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: RefundItemScalarFieldEnum | RefundItemScalarFieldEnum[]
+  }
+
+  /**
    * InvoiceItem without action
    */
   export type InvoiceItemDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -16856,16 +16917,19 @@ export namespace Prisma {
 
   export type RefundAvgAggregateOutputType = {
     totalAmount: Decimal | null
+    debtApplied: Decimal | null
   }
 
   export type RefundSumAggregateOutputType = {
     totalAmount: Decimal | null
+    debtApplied: Decimal | null
   }
 
   export type RefundMinAggregateOutputType = {
     id: string | null
     createdAt: Date | null
     totalAmount: Decimal | null
+    debtApplied: Decimal | null
     reason: string | null
     invoiceId: string | null
     userId: string | null
@@ -16875,6 +16939,7 @@ export namespace Prisma {
     id: string | null
     createdAt: Date | null
     totalAmount: Decimal | null
+    debtApplied: Decimal | null
     reason: string | null
     invoiceId: string | null
     userId: string | null
@@ -16884,6 +16949,7 @@ export namespace Prisma {
     id: number
     createdAt: number
     totalAmount: number
+    debtApplied: number
     reason: number
     invoiceId: number
     userId: number
@@ -16893,16 +16959,19 @@ export namespace Prisma {
 
   export type RefundAvgAggregateInputType = {
     totalAmount?: true
+    debtApplied?: true
   }
 
   export type RefundSumAggregateInputType = {
     totalAmount?: true
+    debtApplied?: true
   }
 
   export type RefundMinAggregateInputType = {
     id?: true
     createdAt?: true
     totalAmount?: true
+    debtApplied?: true
     reason?: true
     invoiceId?: true
     userId?: true
@@ -16912,6 +16981,7 @@ export namespace Prisma {
     id?: true
     createdAt?: true
     totalAmount?: true
+    debtApplied?: true
     reason?: true
     invoiceId?: true
     userId?: true
@@ -16921,6 +16991,7 @@ export namespace Prisma {
     id?: true
     createdAt?: true
     totalAmount?: true
+    debtApplied?: true
     reason?: true
     invoiceId?: true
     userId?: true
@@ -17017,6 +17088,7 @@ export namespace Prisma {
     id: string
     createdAt: Date
     totalAmount: Decimal
+    debtApplied: Decimal | null
     reason: string | null
     invoiceId: string | null
     userId: string
@@ -17045,6 +17117,7 @@ export namespace Prisma {
     id?: boolean
     createdAt?: boolean
     totalAmount?: boolean
+    debtApplied?: boolean
     reason?: boolean
     invoiceId?: boolean
     userId?: boolean
@@ -17058,6 +17131,7 @@ export namespace Prisma {
     id?: boolean
     createdAt?: boolean
     totalAmount?: boolean
+    debtApplied?: boolean
     reason?: boolean
     invoiceId?: boolean
     userId?: boolean
@@ -17069,6 +17143,7 @@ export namespace Prisma {
     id?: boolean
     createdAt?: boolean
     totalAmount?: boolean
+    debtApplied?: boolean
     reason?: boolean
     invoiceId?: boolean
     userId?: boolean
@@ -17080,12 +17155,13 @@ export namespace Prisma {
     id?: boolean
     createdAt?: boolean
     totalAmount?: boolean
+    debtApplied?: boolean
     reason?: boolean
     invoiceId?: boolean
     userId?: boolean
   }
 
-  export type RefundOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "createdAt" | "totalAmount" | "reason" | "invoiceId" | "userId", ExtArgs["result"]["refund"]>
+  export type RefundOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "createdAt" | "totalAmount" | "debtApplied" | "reason" | "invoiceId" | "userId", ExtArgs["result"]["refund"]>
   export type RefundInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     invoice?: boolean | Refund$invoiceArgs<ExtArgs>
     user?: boolean | UserDefaultArgs<ExtArgs>
@@ -17112,6 +17188,7 @@ export namespace Prisma {
       id: string
       createdAt: Date
       totalAmount: Prisma.Decimal
+      debtApplied: Prisma.Decimal | null
       reason: string | null
       invoiceId: string | null
       userId: string
@@ -17544,6 +17621,7 @@ export namespace Prisma {
     readonly id: FieldRef<"Refund", 'String'>
     readonly createdAt: FieldRef<"Refund", 'DateTime'>
     readonly totalAmount: FieldRef<"Refund", 'Decimal'>
+    readonly debtApplied: FieldRef<"Refund", 'Decimal'>
     readonly reason: FieldRef<"Refund", 'String'>
     readonly invoiceId: FieldRef<"Refund", 'String'>
     readonly userId: FieldRef<"Refund", 'String'>
@@ -18035,6 +18113,7 @@ export namespace Prisma {
     id: string | null
     refundId: string | null
     productId: string | null
+    invoiceItemId: string | null
     quantity: number | null
     unitPrice: Decimal | null
     condition: $Enums.RefundCondition | null
@@ -18044,6 +18123,7 @@ export namespace Prisma {
     id: string | null
     refundId: string | null
     productId: string | null
+    invoiceItemId: string | null
     quantity: number | null
     unitPrice: Decimal | null
     condition: $Enums.RefundCondition | null
@@ -18053,6 +18133,7 @@ export namespace Prisma {
     id: number
     refundId: number
     productId: number
+    invoiceItemId: number
     quantity: number
     unitPrice: number
     condition: number
@@ -18074,6 +18155,7 @@ export namespace Prisma {
     id?: true
     refundId?: true
     productId?: true
+    invoiceItemId?: true
     quantity?: true
     unitPrice?: true
     condition?: true
@@ -18083,6 +18165,7 @@ export namespace Prisma {
     id?: true
     refundId?: true
     productId?: true
+    invoiceItemId?: true
     quantity?: true
     unitPrice?: true
     condition?: true
@@ -18092,6 +18175,7 @@ export namespace Prisma {
     id?: true
     refundId?: true
     productId?: true
+    invoiceItemId?: true
     quantity?: true
     unitPrice?: true
     condition?: true
@@ -18188,6 +18272,7 @@ export namespace Prisma {
     id: string
     refundId: string
     productId: string
+    invoiceItemId: string | null
     quantity: number
     unitPrice: Decimal
     condition: $Enums.RefundCondition
@@ -18216,56 +18301,66 @@ export namespace Prisma {
     id?: boolean
     refundId?: boolean
     productId?: boolean
+    invoiceItemId?: boolean
     quantity?: boolean
     unitPrice?: boolean
     condition?: boolean
     refund?: boolean | RefundDefaultArgs<ExtArgs>
     product?: boolean | ProductDefaultArgs<ExtArgs>
+    invoiceItem?: boolean | RefundItem$invoiceItemArgs<ExtArgs>
   }, ExtArgs["result"]["refundItem"]>
 
   export type RefundItemSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     id?: boolean
     refundId?: boolean
     productId?: boolean
+    invoiceItemId?: boolean
     quantity?: boolean
     unitPrice?: boolean
     condition?: boolean
     refund?: boolean | RefundDefaultArgs<ExtArgs>
     product?: boolean | ProductDefaultArgs<ExtArgs>
+    invoiceItem?: boolean | RefundItem$invoiceItemArgs<ExtArgs>
   }, ExtArgs["result"]["refundItem"]>
 
   export type RefundItemSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     id?: boolean
     refundId?: boolean
     productId?: boolean
+    invoiceItemId?: boolean
     quantity?: boolean
     unitPrice?: boolean
     condition?: boolean
     refund?: boolean | RefundDefaultArgs<ExtArgs>
     product?: boolean | ProductDefaultArgs<ExtArgs>
+    invoiceItem?: boolean | RefundItem$invoiceItemArgs<ExtArgs>
   }, ExtArgs["result"]["refundItem"]>
 
   export type RefundItemSelectScalar = {
     id?: boolean
     refundId?: boolean
     productId?: boolean
+    invoiceItemId?: boolean
     quantity?: boolean
     unitPrice?: boolean
     condition?: boolean
   }
 
-  export type RefundItemOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "refundId" | "productId" | "quantity" | "unitPrice" | "condition", ExtArgs["result"]["refundItem"]>
+  export type RefundItemOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "refundId" | "productId" | "invoiceItemId" | "quantity" | "unitPrice" | "condition", ExtArgs["result"]["refundItem"]>
   export type RefundItemInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     refund?: boolean | RefundDefaultArgs<ExtArgs>
     product?: boolean | ProductDefaultArgs<ExtArgs>
+    invoiceItem?: boolean | RefundItem$invoiceItemArgs<ExtArgs>
   }
   export type RefundItemIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     refund?: boolean | RefundDefaultArgs<ExtArgs>
     product?: boolean | ProductDefaultArgs<ExtArgs>
+    invoiceItem?: boolean | RefundItem$invoiceItemArgs<ExtArgs>
   }
   export type RefundItemIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     refund?: boolean | RefundDefaultArgs<ExtArgs>
     product?: boolean | ProductDefaultArgs<ExtArgs>
+    invoiceItem?: boolean | RefundItem$invoiceItemArgs<ExtArgs>
   }
 
   export type $RefundItemPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -18273,11 +18368,13 @@ export namespace Prisma {
     objects: {
       refund: Prisma.$RefundPayload<ExtArgs>
       product: Prisma.$ProductPayload<ExtArgs>
+      invoiceItem: Prisma.$InvoiceItemPayload<ExtArgs> | null
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
       refundId: string
       productId: string
+      invoiceItemId: string | null
       quantity: number
       unitPrice: Prisma.Decimal
       condition: $Enums.RefundCondition
@@ -18677,6 +18774,7 @@ export namespace Prisma {
     readonly [Symbol.toStringTag]: "PrismaPromise"
     refund<T extends RefundDefaultArgs<ExtArgs> = {}>(args?: Subset<T, RefundDefaultArgs<ExtArgs>>): Prisma__RefundClient<$Result.GetResult<Prisma.$RefundPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
     product<T extends ProductDefaultArgs<ExtArgs> = {}>(args?: Subset<T, ProductDefaultArgs<ExtArgs>>): Prisma__ProductClient<$Result.GetResult<Prisma.$ProductPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    invoiceItem<T extends RefundItem$invoiceItemArgs<ExtArgs> = {}>(args?: Subset<T, RefundItem$invoiceItemArgs<ExtArgs>>): Prisma__InvoiceItemClient<$Result.GetResult<Prisma.$InvoiceItemPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -18709,6 +18807,7 @@ export namespace Prisma {
     readonly id: FieldRef<"RefundItem", 'String'>
     readonly refundId: FieldRef<"RefundItem", 'String'>
     readonly productId: FieldRef<"RefundItem", 'String'>
+    readonly invoiceItemId: FieldRef<"RefundItem", 'String'>
     readonly quantity: FieldRef<"RefundItem", 'Int'>
     readonly unitPrice: FieldRef<"RefundItem", 'Decimal'>
     readonly condition: FieldRef<"RefundItem", 'RefundCondition'>
@@ -19110,6 +19209,25 @@ export namespace Prisma {
      * Limit how many RefundItems to delete.
      */
     limit?: number
+  }
+
+  /**
+   * RefundItem.invoiceItem
+   */
+  export type RefundItem$invoiceItemArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the InvoiceItem
+     */
+    select?: InvoiceItemSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the InvoiceItem
+     */
+    omit?: InvoiceItemOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: InvoiceItemInclude<ExtArgs> | null
+    where?: InvoiceItemWhereInput
   }
 
   /**
@@ -21548,6 +21666,7 @@ export namespace Prisma {
     id: 'id',
     createdAt: 'createdAt',
     totalAmount: 'totalAmount',
+    debtApplied: 'debtApplied',
     reason: 'reason',
     invoiceId: 'invoiceId',
     userId: 'userId'
@@ -21560,6 +21679,7 @@ export namespace Prisma {
     id: 'id',
     refundId: 'refundId',
     productId: 'productId',
+    invoiceItemId: 'invoiceItemId',
     quantity: 'quantity',
     unitPrice: 'unitPrice',
     condition: 'condition'
@@ -22608,6 +22728,7 @@ export namespace Prisma {
     subtotal?: DecimalFilter<"InvoiceItem"> | Decimal | DecimalJsLike | number | string
     invoice?: XOR<InvoiceScalarRelationFilter, InvoiceWhereInput>
     product?: XOR<ProductScalarRelationFilter, ProductWhereInput>
+    refunds?: RefundItemListRelationFilter
   }
 
   export type InvoiceItemOrderByWithRelationInput = {
@@ -22619,6 +22740,7 @@ export namespace Prisma {
     subtotal?: SortOrder
     invoice?: InvoiceOrderByWithRelationInput
     product?: ProductOrderByWithRelationInput
+    refunds?: RefundItemOrderByRelationAggregateInput
   }
 
   export type InvoiceItemWhereUniqueInput = Prisma.AtLeast<{
@@ -22633,6 +22755,7 @@ export namespace Prisma {
     subtotal?: DecimalFilter<"InvoiceItem"> | Decimal | DecimalJsLike | number | string
     invoice?: XOR<InvoiceScalarRelationFilter, InvoiceWhereInput>
     product?: XOR<ProductScalarRelationFilter, ProductWhereInput>
+    refunds?: RefundItemListRelationFilter
   }, "id">
 
   export type InvoiceItemOrderByWithAggregationInput = {
@@ -22668,6 +22791,7 @@ export namespace Prisma {
     id?: StringFilter<"Refund"> | string
     createdAt?: DateTimeFilter<"Refund"> | Date | string
     totalAmount?: DecimalFilter<"Refund"> | Decimal | DecimalJsLike | number | string
+    debtApplied?: DecimalNullableFilter<"Refund"> | Decimal | DecimalJsLike | number | string | null
     reason?: StringNullableFilter<"Refund"> | string | null
     invoiceId?: StringNullableFilter<"Refund"> | string | null
     userId?: StringFilter<"Refund"> | string
@@ -22680,6 +22804,7 @@ export namespace Prisma {
     id?: SortOrder
     createdAt?: SortOrder
     totalAmount?: SortOrder
+    debtApplied?: SortOrderInput | SortOrder
     reason?: SortOrderInput | SortOrder
     invoiceId?: SortOrderInput | SortOrder
     userId?: SortOrder
@@ -22695,6 +22820,7 @@ export namespace Prisma {
     NOT?: RefundWhereInput | RefundWhereInput[]
     createdAt?: DateTimeFilter<"Refund"> | Date | string
     totalAmount?: DecimalFilter<"Refund"> | Decimal | DecimalJsLike | number | string
+    debtApplied?: DecimalNullableFilter<"Refund"> | Decimal | DecimalJsLike | number | string | null
     reason?: StringNullableFilter<"Refund"> | string | null
     invoiceId?: StringNullableFilter<"Refund"> | string | null
     userId?: StringFilter<"Refund"> | string
@@ -22707,6 +22833,7 @@ export namespace Prisma {
     id?: SortOrder
     createdAt?: SortOrder
     totalAmount?: SortOrder
+    debtApplied?: SortOrderInput | SortOrder
     reason?: SortOrderInput | SortOrder
     invoiceId?: SortOrderInput | SortOrder
     userId?: SortOrder
@@ -22724,6 +22851,7 @@ export namespace Prisma {
     id?: StringWithAggregatesFilter<"Refund"> | string
     createdAt?: DateTimeWithAggregatesFilter<"Refund"> | Date | string
     totalAmount?: DecimalWithAggregatesFilter<"Refund"> | Decimal | DecimalJsLike | number | string
+    debtApplied?: DecimalNullableWithAggregatesFilter<"Refund"> | Decimal | DecimalJsLike | number | string | null
     reason?: StringNullableWithAggregatesFilter<"Refund"> | string | null
     invoiceId?: StringNullableWithAggregatesFilter<"Refund"> | string | null
     userId?: StringWithAggregatesFilter<"Refund"> | string
@@ -22736,22 +22864,26 @@ export namespace Prisma {
     id?: StringFilter<"RefundItem"> | string
     refundId?: StringFilter<"RefundItem"> | string
     productId?: StringFilter<"RefundItem"> | string
+    invoiceItemId?: StringNullableFilter<"RefundItem"> | string | null
     quantity?: IntFilter<"RefundItem"> | number
     unitPrice?: DecimalFilter<"RefundItem"> | Decimal | DecimalJsLike | number | string
     condition?: EnumRefundConditionFilter<"RefundItem"> | $Enums.RefundCondition
     refund?: XOR<RefundScalarRelationFilter, RefundWhereInput>
     product?: XOR<ProductScalarRelationFilter, ProductWhereInput>
+    invoiceItem?: XOR<InvoiceItemNullableScalarRelationFilter, InvoiceItemWhereInput> | null
   }
 
   export type RefundItemOrderByWithRelationInput = {
     id?: SortOrder
     refundId?: SortOrder
     productId?: SortOrder
+    invoiceItemId?: SortOrderInput | SortOrder
     quantity?: SortOrder
     unitPrice?: SortOrder
     condition?: SortOrder
     refund?: RefundOrderByWithRelationInput
     product?: ProductOrderByWithRelationInput
+    invoiceItem?: InvoiceItemOrderByWithRelationInput
   }
 
   export type RefundItemWhereUniqueInput = Prisma.AtLeast<{
@@ -22761,17 +22893,20 @@ export namespace Prisma {
     NOT?: RefundItemWhereInput | RefundItemWhereInput[]
     refundId?: StringFilter<"RefundItem"> | string
     productId?: StringFilter<"RefundItem"> | string
+    invoiceItemId?: StringNullableFilter<"RefundItem"> | string | null
     quantity?: IntFilter<"RefundItem"> | number
     unitPrice?: DecimalFilter<"RefundItem"> | Decimal | DecimalJsLike | number | string
     condition?: EnumRefundConditionFilter<"RefundItem"> | $Enums.RefundCondition
     refund?: XOR<RefundScalarRelationFilter, RefundWhereInput>
     product?: XOR<ProductScalarRelationFilter, ProductWhereInput>
+    invoiceItem?: XOR<InvoiceItemNullableScalarRelationFilter, InvoiceItemWhereInput> | null
   }, "id">
 
   export type RefundItemOrderByWithAggregationInput = {
     id?: SortOrder
     refundId?: SortOrder
     productId?: SortOrder
+    invoiceItemId?: SortOrderInput | SortOrder
     quantity?: SortOrder
     unitPrice?: SortOrder
     condition?: SortOrder
@@ -22789,6 +22924,7 @@ export namespace Prisma {
     id?: StringWithAggregatesFilter<"RefundItem"> | string
     refundId?: StringWithAggregatesFilter<"RefundItem"> | string
     productId?: StringWithAggregatesFilter<"RefundItem"> | string
+    invoiceItemId?: StringNullableWithAggregatesFilter<"RefundItem"> | string | null
     quantity?: IntWithAggregatesFilter<"RefundItem"> | number
     unitPrice?: DecimalWithAggregatesFilter<"RefundItem"> | Decimal | DecimalJsLike | number | string
     condition?: EnumRefundConditionWithAggregatesFilter<"RefundItem"> | $Enums.RefundCondition
@@ -23819,6 +23955,7 @@ export namespace Prisma {
     subtotal: Decimal | DecimalJsLike | number | string
     invoice: InvoiceCreateNestedOneWithoutItemsInput
     product: ProductCreateNestedOneWithoutInvoiceItemsInput
+    refunds?: RefundItemCreateNestedManyWithoutInvoiceItemInput
   }
 
   export type InvoiceItemUncheckedCreateInput = {
@@ -23828,6 +23965,7 @@ export namespace Prisma {
     quantity: number
     unitPrice: Decimal | DecimalJsLike | number | string
     subtotal: Decimal | DecimalJsLike | number | string
+    refunds?: RefundItemUncheckedCreateNestedManyWithoutInvoiceItemInput
   }
 
   export type InvoiceItemUpdateInput = {
@@ -23837,6 +23975,7 @@ export namespace Prisma {
     subtotal?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     invoice?: InvoiceUpdateOneRequiredWithoutItemsNestedInput
     product?: ProductUpdateOneRequiredWithoutInvoiceItemsNestedInput
+    refunds?: RefundItemUpdateManyWithoutInvoiceItemNestedInput
   }
 
   export type InvoiceItemUncheckedUpdateInput = {
@@ -23846,6 +23985,7 @@ export namespace Prisma {
     quantity?: IntFieldUpdateOperationsInput | number
     unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     subtotal?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    refunds?: RefundItemUncheckedUpdateManyWithoutInvoiceItemNestedInput
   }
 
   export type InvoiceItemCreateManyInput = {
@@ -23877,6 +24017,7 @@ export namespace Prisma {
     id?: string
     createdAt?: Date | string
     totalAmount: Decimal | DecimalJsLike | number | string
+    debtApplied?: Decimal | DecimalJsLike | number | string | null
     reason?: string | null
     invoice?: InvoiceCreateNestedOneWithoutRefundsInput
     user: UserCreateNestedOneWithoutProcessedRefundsInput
@@ -23887,6 +24028,7 @@ export namespace Prisma {
     id?: string
     createdAt?: Date | string
     totalAmount: Decimal | DecimalJsLike | number | string
+    debtApplied?: Decimal | DecimalJsLike | number | string | null
     reason?: string | null
     invoiceId?: string | null
     userId: string
@@ -23897,6 +24039,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     totalAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    debtApplied?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     reason?: NullableStringFieldUpdateOperationsInput | string | null
     invoice?: InvoiceUpdateOneWithoutRefundsNestedInput
     user?: UserUpdateOneRequiredWithoutProcessedRefundsNestedInput
@@ -23907,6 +24050,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     totalAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    debtApplied?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     reason?: NullableStringFieldUpdateOperationsInput | string | null
     invoiceId?: NullableStringFieldUpdateOperationsInput | string | null
     userId?: StringFieldUpdateOperationsInput | string
@@ -23917,6 +24061,7 @@ export namespace Prisma {
     id?: string
     createdAt?: Date | string
     totalAmount: Decimal | DecimalJsLike | number | string
+    debtApplied?: Decimal | DecimalJsLike | number | string | null
     reason?: string | null
     invoiceId?: string | null
     userId: string
@@ -23926,6 +24071,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     totalAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    debtApplied?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     reason?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
@@ -23933,6 +24079,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     totalAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    debtApplied?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     reason?: NullableStringFieldUpdateOperationsInput | string | null
     invoiceId?: NullableStringFieldUpdateOperationsInput | string | null
     userId?: StringFieldUpdateOperationsInput | string
@@ -23945,12 +24092,14 @@ export namespace Prisma {
     condition: $Enums.RefundCondition
     refund: RefundCreateNestedOneWithoutItemsInput
     product: ProductCreateNestedOneWithoutRefundItemsInput
+    invoiceItem?: InvoiceItemCreateNestedOneWithoutRefundsInput
   }
 
   export type RefundItemUncheckedCreateInput = {
     id?: string
     refundId: string
     productId: string
+    invoiceItemId?: string | null
     quantity: number
     unitPrice: Decimal | DecimalJsLike | number | string
     condition: $Enums.RefundCondition
@@ -23963,12 +24112,14 @@ export namespace Prisma {
     condition?: EnumRefundConditionFieldUpdateOperationsInput | $Enums.RefundCondition
     refund?: RefundUpdateOneRequiredWithoutItemsNestedInput
     product?: ProductUpdateOneRequiredWithoutRefundItemsNestedInput
+    invoiceItem?: InvoiceItemUpdateOneWithoutRefundsNestedInput
   }
 
   export type RefundItemUncheckedUpdateInput = {
     id?: StringFieldUpdateOperationsInput | string
     refundId?: StringFieldUpdateOperationsInput | string
     productId?: StringFieldUpdateOperationsInput | string
+    invoiceItemId?: NullableStringFieldUpdateOperationsInput | string | null
     quantity?: IntFieldUpdateOperationsInput | number
     unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     condition?: EnumRefundConditionFieldUpdateOperationsInput | $Enums.RefundCondition
@@ -23978,6 +24129,7 @@ export namespace Prisma {
     id?: string
     refundId: string
     productId: string
+    invoiceItemId?: string | null
     quantity: number
     unitPrice: Decimal | DecimalJsLike | number | string
     condition: $Enums.RefundCondition
@@ -23994,6 +24146,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     refundId?: StringFieldUpdateOperationsInput | string
     productId?: StringFieldUpdateOperationsInput | string
+    invoiceItemId?: NullableStringFieldUpdateOperationsInput | string | null
     quantity?: IntFieldUpdateOperationsInput | number
     unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     condition?: EnumRefundConditionFieldUpdateOperationsInput | $Enums.RefundCondition
@@ -25039,6 +25192,17 @@ export namespace Prisma {
     subtotal?: SortOrder
   }
 
+  export type DecimalNullableFilter<$PrismaModel = never> = {
+    equals?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel> | null
+    in?: Decimal[] | DecimalJsLike[] | number[] | string[] | ListDecimalFieldRefInput<$PrismaModel> | null
+    notIn?: Decimal[] | DecimalJsLike[] | number[] | string[] | ListDecimalFieldRefInput<$PrismaModel> | null
+    lt?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel>
+    lte?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel>
+    gt?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel>
+    gte?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel>
+    not?: NestedDecimalNullableFilter<$PrismaModel> | Decimal | DecimalJsLike | number | string | null
+  }
+
   export type InvoiceNullableScalarRelationFilter = {
     is?: InvoiceWhereInput | null
     isNot?: InvoiceWhereInput | null
@@ -25053,6 +25217,7 @@ export namespace Prisma {
     id?: SortOrder
     createdAt?: SortOrder
     totalAmount?: SortOrder
+    debtApplied?: SortOrder
     reason?: SortOrder
     invoiceId?: SortOrder
     userId?: SortOrder
@@ -25060,12 +25225,14 @@ export namespace Prisma {
 
   export type RefundAvgOrderByAggregateInput = {
     totalAmount?: SortOrder
+    debtApplied?: SortOrder
   }
 
   export type RefundMaxOrderByAggregateInput = {
     id?: SortOrder
     createdAt?: SortOrder
     totalAmount?: SortOrder
+    debtApplied?: SortOrder
     reason?: SortOrder
     invoiceId?: SortOrder
     userId?: SortOrder
@@ -25075,6 +25242,7 @@ export namespace Prisma {
     id?: SortOrder
     createdAt?: SortOrder
     totalAmount?: SortOrder
+    debtApplied?: SortOrder
     reason?: SortOrder
     invoiceId?: SortOrder
     userId?: SortOrder
@@ -25082,6 +25250,23 @@ export namespace Prisma {
 
   export type RefundSumOrderByAggregateInput = {
     totalAmount?: SortOrder
+    debtApplied?: SortOrder
+  }
+
+  export type DecimalNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel> | null
+    in?: Decimal[] | DecimalJsLike[] | number[] | string[] | ListDecimalFieldRefInput<$PrismaModel> | null
+    notIn?: Decimal[] | DecimalJsLike[] | number[] | string[] | ListDecimalFieldRefInput<$PrismaModel> | null
+    lt?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel>
+    lte?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel>
+    gt?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel>
+    gte?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel>
+    not?: NestedDecimalNullableWithAggregatesFilter<$PrismaModel> | Decimal | DecimalJsLike | number | string | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _avg?: NestedDecimalNullableFilter<$PrismaModel>
+    _sum?: NestedDecimalNullableFilter<$PrismaModel>
+    _min?: NestedDecimalNullableFilter<$PrismaModel>
+    _max?: NestedDecimalNullableFilter<$PrismaModel>
   }
 
   export type EnumRefundConditionFilter<$PrismaModel = never> = {
@@ -25096,10 +25281,16 @@ export namespace Prisma {
     isNot?: RefundWhereInput
   }
 
+  export type InvoiceItemNullableScalarRelationFilter = {
+    is?: InvoiceItemWhereInput | null
+    isNot?: InvoiceItemWhereInput | null
+  }
+
   export type RefundItemCountOrderByAggregateInput = {
     id?: SortOrder
     refundId?: SortOrder
     productId?: SortOrder
+    invoiceItemId?: SortOrder
     quantity?: SortOrder
     unitPrice?: SortOrder
     condition?: SortOrder
@@ -25114,6 +25305,7 @@ export namespace Prisma {
     id?: SortOrder
     refundId?: SortOrder
     productId?: SortOrder
+    invoiceItemId?: SortOrder
     quantity?: SortOrder
     unitPrice?: SortOrder
     condition?: SortOrder
@@ -25123,6 +25315,7 @@ export namespace Prisma {
     id?: SortOrder
     refundId?: SortOrder
     productId?: SortOrder
+    invoiceItemId?: SortOrder
     quantity?: SortOrder
     unitPrice?: SortOrder
     condition?: SortOrder
@@ -26279,6 +26472,20 @@ export namespace Prisma {
     connect?: ProductWhereUniqueInput
   }
 
+  export type RefundItemCreateNestedManyWithoutInvoiceItemInput = {
+    create?: XOR<RefundItemCreateWithoutInvoiceItemInput, RefundItemUncheckedCreateWithoutInvoiceItemInput> | RefundItemCreateWithoutInvoiceItemInput[] | RefundItemUncheckedCreateWithoutInvoiceItemInput[]
+    connectOrCreate?: RefundItemCreateOrConnectWithoutInvoiceItemInput | RefundItemCreateOrConnectWithoutInvoiceItemInput[]
+    createMany?: RefundItemCreateManyInvoiceItemInputEnvelope
+    connect?: RefundItemWhereUniqueInput | RefundItemWhereUniqueInput[]
+  }
+
+  export type RefundItemUncheckedCreateNestedManyWithoutInvoiceItemInput = {
+    create?: XOR<RefundItemCreateWithoutInvoiceItemInput, RefundItemUncheckedCreateWithoutInvoiceItemInput> | RefundItemCreateWithoutInvoiceItemInput[] | RefundItemUncheckedCreateWithoutInvoiceItemInput[]
+    connectOrCreate?: RefundItemCreateOrConnectWithoutInvoiceItemInput | RefundItemCreateOrConnectWithoutInvoiceItemInput[]
+    createMany?: RefundItemCreateManyInvoiceItemInputEnvelope
+    connect?: RefundItemWhereUniqueInput | RefundItemWhereUniqueInput[]
+  }
+
   export type InvoiceUpdateOneRequiredWithoutItemsNestedInput = {
     create?: XOR<InvoiceCreateWithoutItemsInput, InvoiceUncheckedCreateWithoutItemsInput>
     connectOrCreate?: InvoiceCreateOrConnectWithoutItemsInput
@@ -26293,6 +26500,34 @@ export namespace Prisma {
     upsert?: ProductUpsertWithoutInvoiceItemsInput
     connect?: ProductWhereUniqueInput
     update?: XOR<XOR<ProductUpdateToOneWithWhereWithoutInvoiceItemsInput, ProductUpdateWithoutInvoiceItemsInput>, ProductUncheckedUpdateWithoutInvoiceItemsInput>
+  }
+
+  export type RefundItemUpdateManyWithoutInvoiceItemNestedInput = {
+    create?: XOR<RefundItemCreateWithoutInvoiceItemInput, RefundItemUncheckedCreateWithoutInvoiceItemInput> | RefundItemCreateWithoutInvoiceItemInput[] | RefundItemUncheckedCreateWithoutInvoiceItemInput[]
+    connectOrCreate?: RefundItemCreateOrConnectWithoutInvoiceItemInput | RefundItemCreateOrConnectWithoutInvoiceItemInput[]
+    upsert?: RefundItemUpsertWithWhereUniqueWithoutInvoiceItemInput | RefundItemUpsertWithWhereUniqueWithoutInvoiceItemInput[]
+    createMany?: RefundItemCreateManyInvoiceItemInputEnvelope
+    set?: RefundItemWhereUniqueInput | RefundItemWhereUniqueInput[]
+    disconnect?: RefundItemWhereUniqueInput | RefundItemWhereUniqueInput[]
+    delete?: RefundItemWhereUniqueInput | RefundItemWhereUniqueInput[]
+    connect?: RefundItemWhereUniqueInput | RefundItemWhereUniqueInput[]
+    update?: RefundItemUpdateWithWhereUniqueWithoutInvoiceItemInput | RefundItemUpdateWithWhereUniqueWithoutInvoiceItemInput[]
+    updateMany?: RefundItemUpdateManyWithWhereWithoutInvoiceItemInput | RefundItemUpdateManyWithWhereWithoutInvoiceItemInput[]
+    deleteMany?: RefundItemScalarWhereInput | RefundItemScalarWhereInput[]
+  }
+
+  export type RefundItemUncheckedUpdateManyWithoutInvoiceItemNestedInput = {
+    create?: XOR<RefundItemCreateWithoutInvoiceItemInput, RefundItemUncheckedCreateWithoutInvoiceItemInput> | RefundItemCreateWithoutInvoiceItemInput[] | RefundItemUncheckedCreateWithoutInvoiceItemInput[]
+    connectOrCreate?: RefundItemCreateOrConnectWithoutInvoiceItemInput | RefundItemCreateOrConnectWithoutInvoiceItemInput[]
+    upsert?: RefundItemUpsertWithWhereUniqueWithoutInvoiceItemInput | RefundItemUpsertWithWhereUniqueWithoutInvoiceItemInput[]
+    createMany?: RefundItemCreateManyInvoiceItemInputEnvelope
+    set?: RefundItemWhereUniqueInput | RefundItemWhereUniqueInput[]
+    disconnect?: RefundItemWhereUniqueInput | RefundItemWhereUniqueInput[]
+    delete?: RefundItemWhereUniqueInput | RefundItemWhereUniqueInput[]
+    connect?: RefundItemWhereUniqueInput | RefundItemWhereUniqueInput[]
+    update?: RefundItemUpdateWithWhereUniqueWithoutInvoiceItemInput | RefundItemUpdateWithWhereUniqueWithoutInvoiceItemInput[]
+    updateMany?: RefundItemUpdateManyWithWhereWithoutInvoiceItemInput | RefundItemUpdateManyWithWhereWithoutInvoiceItemInput[]
+    deleteMany?: RefundItemScalarWhereInput | RefundItemScalarWhereInput[]
   }
 
   export type InvoiceCreateNestedOneWithoutRefundsInput = {
@@ -26319,6 +26554,14 @@ export namespace Prisma {
     connectOrCreate?: RefundItemCreateOrConnectWithoutRefundInput | RefundItemCreateOrConnectWithoutRefundInput[]
     createMany?: RefundItemCreateManyRefundInputEnvelope
     connect?: RefundItemWhereUniqueInput | RefundItemWhereUniqueInput[]
+  }
+
+  export type NullableDecimalFieldUpdateOperationsInput = {
+    set?: Decimal | DecimalJsLike | number | string | null
+    increment?: Decimal | DecimalJsLike | number | string
+    decrement?: Decimal | DecimalJsLike | number | string
+    multiply?: Decimal | DecimalJsLike | number | string
+    divide?: Decimal | DecimalJsLike | number | string
   }
 
   export type InvoiceUpdateOneWithoutRefundsNestedInput = {
@@ -26379,6 +26622,12 @@ export namespace Prisma {
     connect?: ProductWhereUniqueInput
   }
 
+  export type InvoiceItemCreateNestedOneWithoutRefundsInput = {
+    create?: XOR<InvoiceItemCreateWithoutRefundsInput, InvoiceItemUncheckedCreateWithoutRefundsInput>
+    connectOrCreate?: InvoiceItemCreateOrConnectWithoutRefundsInput
+    connect?: InvoiceItemWhereUniqueInput
+  }
+
   export type EnumRefundConditionFieldUpdateOperationsInput = {
     set?: $Enums.RefundCondition
   }
@@ -26397,6 +26646,16 @@ export namespace Prisma {
     upsert?: ProductUpsertWithoutRefundItemsInput
     connect?: ProductWhereUniqueInput
     update?: XOR<XOR<ProductUpdateToOneWithWhereWithoutRefundItemsInput, ProductUpdateWithoutRefundItemsInput>, ProductUncheckedUpdateWithoutRefundItemsInput>
+  }
+
+  export type InvoiceItemUpdateOneWithoutRefundsNestedInput = {
+    create?: XOR<InvoiceItemCreateWithoutRefundsInput, InvoiceItemUncheckedCreateWithoutRefundsInput>
+    connectOrCreate?: InvoiceItemCreateOrConnectWithoutRefundsInput
+    upsert?: InvoiceItemUpsertWithoutRefundsInput
+    disconnect?: InvoiceItemWhereInput | boolean
+    delete?: InvoiceItemWhereInput | boolean
+    connect?: InvoiceItemWhereUniqueInput
+    update?: XOR<XOR<InvoiceItemUpdateToOneWithWhereWithoutRefundsInput, InvoiceItemUpdateWithoutRefundsInput>, InvoiceItemUncheckedUpdateWithoutRefundsInput>
   }
 
   export type UserCreateNestedOneWithoutInventoryLogsInput = {
@@ -26687,6 +26946,33 @@ export namespace Prisma {
     _max?: NestedEnumPaymentMethodFilter<$PrismaModel>
   }
 
+  export type NestedDecimalNullableFilter<$PrismaModel = never> = {
+    equals?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel> | null
+    in?: Decimal[] | DecimalJsLike[] | number[] | string[] | ListDecimalFieldRefInput<$PrismaModel> | null
+    notIn?: Decimal[] | DecimalJsLike[] | number[] | string[] | ListDecimalFieldRefInput<$PrismaModel> | null
+    lt?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel>
+    lte?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel>
+    gt?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel>
+    gte?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel>
+    not?: NestedDecimalNullableFilter<$PrismaModel> | Decimal | DecimalJsLike | number | string | null
+  }
+
+  export type NestedDecimalNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel> | null
+    in?: Decimal[] | DecimalJsLike[] | number[] | string[] | ListDecimalFieldRefInput<$PrismaModel> | null
+    notIn?: Decimal[] | DecimalJsLike[] | number[] | string[] | ListDecimalFieldRefInput<$PrismaModel> | null
+    lt?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel>
+    lte?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel>
+    gt?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel>
+    gte?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel>
+    not?: NestedDecimalNullableWithAggregatesFilter<$PrismaModel> | Decimal | DecimalJsLike | number | string | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _avg?: NestedDecimalNullableFilter<$PrismaModel>
+    _sum?: NestedDecimalNullableFilter<$PrismaModel>
+    _min?: NestedDecimalNullableFilter<$PrismaModel>
+    _max?: NestedDecimalNullableFilter<$PrismaModel>
+  }
+
   export type NestedEnumRefundConditionFilter<$PrismaModel = never> = {
     equals?: $Enums.RefundCondition | EnumRefundConditionFieldRefInput<$PrismaModel>
     in?: $Enums.RefundCondition[] | ListEnumRefundConditionFieldRefInput<$PrismaModel>
@@ -26827,6 +27113,7 @@ export namespace Prisma {
     id?: string
     createdAt?: Date | string
     totalAmount: Decimal | DecimalJsLike | number | string
+    debtApplied?: Decimal | DecimalJsLike | number | string | null
     reason?: string | null
     invoice?: InvoiceCreateNestedOneWithoutRefundsInput
     items?: RefundItemCreateNestedManyWithoutRefundInput
@@ -26836,6 +27123,7 @@ export namespace Prisma {
     id?: string
     createdAt?: Date | string
     totalAmount: Decimal | DecimalJsLike | number | string
+    debtApplied?: Decimal | DecimalJsLike | number | string | null
     reason?: string | null
     invoiceId?: string | null
     items?: RefundItemUncheckedCreateNestedManyWithoutRefundInput
@@ -26970,6 +27258,7 @@ export namespace Prisma {
     id?: StringFilter<"Refund"> | string
     createdAt?: DateTimeFilter<"Refund"> | Date | string
     totalAmount?: DecimalFilter<"Refund"> | Decimal | DecimalJsLike | number | string
+    debtApplied?: DecimalNullableFilter<"Refund"> | Decimal | DecimalJsLike | number | string | null
     reason?: StringNullableFilter<"Refund"> | string | null
     invoiceId?: StringNullableFilter<"Refund"> | string | null
     userId?: StringFilter<"Refund"> | string
@@ -27131,6 +27420,7 @@ export namespace Prisma {
     unitPrice: Decimal | DecimalJsLike | number | string
     subtotal: Decimal | DecimalJsLike | number | string
     invoice: InvoiceCreateNestedOneWithoutItemsInput
+    refunds?: RefundItemCreateNestedManyWithoutInvoiceItemInput
   }
 
   export type InvoiceItemUncheckedCreateWithoutProductInput = {
@@ -27139,6 +27429,7 @@ export namespace Prisma {
     quantity: number
     unitPrice: Decimal | DecimalJsLike | number | string
     subtotal: Decimal | DecimalJsLike | number | string
+    refunds?: RefundItemUncheckedCreateNestedManyWithoutInvoiceItemInput
   }
 
   export type InvoiceItemCreateOrConnectWithoutProductInput = {
@@ -27157,11 +27448,13 @@ export namespace Prisma {
     unitPrice: Decimal | DecimalJsLike | number | string
     condition: $Enums.RefundCondition
     refund: RefundCreateNestedOneWithoutItemsInput
+    invoiceItem?: InvoiceItemCreateNestedOneWithoutRefundsInput
   }
 
   export type RefundItemUncheckedCreateWithoutProductInput = {
     id?: string
     refundId: string
+    invoiceItemId?: string | null
     quantity: number
     unitPrice: Decimal | DecimalJsLike | number | string
     condition: $Enums.RefundCondition
@@ -27302,6 +27595,7 @@ export namespace Prisma {
     id?: StringFilter<"RefundItem"> | string
     refundId?: StringFilter<"RefundItem"> | string
     productId?: StringFilter<"RefundItem"> | string
+    invoiceItemId?: StringNullableFilter<"RefundItem"> | string | null
     quantity?: IntFilter<"RefundItem"> | number
     unitPrice?: DecimalFilter<"RefundItem"> | Decimal | DecimalJsLike | number | string
     condition?: EnumRefundConditionFilter<"RefundItem"> | $Enums.RefundCondition
@@ -28085,6 +28379,7 @@ export namespace Prisma {
     unitPrice: Decimal | DecimalJsLike | number | string
     subtotal: Decimal | DecimalJsLike | number | string
     product: ProductCreateNestedOneWithoutInvoiceItemsInput
+    refunds?: RefundItemCreateNestedManyWithoutInvoiceItemInput
   }
 
   export type InvoiceItemUncheckedCreateWithoutInvoiceInput = {
@@ -28093,6 +28388,7 @@ export namespace Prisma {
     quantity: number
     unitPrice: Decimal | DecimalJsLike | number | string
     subtotal: Decimal | DecimalJsLike | number | string
+    refunds?: RefundItemUncheckedCreateNestedManyWithoutInvoiceItemInput
   }
 
   export type InvoiceItemCreateOrConnectWithoutInvoiceInput = {
@@ -28109,6 +28405,7 @@ export namespace Prisma {
     id?: string
     createdAt?: Date | string
     totalAmount: Decimal | DecimalJsLike | number | string
+    debtApplied?: Decimal | DecimalJsLike | number | string | null
     reason?: string | null
     user: UserCreateNestedOneWithoutProcessedRefundsInput
     items?: RefundItemCreateNestedManyWithoutRefundInput
@@ -28118,6 +28415,7 @@ export namespace Prisma {
     id?: string
     createdAt?: Date | string
     totalAmount: Decimal | DecimalJsLike | number | string
+    debtApplied?: Decimal | DecimalJsLike | number | string | null
     reason?: string | null
     userId: string
     items?: RefundItemUncheckedCreateNestedManyWithoutRefundInput
@@ -28635,6 +28933,34 @@ export namespace Prisma {
     create: XOR<ProductCreateWithoutInvoiceItemsInput, ProductUncheckedCreateWithoutInvoiceItemsInput>
   }
 
+  export type RefundItemCreateWithoutInvoiceItemInput = {
+    id?: string
+    quantity: number
+    unitPrice: Decimal | DecimalJsLike | number | string
+    condition: $Enums.RefundCondition
+    refund: RefundCreateNestedOneWithoutItemsInput
+    product: ProductCreateNestedOneWithoutRefundItemsInput
+  }
+
+  export type RefundItemUncheckedCreateWithoutInvoiceItemInput = {
+    id?: string
+    refundId: string
+    productId: string
+    quantity: number
+    unitPrice: Decimal | DecimalJsLike | number | string
+    condition: $Enums.RefundCondition
+  }
+
+  export type RefundItemCreateOrConnectWithoutInvoiceItemInput = {
+    where: RefundItemWhereUniqueInput
+    create: XOR<RefundItemCreateWithoutInvoiceItemInput, RefundItemUncheckedCreateWithoutInvoiceItemInput>
+  }
+
+  export type RefundItemCreateManyInvoiceItemInputEnvelope = {
+    data: RefundItemCreateManyInvoiceItemInput | RefundItemCreateManyInvoiceItemInput[]
+    skipDuplicates?: boolean
+  }
+
   export type InvoiceUpsertWithoutItemsInput = {
     update: XOR<InvoiceUpdateWithoutItemsInput, InvoiceUncheckedUpdateWithoutItemsInput>
     create: XOR<InvoiceCreateWithoutItemsInput, InvoiceUncheckedCreateWithoutItemsInput>
@@ -28735,6 +29061,22 @@ export namespace Prisma {
     refundItems?: RefundItemUncheckedUpdateManyWithoutProductNestedInput
   }
 
+  export type RefundItemUpsertWithWhereUniqueWithoutInvoiceItemInput = {
+    where: RefundItemWhereUniqueInput
+    update: XOR<RefundItemUpdateWithoutInvoiceItemInput, RefundItemUncheckedUpdateWithoutInvoiceItemInput>
+    create: XOR<RefundItemCreateWithoutInvoiceItemInput, RefundItemUncheckedCreateWithoutInvoiceItemInput>
+  }
+
+  export type RefundItemUpdateWithWhereUniqueWithoutInvoiceItemInput = {
+    where: RefundItemWhereUniqueInput
+    data: XOR<RefundItemUpdateWithoutInvoiceItemInput, RefundItemUncheckedUpdateWithoutInvoiceItemInput>
+  }
+
+  export type RefundItemUpdateManyWithWhereWithoutInvoiceItemInput = {
+    where: RefundItemScalarWhereInput
+    data: XOR<RefundItemUpdateManyMutationInput, RefundItemUncheckedUpdateManyWithoutInvoiceItemInput>
+  }
+
   export type InvoiceCreateWithoutRefundsInput = {
     id?: string
     date?: Date | string
@@ -28825,11 +29167,13 @@ export namespace Prisma {
     unitPrice: Decimal | DecimalJsLike | number | string
     condition: $Enums.RefundCondition
     product: ProductCreateNestedOneWithoutRefundItemsInput
+    invoiceItem?: InvoiceItemCreateNestedOneWithoutRefundsInput
   }
 
   export type RefundItemUncheckedCreateWithoutRefundInput = {
     id?: string
     productId: string
+    invoiceItemId?: string | null
     quantity: number
     unitPrice: Decimal | DecimalJsLike | number | string
     condition: $Enums.RefundCondition
@@ -28961,6 +29305,7 @@ export namespace Prisma {
     id?: string
     createdAt?: Date | string
     totalAmount: Decimal | DecimalJsLike | number | string
+    debtApplied?: Decimal | DecimalJsLike | number | string | null
     reason?: string | null
     invoice?: InvoiceCreateNestedOneWithoutRefundsInput
     user: UserCreateNestedOneWithoutProcessedRefundsInput
@@ -28970,6 +29315,7 @@ export namespace Prisma {
     id?: string
     createdAt?: Date | string
     totalAmount: Decimal | DecimalJsLike | number | string
+    debtApplied?: Decimal | DecimalJsLike | number | string | null
     reason?: string | null
     invoiceId?: string | null
     userId: string
@@ -29027,6 +29373,29 @@ export namespace Prisma {
     create: XOR<ProductCreateWithoutRefundItemsInput, ProductUncheckedCreateWithoutRefundItemsInput>
   }
 
+  export type InvoiceItemCreateWithoutRefundsInput = {
+    id?: string
+    quantity: number
+    unitPrice: Decimal | DecimalJsLike | number | string
+    subtotal: Decimal | DecimalJsLike | number | string
+    invoice: InvoiceCreateNestedOneWithoutItemsInput
+    product: ProductCreateNestedOneWithoutInvoiceItemsInput
+  }
+
+  export type InvoiceItemUncheckedCreateWithoutRefundsInput = {
+    id?: string
+    invoiceId: string
+    productId: string
+    quantity: number
+    unitPrice: Decimal | DecimalJsLike | number | string
+    subtotal: Decimal | DecimalJsLike | number | string
+  }
+
+  export type InvoiceItemCreateOrConnectWithoutRefundsInput = {
+    where: InvoiceItemWhereUniqueInput
+    create: XOR<InvoiceItemCreateWithoutRefundsInput, InvoiceItemUncheckedCreateWithoutRefundsInput>
+  }
+
   export type RefundUpsertWithoutItemsInput = {
     update: XOR<RefundUpdateWithoutItemsInput, RefundUncheckedUpdateWithoutItemsInput>
     create: XOR<RefundCreateWithoutItemsInput, RefundUncheckedCreateWithoutItemsInput>
@@ -29042,6 +29411,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     totalAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    debtApplied?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     reason?: NullableStringFieldUpdateOperationsInput | string | null
     invoice?: InvoiceUpdateOneWithoutRefundsNestedInput
     user?: UserUpdateOneRequiredWithoutProcessedRefundsNestedInput
@@ -29051,6 +29421,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     totalAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    debtApplied?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     reason?: NullableStringFieldUpdateOperationsInput | string | null
     invoiceId?: NullableStringFieldUpdateOperationsInput | string | null
     userId?: StringFieldUpdateOperationsInput | string
@@ -29107,6 +29478,35 @@ export namespace Prisma {
     inventoryItems?: InventoryUncheckedUpdateManyWithoutProductNestedInput
     transactionItems?: TransactionItemUncheckedUpdateManyWithoutProductNestedInput
     invoiceItems?: InvoiceItemUncheckedUpdateManyWithoutProductNestedInput
+  }
+
+  export type InvoiceItemUpsertWithoutRefundsInput = {
+    update: XOR<InvoiceItemUpdateWithoutRefundsInput, InvoiceItemUncheckedUpdateWithoutRefundsInput>
+    create: XOR<InvoiceItemCreateWithoutRefundsInput, InvoiceItemUncheckedCreateWithoutRefundsInput>
+    where?: InvoiceItemWhereInput
+  }
+
+  export type InvoiceItemUpdateToOneWithWhereWithoutRefundsInput = {
+    where?: InvoiceItemWhereInput
+    data: XOR<InvoiceItemUpdateWithoutRefundsInput, InvoiceItemUncheckedUpdateWithoutRefundsInput>
+  }
+
+  export type InvoiceItemUpdateWithoutRefundsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    quantity?: IntFieldUpdateOperationsInput | number
+    unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    subtotal?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    invoice?: InvoiceUpdateOneRequiredWithoutItemsNestedInput
+    product?: ProductUpdateOneRequiredWithoutInvoiceItemsNestedInput
+  }
+
+  export type InvoiceItemUncheckedUpdateWithoutRefundsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    invoiceId?: StringFieldUpdateOperationsInput | string
+    productId?: StringFieldUpdateOperationsInput | string
+    quantity?: IntFieldUpdateOperationsInput | number
+    unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    subtotal?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
   }
 
   export type UserCreateWithoutInventoryLogsInput = {
@@ -29333,6 +29733,7 @@ export namespace Prisma {
     id?: string
     createdAt?: Date | string
     totalAmount: Decimal | DecimalJsLike | number | string
+    debtApplied?: Decimal | DecimalJsLike | number | string | null
     reason?: string | null
     invoiceId?: string | null
   }
@@ -29453,6 +29854,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     totalAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    debtApplied?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     reason?: NullableStringFieldUpdateOperationsInput | string | null
     invoice?: InvoiceUpdateOneWithoutRefundsNestedInput
     items?: RefundItemUpdateManyWithoutRefundNestedInput
@@ -29462,6 +29864,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     totalAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    debtApplied?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     reason?: NullableStringFieldUpdateOperationsInput | string | null
     invoiceId?: NullableStringFieldUpdateOperationsInput | string | null
     items?: RefundItemUncheckedUpdateManyWithoutRefundNestedInput
@@ -29471,6 +29874,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     totalAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    debtApplied?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     reason?: NullableStringFieldUpdateOperationsInput | string | null
     invoiceId?: NullableStringFieldUpdateOperationsInput | string | null
   }
@@ -29575,6 +29979,7 @@ export namespace Prisma {
   export type RefundItemCreateManyProductInput = {
     id?: string
     refundId: string
+    invoiceItemId?: string | null
     quantity: number
     unitPrice: Decimal | DecimalJsLike | number | string
     condition: $Enums.RefundCondition
@@ -29625,6 +30030,7 @@ export namespace Prisma {
     unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     subtotal?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     invoice?: InvoiceUpdateOneRequiredWithoutItemsNestedInput
+    refunds?: RefundItemUpdateManyWithoutInvoiceItemNestedInput
   }
 
   export type InvoiceItemUncheckedUpdateWithoutProductInput = {
@@ -29633,6 +30039,7 @@ export namespace Prisma {
     quantity?: IntFieldUpdateOperationsInput | number
     unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     subtotal?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    refunds?: RefundItemUncheckedUpdateManyWithoutInvoiceItemNestedInput
   }
 
   export type InvoiceItemUncheckedUpdateManyWithoutProductInput = {
@@ -29649,11 +30056,13 @@ export namespace Prisma {
     unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     condition?: EnumRefundConditionFieldUpdateOperationsInput | $Enums.RefundCondition
     refund?: RefundUpdateOneRequiredWithoutItemsNestedInput
+    invoiceItem?: InvoiceItemUpdateOneWithoutRefundsNestedInput
   }
 
   export type RefundItemUncheckedUpdateWithoutProductInput = {
     id?: StringFieldUpdateOperationsInput | string
     refundId?: StringFieldUpdateOperationsInput | string
+    invoiceItemId?: NullableStringFieldUpdateOperationsInput | string | null
     quantity?: IntFieldUpdateOperationsInput | number
     unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     condition?: EnumRefundConditionFieldUpdateOperationsInput | $Enums.RefundCondition
@@ -29662,6 +30071,7 @@ export namespace Prisma {
   export type RefundItemUncheckedUpdateManyWithoutProductInput = {
     id?: StringFieldUpdateOperationsInput | string
     refundId?: StringFieldUpdateOperationsInput | string
+    invoiceItemId?: NullableStringFieldUpdateOperationsInput | string | null
     quantity?: IntFieldUpdateOperationsInput | number
     unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     condition?: EnumRefundConditionFieldUpdateOperationsInput | $Enums.RefundCondition
@@ -29857,6 +30267,7 @@ export namespace Prisma {
     id?: string
     createdAt?: Date | string
     totalAmount: Decimal | DecimalJsLike | number | string
+    debtApplied?: Decimal | DecimalJsLike | number | string | null
     reason?: string | null
     userId: string
   }
@@ -29867,6 +30278,7 @@ export namespace Prisma {
     unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     subtotal?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     product?: ProductUpdateOneRequiredWithoutInvoiceItemsNestedInput
+    refunds?: RefundItemUpdateManyWithoutInvoiceItemNestedInput
   }
 
   export type InvoiceItemUncheckedUpdateWithoutInvoiceInput = {
@@ -29875,6 +30287,7 @@ export namespace Prisma {
     quantity?: IntFieldUpdateOperationsInput | number
     unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     subtotal?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    refunds?: RefundItemUncheckedUpdateManyWithoutInvoiceItemNestedInput
   }
 
   export type InvoiceItemUncheckedUpdateManyWithoutInvoiceInput = {
@@ -29889,6 +30302,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     totalAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    debtApplied?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     reason?: NullableStringFieldUpdateOperationsInput | string | null
     user?: UserUpdateOneRequiredWithoutProcessedRefundsNestedInput
     items?: RefundItemUpdateManyWithoutRefundNestedInput
@@ -29898,6 +30312,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     totalAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    debtApplied?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     reason?: NullableStringFieldUpdateOperationsInput | string | null
     userId?: StringFieldUpdateOperationsInput | string
     items?: RefundItemUncheckedUpdateManyWithoutRefundNestedInput
@@ -29907,6 +30322,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     totalAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    debtApplied?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     reason?: NullableStringFieldUpdateOperationsInput | string | null
     userId?: StringFieldUpdateOperationsInput | string
   }
@@ -30083,9 +30499,46 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type RefundItemCreateManyInvoiceItemInput = {
+    id?: string
+    refundId: string
+    productId: string
+    quantity: number
+    unitPrice: Decimal | DecimalJsLike | number | string
+    condition: $Enums.RefundCondition
+  }
+
+  export type RefundItemUpdateWithoutInvoiceItemInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    quantity?: IntFieldUpdateOperationsInput | number
+    unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    condition?: EnumRefundConditionFieldUpdateOperationsInput | $Enums.RefundCondition
+    refund?: RefundUpdateOneRequiredWithoutItemsNestedInput
+    product?: ProductUpdateOneRequiredWithoutRefundItemsNestedInput
+  }
+
+  export type RefundItemUncheckedUpdateWithoutInvoiceItemInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    refundId?: StringFieldUpdateOperationsInput | string
+    productId?: StringFieldUpdateOperationsInput | string
+    quantity?: IntFieldUpdateOperationsInput | number
+    unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    condition?: EnumRefundConditionFieldUpdateOperationsInput | $Enums.RefundCondition
+  }
+
+  export type RefundItemUncheckedUpdateManyWithoutInvoiceItemInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    refundId?: StringFieldUpdateOperationsInput | string
+    productId?: StringFieldUpdateOperationsInput | string
+    quantity?: IntFieldUpdateOperationsInput | number
+    unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    condition?: EnumRefundConditionFieldUpdateOperationsInput | $Enums.RefundCondition
+  }
+
   export type RefundItemCreateManyRefundInput = {
     id?: string
     productId: string
+    invoiceItemId?: string | null
     quantity: number
     unitPrice: Decimal | DecimalJsLike | number | string
     condition: $Enums.RefundCondition
@@ -30097,11 +30550,13 @@ export namespace Prisma {
     unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     condition?: EnumRefundConditionFieldUpdateOperationsInput | $Enums.RefundCondition
     product?: ProductUpdateOneRequiredWithoutRefundItemsNestedInput
+    invoiceItem?: InvoiceItemUpdateOneWithoutRefundsNestedInput
   }
 
   export type RefundItemUncheckedUpdateWithoutRefundInput = {
     id?: StringFieldUpdateOperationsInput | string
     productId?: StringFieldUpdateOperationsInput | string
+    invoiceItemId?: NullableStringFieldUpdateOperationsInput | string | null
     quantity?: IntFieldUpdateOperationsInput | number
     unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     condition?: EnumRefundConditionFieldUpdateOperationsInput | $Enums.RefundCondition
@@ -30110,6 +30565,7 @@ export namespace Prisma {
   export type RefundItemUncheckedUpdateManyWithoutRefundInput = {
     id?: StringFieldUpdateOperationsInput | string
     productId?: StringFieldUpdateOperationsInput | string
+    invoiceItemId?: NullableStringFieldUpdateOperationsInput | string | null
     quantity?: IntFieldUpdateOperationsInput | number
     unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     condition?: EnumRefundConditionFieldUpdateOperationsInput | $Enums.RefundCondition

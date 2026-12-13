@@ -24,6 +24,7 @@ import {
   Lock,
 } from 'lucide-react';
 import clsx from 'clsx';
+import { useInvoiceBalance } from '@/lib/use-invoice-balance';
 import { getProducts, getCategories, processSale } from '@/app/actions/sales';
 import { searchCustomers } from '@/app/actions/customers';
 import {
@@ -562,7 +563,7 @@ function PosCustomerPicker({
 
       {selectedCustomer && (
         <PosSelectedCustomerCard
-          selectedCustomer={selectedCustomer}
+          selectedCustomer={{ ...selectedCustomer, balance: totals.previousBalance }}
           currentBalance={totals.currentBalance}
           isAr={isAr}
           locale={locale}
@@ -862,10 +863,12 @@ function PosDiscountPaidGrid({
 }
 
 function PosTotalsSummary({
+  balance,
   totals,
   isAr,
   locale,
 }: {
+  balance?: ReturnType<typeof useInvoiceBalance>;
   totals: CartTotalsResult;
   isAr: boolean;
   locale: string;
@@ -884,23 +887,22 @@ function PosTotalsSummary({
       )}
       <div className="flex justify-between">
         <span className="text-muted-foreground">{isAr ? 'الرصيد السابق' : 'Previous Balance'}</span>
-        <span className="font-bold m3-num">{formatEgp(totals.previousBalance, locale)}</span>
+        {balance ? <input type="number" step="0.01" aria-label={isAr ? 'الرصيد السابق' : 'Previous Balance'}
+          className="w-24 p-2 border rounded-lg bg-transparent font-bold text-end"
+          value={balance.previousInput} onFocus={e => e.target.select()}
+          onChange={e => balance.editPrevious(e.target.value)} /> : formatEgp(totals.previousBalance, locale)}
       </div>
-      <div className="flex justify-between pt-2 border-t border-neutral-200 dark:border-neutral-800">
-        <span className="font-bold text-neutral-900 dark:text-neutral-100">
-          {isAr ? 'الرصيد المتبقي بعد الفاتورة' : 'New Balance'}
-        </span>
-        <span
-          className={clsx(
-            'font-extrabold m3-num',
-            totals.currentBalance > 0
-              ? 'text-red-700 dark:text-red-400'
-              : 'text-emerald-700 dark:text-emerald-400',
-          )}
-        >
-          {formatEgp(totals.currentBalance, locale)}
-        </span>
+      <div className="flex items-center justify-between gap-1 pt-2 border-t border-neutral-200 dark:border-neutral-800">
+        <span className="font-bold">{isAr ? 'الرصيد الحالي' : 'New Balance'}</span>
+        {balance ? <input type="number" step="0.01" aria-label={isAr ? 'الرصيد الحالي' : 'New Balance'}
+          className="w-24 p-2 border rounded-lg bg-transparent font-bold text-end"
+          value={balance.currentInput} onFocus={e => e.target.select()}
+          onChange={e => balance.editCurrent(e.target.value)} /> : formatEgp(totals.currentBalance, locale)}
       </div>
+      {balance?.correction && <div>
+        {isAr ? 'هيتعدل الرصيد السابق عند الحفظ' : 'Saving will change the opening balance'} {balance.correction.expected} → {balance.previous}
+        <button type="button" className="mx-2 underline" onClick={balance.reset}>{isAr ? 'تراجع' : 'Undo'}</button>
+      </div>}
       {totals.netTotal > 0 && (
         <p className="text-[11px] font-medium text-neutral-600 dark:text-neutral-400 pt-1.5 border-t border-neutral-200/70 dark:border-neutral-800">
           {tafqeet(totals.netTotal)}
@@ -911,6 +913,7 @@ function PosTotalsSummary({
 }
 
 function PosCheckoutSheet({
+  balance,
   open,
   cart,
   productMap,
@@ -948,6 +951,7 @@ function PosCheckoutSheet({
   discountType: DiscountType;
   discountInput: string;
   customPaidInput: string;
+  balance: ReturnType<typeof useInvoiceBalance>;
   customerPickerProps: Omit<React.ComponentProps<typeof PosCustomerPicker>, 'totals' | 'isAr' | 'locale'>;
   userDisplayName: string;
   userRole: string;
@@ -1035,7 +1039,7 @@ function PosCheckoutSheet({
           onDiscountInputChange={onDiscountInputChange}
           onCustomPaidChange={onCustomPaidChange}
         />
-        <PosTotalsSummary totals={totals} isAr={isAr} locale={locale} />
+        <PosTotalsSummary balance={walkIn ? undefined : balance} totals={totals} isAr={isAr} locale={locale} />
       </div>
     </BottomSheet>
   );
@@ -1487,7 +1491,10 @@ export default function MobilePosSalesPage() {
     });
   }, [cart, discountType, discountInput, checkoutMethod, selectedCustomer, customPaidInput, walkIn]);
 
+  const balance = useInvoiceBalance(totals.previousBalance, totals.netTotal, totals.amountPaid);
+  const { reset: resetBalance } = balance;
   const resetOrderDraft = useCallback(() => {
+    resetBalance();
     setCart([]);
     setDiscountInput('');
     setCustomPaidInput('');
@@ -1501,7 +1508,7 @@ export default function MobilePosSalesPage() {
     setNewCustomerGov('');
     setNewCustomerAddress('');
     setCheckoutOpen(false);
-  }, []);
+  }, [resetBalance]);
 
   const handleClearCart = useCallback(() => {
     resetOrderDraft();
@@ -1539,6 +1546,7 @@ export default function MobilePosSalesPage() {
         user?.id,
         totals.amountPaid,
         selectedCustomer?.id,
+        balance.correction,
       );
 
       if (!res.success || !res.invoice) {
@@ -1578,9 +1586,10 @@ export default function MobilePosSalesPage() {
         gov: setNewCustomerGov,
         address: setNewCustomerAddress,
       };
+      if (field === 'name' || field === 'phone') resetBalance();
       setters[field](val);
     },
-    [],
+    [resetBalance],
   );
 
   const customerPickerProps = useMemo(
@@ -1595,11 +1604,13 @@ export default function MobilePosSalesPage() {
       customerResults,
       searchingCustomers,
       onToggleMode: () => {
+        resetBalance();
         setSelectedCustomer(null);
         setIsNewCustomerMode((prev) => !prev);
       },
-      onClearCustomer: () => setSelectedCustomer(null),
+      onClearCustomer: () => { resetBalance(); setSelectedCustomer(null); },
       onSelectCustomer: (c: CustomerOption) => {
+        resetBalance();
         setSelectedCustomer(c);
         setCustomerQuery('');
         setCustomerResults([]);
@@ -1617,6 +1628,7 @@ export default function MobilePosSalesPage() {
       customerQuery,
       customerResults,
       searchingCustomers,
+      resetBalance,
       handleNewCustomerField,
       handleCustomerQueryChange,
     ],
@@ -1695,10 +1707,11 @@ export default function MobilePosSalesPage() {
       )}
 
       <PosCheckoutSheet
+        balance={balance}
         open={checkoutOpen}
         cart={cart}
         productMap={productMap}
-        totals={totals}
+        totals={{ ...totals, previousBalance: balance.previous, currentBalance: balance.current }}
         submitting={submitting}
         walkIn={walkIn}
         paymentMethod={checkoutMethod}

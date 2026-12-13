@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { Link } from '@/i18n/routing';
@@ -54,6 +54,8 @@ interface InvoiceItemRow {
 }
 
 interface InvoiceRecord {
+  refundedAmount: number;
+  debtApplied: number | null;
   id: string;
   date: string | Date;
   totalAmount: number;
@@ -69,6 +71,7 @@ interface InvoiceRecord {
 }
 
 interface RefundRecord {
+  debtApplied: number | null;
   id: string;
   createdAt: string | Date;
   totalAmount: number;
@@ -270,10 +273,11 @@ function InvoiceCard({
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {inv.currentBalance > 0 && (
             <span className="font-bold text-red-700 dark:text-red-400 m3-num">
-              {isAr ? 'رصيد العميل' : 'Customer balance'} {formatEgp(inv.currentBalance, locale)}
+              {isAr ? 'الرصيد وقت البيع' : 'Balance at issue'} {formatEgp(inv.currentBalance, locale)}
             </span>
           )}
-          <InvoicePaymentBadge totalAmount={inv.totalAmount} amountPaid={inv.amountPaid} />
+          {inv.refundedAmount > 0 && <span>{isAr ? 'مرتجع' : 'Returned'} {formatEgp(inv.refundedAmount, locale)}</span>}
+          {refundableUnits > 0 && <InvoicePaymentBadge totalAmount={inv.totalAmount - inv.refundedAmount} amountPaid={inv.amountPaid} />}
         </span>
       </button>
     </div>
@@ -512,6 +516,10 @@ function RefundsTabView({
                 </span>
               </div>
 
+              {ref.debtApplied != null && <p className="text-xs">
+                {isAr ? 'خصم من المديونية ' : 'Debt reduction '}{formatEgp(ref.debtApplied, locale)} ·
+                {isAr ? ' يُردّ للعميل ' : ' Reimburse '}{formatEgp(ref.totalAmount - ref.debtApplied, locale)}
+              </p>}
               {ref.reason && (
                 <p className="text-xs text-neutral-600 dark:text-neutral-300 bg-[#F8F9FA] dark:bg-[#0F1115] px-3 py-2 rounded-xl">
                   {isAr ? 'السبب:' : 'Reason:'} {ref.reason}
@@ -562,6 +570,45 @@ function RefundsTabView({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function InvoiceAmounts({ invoice, locale, isAr }: { invoice: InvoiceRecord; locale: string; isAr: boolean }) {
+  return (
+    <div className="p-4 rounded-2xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-800 space-y-1.5 text-xs">
+      <div className="flex justify-between">
+        <span className="text-muted-foreground">{isAr ? 'إجمالي الفاتورة' : 'Invoice Total'}</span>
+        <span className="font-bold m3-num">{formatEgp(invoice.totalAmount, locale)}</span>
+      </div>
+      {invoice.refundedAmount > 0 && <div>
+        {isAr ? 'مرتجعات ' : 'Returns '}{formatEgp(invoice.refundedAmount, locale)} ·
+        {invoice.debtApplied == null ? (isAr ? 'راجع الرصيد السابق' : 'Review prior balance') :
+          <>{isAr ? ' خصم من المديونية ' : ' Debt reduction '}{formatEgp(invoice.debtApplied, locale)}</>}
+      </div>}
+      {invoice.previousBalance !== 0 && (
+        <div className="flex justify-between">
+          <span className="text-muted-foreground">{isAr ? 'رصيد سابق' : 'Previous Balance'}</span>
+          <span className="font-bold m3-num">{formatEgp(invoice.previousBalance, locale)}</span>
+        </div>
+      )}
+      <div className="flex justify-between">
+        <span className="text-muted-foreground">{isAr ? 'المدفوع' : 'Paid'}</span>
+        <span className="font-bold m3-num">{formatEgp(invoice.amountPaid, locale)}</span>
+      </div>
+      <div className="flex justify-between pt-1.5 border-t border-neutral-200 dark:border-neutral-800">
+        <span className="font-bold">{isAr ? 'الرصيد وقت البيع' : 'Balance at issue'}</span>
+        <span
+          className={clsx(
+            'font-extrabold m3-num',
+            invoice.currentBalance > 0
+              ? 'text-red-700 dark:text-red-400'
+              : 'text-emerald-800 dark:text-emerald-400',
+          )}
+        >
+          {formatEgp(invoice.currentBalance, locale)}
+        </span>
+      </div>
     </div>
   );
 }
@@ -685,35 +732,7 @@ function InvoiceDetailsSheet({
             ))}
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-800 space-y-1.5 text-xs">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">{isAr ? 'إجمالي الفاتورة' : 'Invoice Total'}</span>
-              <span className="font-bold m3-num">{formatEgp(invoice.totalAmount, locale)}</span>
-            </div>
-            {invoice.previousBalance > 0 && (
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">{isAr ? 'رصيد سابق' : 'Previous Balance'}</span>
-                <span className="font-bold m3-num">{formatEgp(invoice.previousBalance, locale)}</span>
-              </div>
-            )}
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">{isAr ? 'المدفوع' : 'Paid'}</span>
-              <span className="font-bold m3-num">{formatEgp(invoice.amountPaid, locale)}</span>
-            </div>
-            <div className="flex justify-between pt-1.5 border-t border-neutral-200 dark:border-neutral-800">
-              <span className="font-bold">{isAr ? 'الرصيد المتبقي' : 'Balance Due'}</span>
-              <span
-                className={clsx(
-                  'font-extrabold m3-num',
-                  invoice.currentBalance > 0
-                    ? 'text-red-700 dark:text-red-400'
-                    : 'text-emerald-800 dark:text-emerald-400',
-                )}
-              >
-                {formatEgp(invoice.currentBalance, locale)}
-              </span>
-            </div>
-          </div>
+          <InvoiceAmounts invoice={invoice} locale={locale} isAr={isAr} />
         </div>
       )}
     </BottomSheet>
@@ -794,7 +813,7 @@ function RefundLineCard({
           <button
             type="button"
             onClick={() =>
-              onUpdateLine(line.productId, (l) => ({ ...l, quantity: Math.max(0, l.quantity - 1) }))
+              onUpdateLine(line.itemId ?? line.productId, (l) => ({ ...l, quantity: Math.max(0, l.quantity - 1) }))
             }
             aria-label={`Decrease refund for ${line.productName}`}
             className="w-10 h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center"
@@ -805,7 +824,7 @@ function RefundLineCard({
           <button
             type="button"
             onClick={() =>
-              onUpdateLine(line.productId, (l) => ({
+              onUpdateLine(line.itemId ?? line.productId, (l) => ({
                 ...l,
                 quantity: Math.min(l.maxQuantity, l.quantity + 1),
               }))
@@ -821,7 +840,7 @@ function RefundLineCard({
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
-          onClick={() => onUpdateLine(line.productId, (l) => ({ ...l, condition: 'NEW' }))}
+          onClick={() => onUpdateLine(line.itemId ?? line.productId, (l) => ({ ...l, condition: 'NEW' }))}
           className={clsx(
             'min-h-[40px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border',
             line.condition === 'NEW'
@@ -834,7 +853,7 @@ function RefundLineCard({
         </button>
         <button
           type="button"
-          onClick={() => onUpdateLine(line.productId, (l) => ({ ...l, condition: 'DEFECTIVE' }))}
+          onClick={() => onUpdateLine(line.itemId ?? line.productId, (l) => ({ ...l, condition: 'DEFECTIVE' }))}
           className={clsx(
             'min-h-[40px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border',
             line.condition === 'DEFECTIVE'
@@ -960,7 +979,7 @@ function RefundProcessSheet({
           <div className="space-y-3">
             {refundLines.map((line) => (
               <RefundLineCard
-                key={line.productId}
+                key={line.itemId ?? line.productId}
                 line={line}
                 refundInvoiceId={refundInvoiceId}
                 isAr={isAr}
@@ -1130,6 +1149,7 @@ export default function MobileInvoicesAndRefundsPage() {
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRecord | null>(null);
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
 
+  const refundRequest = useRef<{ draft: string; id: string } | null>(null);
   const [refundOpen, setRefundOpen] = useState(false);
   const [refundInvoiceId, setRefundInvoiceId] = useState<string | undefined>(undefined);
   const [refundLines, setRefundLines] = useState<RefundDraftLine[]>([]);
@@ -1234,15 +1254,18 @@ export default function MobileInvoicesAndRefundsPage() {
     const lines: RefundDraftLine[] = inv.items
       .filter((it) => it.refundableQuantity > 0)
       .map((it) => ({
+        itemId: it.id,
+        soldQuantity: it.quantity,
         productId: it.productId,
         productName: it.product?.name || it.productId,
         maxQuantity: it.refundableQuantity,
         quantity: 0,
-        unitPrice: it.unitPrice,
+        unitPrice: it.subtotal / it.quantity,
         condition: 'NEW',
       }));
     setRefundInvoiceId(inv.id);
     setRefundLines(lines);
+    refundRequest.current = null;
     setRefundReason('');
     setRefundOpen(true);
   };
@@ -1250,6 +1273,7 @@ export default function MobileInvoicesAndRefundsPage() {
   const openStandaloneRefundSheet = async () => {
     setRefundInvoiceId(undefined);
     setRefundLines([]);
+    refundRequest.current = null;
     setRefundReason('');
     setRefundOpen(true);
     const list = await ensureCatalogLoaded();
@@ -1285,11 +1309,14 @@ export default function MobileInvoicesAndRefundsPage() {
     }
     setSubmittingRefund(true);
     try {
-      const res = await createRefund({
+      const request = {
         invoiceId: refundInvoiceId,
         items: refundValidation.selectedItems,
         reason: refundReason.trim() || undefined,
-      });
+      };
+      const draft = JSON.stringify(request);
+      if (refundRequest.current?.draft !== draft) refundRequest.current = { draft, id: crypto.randomUUID() };
+      const res = await createRefund({ ...request, requestId: refundRequest.current.id });
 
       if (!res.success) {
         showToast(res.error || (isAr ? 'تعذر تنفيذ المرتجع.' : 'Refund failed.'), 'error');
@@ -1299,6 +1326,9 @@ export default function MobileInvoicesAndRefundsPage() {
       mobileCache.invalidateTags([
         MOBILE_CACHE_TAGS.INVOICES,
         MOBILE_CACHE_TAGS.REFUNDS,
+        MOBILE_CACHE_TAGS.CUSTOMERS,
+        MOBILE_CACHE_TAGS.DEBTS,
+        MOBILE_CACHE_TAGS.LOGS,
         MOBILE_CACHE_TAGS.INVENTORY,
         MOBILE_CACHE_TAGS.PRODUCTS,
         MOBILE_CACHE_TAGS.SALES,
@@ -1313,8 +1343,8 @@ export default function MobileInvoicesAndRefundsPage() {
       setActiveTab('refunds');
       showToast(
         isAr
-          ? 'تم تسجيل المرتجع وتحديث المخزون والحركات بنجاح.'
-          : 'Refund processed and inventory updated.',
+          ? `تم تسجيل المرتجع. خصم من المديونية ${res.debtApplied} ج.م. يُردّ للعميل ${res.reimburse} ج.م.`
+          : `Refund recorded. Debt reduced by EGP ${res.debtApplied}. Reimburse EGP ${res.reimburse}.`,
         'success',
       );
       await refreshData();
@@ -1437,7 +1467,7 @@ export default function MobileInvoicesAndRefundsPage() {
         onSelectStandalone={setStandaloneProductId}
         onAddStandalone={addStandaloneRefundProduct}
         onUpdateLine={(productId, updater) =>
-          setRefundLines((prev) => prev.map((l) => (l.productId === productId ? updater(l) : l)))
+          setRefundLines((prev) => prev.map((l) => ((l.itemId ?? l.productId) === productId ? updater(l) : l)))
         }
         onReasonChange={setRefundReason}
         onSubmit={() => void handleSubmitRefund()}

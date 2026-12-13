@@ -37,7 +37,7 @@ export async function getDebts() {
                     }))
                 };
             },
-            { ttlMs: 30_000, tags: [CACHE_TAGS.DEBTS, CACHE_TAGS.CUSTOMERS] }
+            { ttlMs: 0, tags: [CACHE_TAGS.DEBTS, CACHE_TAGS.CUSTOMERS] }
         );
 
         return value;

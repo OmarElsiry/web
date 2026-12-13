@@ -18,6 +18,7 @@ interface RefundItem {
 }
 
 interface Refund {
+    debtApplied: number | null;
     id: string;
     invoiceId: string | null;
     totalAmount: number;
@@ -284,6 +285,10 @@ export default function RefundHistoryPage() {
                                         <div className="text-lg sm:text-xl font-black text-red-700 dark:text-red-300 tabular-nums">
                                             - {ts('currency')} {Number(ref.totalAmount).toLocaleString(locale)}
                                         </div>
+                                        {ref.debtApplied != null && <div className="text-xs">
+                                            {isRtl ? 'خصم من المديونية ' : 'Debt reduction '}{ref.debtApplied.toLocaleString(locale)} ·
+                                            {isRtl ? ' يُردّ للعميل ' : ' Reimburse '}{(ref.totalAmount - ref.debtApplied).toLocaleString(locale, { maximumFractionDigits: 2 })}
+                                        </div>}
                                         <div className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider mt-0.5">
                                             {t('list.itemsRefunded', { count: ref.items.length.toLocaleString(locale) })}
                                         </div>

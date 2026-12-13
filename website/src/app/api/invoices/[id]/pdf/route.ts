@@ -32,6 +32,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             where: { id: cleanId },
             include: {
                 items: { include: { product: true } },
+                refunds: { select: { totalAmount: true, debtApplied: true } },
                 user: { select: { name: true, username: true, phone: true, address: true } },
             },
         });
@@ -139,6 +140,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
                 ['Invoice Due at Issue', money(Math.max(0, Number(invoice.totalAmount) - Number(invoice.amountPaid)))],
                 ['Customer Balance at Issue', money(invoice.currentBalance)],
             ];
+            if (invoice.refunds.length) {
+                totals.push(['Returns', money(invoice.refunds.reduce((sum, r) => sum + Number(r.totalAmount), 0))]);
+                if (invoice.refunds.every(r => r.debtApplied != null)) {
+                    totals.push(['Debt Reduction', money(invoice.refunds.reduce((sum, r) => sum + Number(r.debtApplied), 0))]);
+                }
+            }
             if (y + 16 * totals.length + 16 > bottom()) {
                 doc.addPage();
                 doc.font(headingFont).fontSize(11).text(`Invoice ${invoiceNumber} (continued)`, left);

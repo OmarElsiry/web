@@ -241,14 +241,15 @@ model CustomerGroup {
 }
 
 model InvoiceItem {
-  id        String  @id @default(uuid())
+  id        String       @id @default(uuid())
   invoiceId String
-  invoice   Invoice @relation(fields: [invoiceId], references: [id])
+  invoice   Invoice      @relation(fields: [invoiceId], references: [id])
   productId String
-  product   Product @relation(fields: [productId], references: [id])
+  product   Product      @relation(fields: [productId], references: [id])
   quantity  Int
   unitPrice Decimal
   subtotal  Decimal
+  refunds   RefundItem[]
 
   @@index([invoiceId])
   @@index([productId])
@@ -259,6 +260,7 @@ model Refund {
   id          String   @id @default(uuid())
   createdAt   DateTime @default(now())
   totalAmount Decimal
+  debtApplied Decimal?
   reason      String?
 
   invoiceId String?
@@ -282,11 +284,15 @@ model RefundItem {
   productId String
   product   Product @relation(fields: [productId], references: [id])
 
+  invoiceItemId String?
+  invoiceItem   InvoiceItem? @relation(fields: [invoiceItemId], references: [id], onDelete: SetNull)
+
   quantity  Int
   unitPrice Decimal
   condition RefundCondition
 
   @@index([refundId])
+  @@index([invoiceItemId])
   @@index([productId])
 }
 

@@ -6,6 +6,7 @@ import { useLocale } from 'next-intl';
 import { roundMoney } from '@/lib/mobile-erp';
 import WalkInPaymentDialog from '@/components/sales/WalkInPaymentDialog';
 import { Loader2, Settings2, X, ChevronDown, ChevronUp, Printer, Check, Plus, AlertCircle, ShoppingBag, Lock } from 'lucide-react';
+import { salePayment, useInvoiceBalance } from '@/lib/use-invoice-balance';
 import { getProducts, processSale } from '@/app/actions/sales';
 import { searchCustomers } from '@/app/actions/customers';
 import { getCurrentUser } from '@/app/actions/permissions';
@@ -285,15 +286,15 @@ export default function SalesPage() {
     }, [cart]);
     
     const walkIn = !selectedCustomerId && !customerName.trim();
-    const checkoutMethod = walkIn && paymentMethod === 'CREDIT' ? 'CASH' : paymentMethod;
-    const draftPaid = walkIn || (checkoutMethod !== 'CREDIT' && amountPaid === '') ? invoiceTotal : (Number(amountPaid) || 0);
-    const currentBalance = savedTotals?.currentBalance ?? (previousBalance + invoiceTotal - draftPaid);
+    const { checkoutMethod, checkoutPaid: draftPaid } = salePayment(walkIn, paymentMethod, amountPaid, invoiceTotal);
+    const balance = useInvoiceBalance(previousBalance, invoiceTotal, draftPaid);
 
     // Handlers
     const handleCustomerNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const val = e.target.value;
         setCustomerName(val);
         setSelectedCustomerId(null); // Clear selected if they type
+        balance.reset();
         setPreviousBalance(0);
         if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
         
@@ -321,6 +322,7 @@ export default function SalesPage() {
         setPhone1(cust.phone || '');
         setAddress(cust.address || '');
         setCity(cust.governorate || '');
+        balance.reset();
         setPreviousBalance(Number(cust.balance) || 0);
         setShowCustomerSuggestions(false);
     };
@@ -434,7 +436,8 @@ export default function SalesPage() {
                 signedInUser?.id,
                 signedInUser?.id,
                 draftPaid,
-                selectedCustomerId || undefined
+                selectedCustomerId || undefined,
+                balance.correction,
             );
 
             if (result.success && result.invoice) {
@@ -487,6 +490,7 @@ export default function SalesPage() {
                         
                         setCustomerCode(Math.floor(10000 + Math.random() * 90000).toString());
                         setAmountPaid('');
+                        balance.reset();
                         setPreviousBalance(0);
                         getProducts().then(setProducts).catch(() => undefined);
                     }, 1000);
@@ -1044,8 +1048,10 @@ export default function SalesPage() {
                                 <div className="p-2 font-black text-center text-gray-700">
                                     <input 
                                         type="number" 
-                                        aria-label="الرصيد السابق" value={savedTotals?.previousBalance ?? previousBalance}
-                                        readOnly
+                                        aria-label="الرصيد السابق" step="0.01" value={savedTotals?.previousBalance ?? balance.previousInput}
+                                        readOnly={walkIn || processing || !!savedTotals}
+                                        onChange={e => balance.editPrevious(e.target.value)}
+                                        onFocus={e => e.target.select()}
                                         className="w-full bg-transparent outline-none text-center print-hide-spinners" 
                                     />
                                 </div>
@@ -1080,11 +1086,22 @@ export default function SalesPage() {
                                     />
                                 </div>
 
-                                <div className="bg-gray-200 p-2 font-black text-gray-900 border-t border-gray-300 flex items-center">الرصيد المتبقي</div>
+                                <div className="bg-gray-200 p-2 font-black text-gray-900 border-t border-gray-300 flex items-center">الرصيد الحالي</div>
                                 <div className="p-2 font-black text-center text-lg @[440px]:text-xl border-t border-gray-300 bg-gray-50 text-red-700 flex items-center justify-center">
-                                    {currentBalance.toLocaleString('ar-EG', { maximumFractionDigits: 2 })}
+                                    <input type="number" step="0.01" aria-label="الرصيد الحالي"
+                                        className="w-full bg-transparent text-center print-hide-spinners"
+                                        readOnly={walkIn || processing || !!savedTotals}
+                                        value={savedTotals?.currentBalance ?? balance.currentInput}
+                                        onFocus={e => e.target.select()}
+                                        onChange={e => balance.editCurrent(e.target.value)} />
                                 </div>
                             </div>
+                            {balance.correction && !savedTotals && (
+                                <div className="p-2 text-xs text-amber-900 bg-amber-50 print:hidden">
+                                    هيتعدل الرصيد السابق من {previousBalance} إلى {balance.previous} عند الحفظ.
+                                    <button type="button" onClick={balance.reset} className="mx-2 font-bold underline">تراجع</button>
+                                </div>
+                            )}
                         </div>
                     </div>
 

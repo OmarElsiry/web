@@ -131,6 +131,7 @@ export default function CustomersPage() {
                 },
                 {
                     ttlMs: 30_000,
+                    force: true,
                     tags: [MOBILE_CACHE_TAGS.CUSTOMERS, MOBILE_CACHE_TAGS.DEBTS],
                 },
             )

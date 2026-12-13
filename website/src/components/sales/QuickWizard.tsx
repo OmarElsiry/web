@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useDeferredValue, useCallback } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { salePayment, useInvoiceBalance } from '@/lib/use-invoice-balance';
 import { roundMoney } from '@/lib/mobile-erp';
 import WalkInPaymentDialog from './WalkInPaymentDialog';
 import { useRouter } from '@/i18n/routing';
@@ -228,8 +229,8 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
     }, [editingPriceValue]);
 
     const walkIn = !selectedCustomer;
-    const checkoutMethod = walkIn && paymentMethod === 'CREDIT' ? 'CASH' : paymentMethod;
-    const checkoutPaid = walkIn || (checkoutMethod !== 'CREDIT' && amountPaid === '') ? totalAmount : (Number(amountPaid) || 0);
+    const { checkoutMethod, checkoutPaid } = salePayment(walkIn, paymentMethod, amountPaid, totalAmount);
+    const balance = useInvoiceBalance(selectedCustomer?.balance ?? 0, totalAmount, checkoutPaid);
 
     const handleNextStep = useCallback(() => {
         if (step === 2 && cart.length === 0) return;
@@ -270,7 +271,8 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                 currentUser?.id,
                 undefined,
                 checkoutPaid,
-                selectedCustomer?.id
+                selectedCustomer?.id,
+                balance.correction,
             );
 
             if (result.success && result.invoice) {
@@ -290,6 +292,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
     const handleResetSale = () => {
         setStep(1);
         setCustomerQuery('');
+        balance.reset();
         setSelectedCustomer(null);
         setCart([]);
         setPaymentMethod('CASH');
@@ -382,7 +385,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                             </h2>
                             {selectedCustomer && (
                                 <button 
-                                    onClick={() => setSelectedCustomer(null)}
+                                    onClick={() => { balance.reset(); setSelectedCustomer(null); }}
                                     className="text-xs text-red-500 font-bold hover:underline"
                                 >
                                     {t('clearCustomer')}
@@ -632,12 +635,23 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                                 <span className="text-muted-foreground">{t('invoiceTotal')}:</span>
                                 <span className="font-black text-base text-primary">{totalAmount.toFixed(2)} {currency}</span>
                             </div>
-                            <div className="flex justify-between">
-                                <span className="text-muted-foreground">{t('customerBalance')}:</span>
-                                <span className="font-bold text-red-700">
-                                    {((selectedCustomer?.balance || 0) + totalAmount - checkoutPaid).toFixed(2)} {currency}
-                                </span>
-                            </div>
+                            {!walkIn && <>
+                                <label className="flex items-center justify-between gap-2">
+                                    {t('previousBalance')}
+                                    <input type="number" step="0.01" value={balance.previousInput}
+                                        onFocus={e => e.target.select()} onChange={e => balance.editPrevious(e.target.value)}
+                                        className="w-28 rounded-lg border border-border bg-background p-2 font-bold" />
+                                </label>
+                                <label className="flex items-center justify-between gap-2">
+                                    {t('customerBalance')}
+                                    <input type="number" step="0.01" value={balance.currentInput}
+                                        onFocus={e => e.target.select()} onChange={e => balance.editCurrent(e.target.value)}
+                                        className="w-28 rounded-lg border border-border bg-background p-2 font-bold" />
+                                </label>
+                                {balance.correction && <button type="button" className="underline" onClick={balance.reset}>
+                                    {isRtl ? 'تراجع عن تعديل الرصيد السابق' : 'Undo opening balance change'}
+                                </button>}
+                            </>}
                         </div>
                     </div>
                 </div>
@@ -656,6 +670,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                             <div className="p-3 bg-secondary/30 rounded-xl border border-border">
                                 <div className="text-xs text-muted-foreground font-bold">{t('customer')}</div>
                                 <div className="font-bold text-base">{selectedCustomer.name}</div>
+                                {balance.correction && <p>{t('previousBalance')} {balance.correction.expected} → {balance.previous}</p>}
                                 {selectedCustomer.phone && <div className="text-xs text-muted-foreground">{selectedCustomer.phone}</div>}
                             </div>
                         )}

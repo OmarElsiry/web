@@ -505,6 +505,14 @@ export default function InvoicePrintPage() {
                                 <div className="p-2 font-black text-center text-lg @[440px]:text-xl border-t border-gray-300 bg-gray-50 text-red-700">
                                     {Number(invoice.currentBalance || 0).toLocaleString('ar-EG')}
                                 </div>
+                                {invoice.refundedAmount > 0 && <>
+                                    <div className="bg-gray-100 p-2 font-bold text-gray-700 border-t">المرتجعات</div>
+                                    <div className="p-2 font-black text-center border-t">{invoice.refundedAmount.toLocaleString('ar-EG')}</div>
+                                    {invoice.customer && <>
+                                        <div className="bg-gray-100 p-2 font-bold text-gray-700 border-t">رصيد العميل الآن</div>
+                                        <div className="p-2 font-black text-center border-t">{Number(invoice.customer.balance).toLocaleString('ar-EG')}</div>
+                                    </>}
+                                </>}
                             </div>
                         </div>
                     </div>

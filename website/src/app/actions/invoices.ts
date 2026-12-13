@@ -1,5 +1,7 @@
 'use server';
 
+import { calculateRefundableQuantities } from '@/lib/invoice-refunds';
+import { roundCurrency } from '@/lib/customer-payments';
 import getPrisma from '@/lib/prisma';
 import { PrismaClient } from '@/generated/client';
 
@@ -40,23 +42,20 @@ export async function getInvoices() {
             },
             refunds: {
                 select: {
-                    items: { select: { productId: true, quantity: true } }
+                    totalAmount: true, debtApplied: true,
+                    items: { select: { invoiceItemId: true, productId: true, quantity: true } }
                 }
             }
         }
     });
 
     return invoices.map(({ refunds, ...inv }) => {
-        const refundedQtyMap = new Map<string, number>();
-        refunds?.forEach(ref => {
-            ref.items.forEach(ri => {
-                const current = refundedQtyMap.get(ri.productId) || 0;
-                refundedQtyMap.set(ri.productId, current + ri.quantity);
-            });
-        });
+        const refundable = calculateRefundableQuantities(inv.items, refunds.flatMap(ref => ref.items));
 
         return {
             ...inv,
+            refundedAmount: roundCurrency(refunds.reduce((sum, ref) => sum + Number(ref.totalAmount), 0)),
+            debtApplied: refunds.some(ref => ref.debtApplied == null) ? null : roundCurrency(refunds.reduce((sum, ref) => sum + Number(ref.debtApplied ?? 0), 0)),
             totalAmount: Number(inv.totalAmount),
             previousBalance: Number(inv.previousBalance || 0),
             amountPaid: Number(inv.amountPaid || 0),
@@ -69,7 +68,7 @@ export async function getInvoices() {
                 },
                 unitPrice: Number(item.unitPrice),
                 subtotal: Number(item.subtotal),
-                refundableQuantity: Math.max(0, item.quantity - (refundedQtyMap.get(item.productId) || 0))
+                refundableQuantity: refundable.get(item.id) ?? 0
             }))
         };
     });
@@ -101,16 +100,12 @@ export async function getInvoiceById(id: string) {
 
     if (!invoice) return null;
 
-    const refundedQtyMap = new Map<string, number>();
-    invoice.refunds?.forEach(ref => {
-        ref.items.forEach(ri => {
-            const current = refundedQtyMap.get(ri.productId) || 0;
-            refundedQtyMap.set(ri.productId, current + ri.quantity);
-        });
-    });
+    const refundable = calculateRefundableQuantities(invoice.items, invoice.refunds.flatMap(ref => ref.items));
 
     return {
         ...invoice,
+        refundedAmount: roundCurrency(invoice.refunds.reduce((sum, ref) => sum + Number(ref.totalAmount), 0)),
+        debtApplied: invoice.refunds.some(ref => ref.debtApplied == null) ? null : roundCurrency(invoice.refunds.reduce((sum, ref) => sum + Number(ref.debtApplied ?? 0), 0)),
         totalAmount: Number(invoice.totalAmount),
         previousBalance: Number(invoice.previousBalance || 0),
         amountPaid: Number(invoice.amountPaid || 0),
@@ -119,7 +114,7 @@ export async function getInvoiceById(id: string) {
             ...item,
             unitPrice: Number(item.unitPrice),
             subtotal: Number(item.subtotal),
-            refundableQuantity: Math.max(0, item.quantity - (refundedQtyMap.get(item.productId) || 0)),
+            refundableQuantity: refundable.get(item.id) ?? 0,
             // Ensure product fields are accessible
             productCode: item.product.sku,
             productName: item.product.name,

@@ -49,7 +49,7 @@ export async function getCustomersList() {
                 orderBy: { name: 'asc' }
             });
         },
-        { ttlMs: 30_000, tags: [CACHE_TAGS.CUSTOMERS] }
+        { ttlMs: 0, tags: [CACHE_TAGS.CUSTOMERS] }
     );
     return value;
 }
@@ -64,6 +64,7 @@ export async function getCustomerProfile(id: string) {
             parent: true,
             invoices: {
                 include: {
+                    refunds: { select: { totalAmount: true } },
                     items: {
                         include: { product: true }
                     },
@@ -100,6 +101,7 @@ export async function getCustomerProfile(id: string) {
             id: inv.id,
             date: inv.date,
             total: Number(inv.totalAmount),
+            refundedAmount: inv.refunds.reduce((sum, ref) => sum + Math.round(Number(ref.totalAmount) * 100), 0) / 100,
             paid: Number(inv.amountPaid),
             currentBalance: Number(inv.currentBalance),
             method: inv.paymentMethod,

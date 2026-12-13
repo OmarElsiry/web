@@ -30,6 +30,7 @@ export async function GET(request: NextRequest) {
             id: true,
             createdAt: true,
             totalAmount: true,
+            debtApplied: true,
             reason: true,
             invoiceId: true,
             user: { select: { id: true, name: true, username: true } },
@@ -52,6 +53,7 @@ export async function GET(request: NextRequest) {
           id: ref.id,
           invoiceId: ref.invoiceId ?? null,
           totalAmount: Number(ref.totalAmount ?? 0),
+          debtApplied: ref.debtApplied == null ? null : Number(ref.debtApplied),
           reason: ref.reason ?? null,
           createdAt:
             ref.createdAt instanceof Date
@@ -91,7 +93,7 @@ export async function GET(request: NextRequest) {
           }),
         }));
       },
-      { ttlMs: 25_000, tags: [CACHE_TAGS.REFUNDS, CACHE_TAGS.INVOICES] },
+      { ttlMs: 0, tags: [CACHE_TAGS.REFUNDS, CACHE_TAGS.INVOICES] },
     );
 
     return NextResponse.json(

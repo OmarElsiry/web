@@ -1,184 +1,76 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 'use server'
 
-import getPrisma from '@/lib/prisma';
+import { randomUUID } from 'node:crypto';
+import getPrisma, { getDatabaseTransportMode } from '@/lib/prisma';
+import { createAdminClient } from '@/lib/supabase/server';
 import { getCurrentUser } from './permissions';
-import { canManageInvoices } from '@/lib/permissions';
 import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
 import { revalidatePath } from 'next/cache';
 import { PrismaClient } from '@/generated/client';
 
-// Types
-type RefundItemInput = {
-    productId: string;
-    quantity: number;
-    unitPrice: number;
-    condition: 'NEW' | 'DEFECTIVE';
-};
-
 type CreateRefundInput = {
     invoiceId?: string;
-    items: RefundItemInput[];
+    requestId?: string;
+    items: {
+        itemId?: string;
+        expectedAvailable?: number;
+        productId: string;
+        quantity: number;
+        unitPrice: number;
+        condition: 'NEW' | 'DEFECTIVE';
+    }[];
     reason?: string;
 };
 
-async function verifyInvoiceQuantities(tx: any, invoiceId: string, items: RefundItemInput[]) {
-    const invoice = await tx.invoice.findUnique({
-        where: { id: invoiceId },
-        include: { items: true, refunds: { include: { items: true } } }
-    });
+const refundErrors: Record<string, string> = {
+    forbidden: 'You do not have permission to register refunds.',
+    invalid_refund: 'Review the products, quantities and amounts before saving the refund.',
+    refund_invoice_changed: 'The invoice price or refundable quantity changed. Refresh the invoice list and review the refund.',
+    refund_exceeds_total: 'The refund and any previous returns exceed the invoice total.',
+    refund_warehouse_missing: 'No warehouse is available to receive the returned units.',
+};
 
-    if (!invoice) throw new Error("Invoice not found.");
-
-    const refundedQtyMap = new Map<string, number>();
-    invoice.refunds.forEach((ref: any) => {
-        ref.items.forEach((ri: any) => {
-            const current = refundedQtyMap.get(ri.productId) || 0;
-            refundedQtyMap.set(ri.productId, current + ri.quantity);
-        });
-    });
-
-    for (const item of items) {
-        const invoiceItem = invoice.items.find((ii: any) => ii.productId === item.productId);
-        if (!invoiceItem) throw new Error(`Product ${item.productId} not found on invoice.`);
-
-        const alreadyRefunded = refundedQtyMap.get(item.productId) || 0;
-        if (alreadyRefunded + item.quantity > invoiceItem.quantity) {
-            throw new Error(`Refund quantity for product ${item.productId} exceeds the original invoice quantity.`);
-        }
-    }
-}
-
-async function processRefundStockUpdates(tx: any, items: RefundItemInput[], userId: string, invoiceId?: string, reason?: string) {
-    const reasonSuffix = reason ? ` - ${reason}` : '';
-    const warehouse = await tx.location.findFirst({
-        where: { type: 'WAREHOUSE' }
-    });
-
-    if (!warehouse) throw new Error("No warehouse found to restock items.");
-
-    for (const item of items) {
-        // Always update Product's total refund stat
-        await tx.product.update({
-            where: { id: item.productId },
-            data: {
-                totalRefunded: { increment: item.quantity },
-                // If defective, update the defective stock counter
-                ...(item.condition === 'DEFECTIVE' ? { defectiveStock: { increment: item.quantity } } : {})
-            }
-        });
-
-        if (item.condition === 'NEW') {
-            // Return to Sellable Stock (In Warehouse)
-            await tx.inventory.upsert({
-                where: {
-                    productId_locationId: {
-                        productId: item.productId,
-                        locationId: warehouse.id
-                    }
-                },
-                update: { quantity: { increment: item.quantity } },
-                create: {
-                    productId: item.productId,
-                    locationId: warehouse.id,
-                    quantity: item.quantity
-                }
-            });
-
-            // Log Movement as RESTOCK
-            await tx.transaction.create({
-                data: {
-                    type: 'REFUND_RESTOCK',
-                    toLocationId: warehouse.id,
-                    createdById: userId,
-                    notes: `Refund Restock for Invoice #${invoiceId || 'N/A'}${reasonSuffix}`,
-                    items: {
-                        create: [{
-                            productId: item.productId,
-                            quantity: item.quantity
-                        }]
-                    }
-                }
-            });
-        } else if (item.condition === 'DEFECTIVE') {
-            // Log Movement as DEFECTIVE
-            await tx.transaction.create({
-                data: {
-                    type: 'REFUND_DEFECTIVE',
-                    createdById: userId,
-                    notes: `Defective Refund for Invoice #${invoiceId || 'N/A'}${reasonSuffix}`,
-                    items: {
-                        create: [{
-                            productId: item.productId,
-                            quantity: item.quantity
-                        }]
-                    }
-                }
-            });
-        }
-    }
-}
-
-export async function createRefund(data: CreateRefundInput) {
-    const prisma: PrismaClient = getPrisma();
-    const { invoiceId, items, reason } = data;
-
-    // Calculate total amount
-    const totalAmount = items.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
-
+export async function createRefund(input: CreateRefundInput) {
     try {
-        const session = await getCurrentUser();
-        const actor = session && await prisma.user.findUnique({
-            where: { id: session.id },
-            select: { id: true, role: true, permissions: true },
-        });
-        if (!actor || !canManageInvoices(actor)) {
-            return { success: false, error: 'You do not have permission to process refunds.' };
+        const actor = await getCurrentUser();
+        if (!actor) return { success: false as const, error: refundErrors.forbidden };
+        const id = input.requestId ?? randomUUID();
+        if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)) {
+            return { success: false as const, error: refundErrors.invalid_refund };
         }
-        const userId = actor.id;
-        await prisma.$transaction(async (tx) => {
-            // 0. Verify quantities if linked to an invoice (Security & Integrity Check)
-            if (invoiceId) {
-                await verifyInvoiceQuantities(tx, invoiceId, items);
-            }
-
-            // 1. Create Refund Record with its items
-            await tx.refund.create({
-                data: {
-                    totalAmount,
-                    reason,
-                    invoiceId: invoiceId || null,
-                    userId,
-                    items: {
-                        create: items.map(item => ({
-                            productId: item.productId,
-                            quantity: item.quantity,
-                            unitPrice: item.unitPrice,
-                            condition: item.condition
-                        }))
-                    }
-                }
+        const invoiceId = input.invoiceId ?? null;
+        const payload = { items: input.items, reason: input.reason };
+        let result: { error?: string; id: string; debtApplied: number; reimburse: number };
+        if (getDatabaseTransportMode() === 'supabase-https') {
+            const client = await createAdminClient();
+            const { data, error } = await client.rpc('record_order_refund', {
+                p_actor: actor.id, p_refund_id: id, p_invoice_id: invoiceId, p_payload: payload,
             });
+            if (error) throw new Error(error.message);
+            result = data;
+        } else {
+            const [row] = await getPrisma().$queryRaw<{ result: typeof result }[]>`
+                SELECT public.record_order_refund(
+                    ${actor.id}::text, ${id}::text, ${invoiceId}::text, ${JSON.stringify(payload)}::jsonb
+                ) AS result`;
+            result = row.result;
+        }
 
-            // 2. Process Stock & Product Level Updates
-            await processRefundStockUpdates(tx, items, userId, invoiceId, reason);
-        });
+        if (result.error) {
+            if (result.error === 'refund_invoice_changed') appCache.invalidateTags([CACHE_TAGS.INVOICES, CACHE_TAGS.REFUNDS]);
+            return { success: false as const, error: refundErrors[result.error] ?? 'Unable to save the refund.', code: result.error };
+        }
 
         appCache.invalidateTags([
-            CACHE_TAGS.REFUNDS,
-            CACHE_TAGS.INVENTORY,
-            CACHE_TAGS.PRODUCTS,
-            CACHE_TAGS.INVOICES,
-            CACHE_TAGS.DASHBOARD,
-            CACHE_TAGS.TRANSACTIONS,
+            CACHE_TAGS.CUSTOMERS, CACHE_TAGS.DEBTS, CACHE_TAGS.REFUNDS, CACHE_TAGS.INVENTORY, CACHE_TAGS.PRODUCTS,
+            CACHE_TAGS.INVOICES, CACHE_TAGS.DASHBOARD, CACHE_TAGS.TRANSACTIONS, CACHE_TAGS.AUDIT,
         ]);
-        revalidatePath('/invoices');
-        revalidatePath('/products');
-        revalidatePath('/analytics');
-        return { success: true };
+        revalidatePath('/[locale]', 'layout');
+        return { success: true as const, debtApplied: result.debtApplied, reimburse: result.reimburse };
     } catch (error) {
         console.error('Refund creation failed:', error);
-        return { success: false, error: error instanceof Error ? error.message : 'Failed to create refund' };
+        return { success: false as const, error: 'Unable to save the refund.' };
     }
 }
 
@@ -195,6 +87,7 @@ export async function getRefunds() {
                         id: true,
                         createdAt: true,
                         totalAmount: true,
+                        debtApplied: true,
                         reason: true,
                         invoiceId: true,
                         user: { select: { id: true, name: true, username: true } },
@@ -216,6 +109,7 @@ export async function getRefunds() {
                 return refunds.map((ref: any) => ({
                     ...ref,
                     totalAmount: Number(ref.totalAmount),
+                    debtApplied: ref.debtApplied == null ? null : Number(ref.debtApplied),
                     items: (ref.items || []).map((item: any) => {
                         const unitPrice = Number(item.unitPrice);
                         return {
@@ -226,7 +120,7 @@ export async function getRefunds() {
                     })
                 }));
             },
-            { ttlMs: 25_000, tags: [CACHE_TAGS.REFUNDS, CACHE_TAGS.INVOICES] }
+            { ttlMs: 0, tags: [CACHE_TAGS.REFUNDS, CACHE_TAGS.INVOICES] }
         );
         return value;
     } catch (error) {

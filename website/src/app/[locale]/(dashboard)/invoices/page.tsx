@@ -34,6 +34,8 @@ interface Invoice {
         address: string | null;
     };
     date: Date;
+    refundedAmount: number;
+    debtApplied: number | null;
     totalAmount: number;
     paymentMethod: string;
     previousBalance?: number;
@@ -216,11 +218,15 @@ export default function InvoicesPage() {
             .then(data => setInvoices(data as unknown as Invoice[]))
             .catch(() => undefined);
     }, []);
-    const handleRefundSuccess = useCallback(() => {
+    const [refundNotice, setRefundNotice] = useState<string>();
+    const handleRefundSuccess = useCallback((applied: number, reimburse: number) => {
+        setRefundNotice(isRtl
+            ? `اتسجل المرتجع. خُصم من المديونية ${applied} ج.م. المبلغ المطلوب ردّه للعميل ${reimburse} ج.م.`
+            : `Refund recorded. Debt reduced by EGP ${applied}. Reimburse EGP ${reimburse}.`);
         setShowRefundModal(false);
         setSelectedInvoice(null);
         refreshInvoices();
-    }, [refreshInvoices]);
+    }, [isRtl, refreshInvoices]);
     const refreshOrders = useCallback(async () => {
         const data = await getInvoices();
         setInvoices(data as unknown as Invoice[]);
@@ -365,7 +371,11 @@ export default function InvoicesPage() {
                                         <div className="text-[11px] text-muted-foreground font-medium">{inv.paymentMethod}</div>
                                     </div>
 
-                                    <InvoicePaymentBadge totalAmount={inv.totalAmount} amountPaid={inv.amountPaid} />
+                                    {inv.refundedAmount > 0 && <span className="text-xs font-bold">
+                                        {isRtl ? 'مرتجع' : 'Returned'} {inv.refundedAmount.toLocaleString(locale)}
+                                    </span>}
+                                    {inv.refundedAmount === 0 || inv.refundedAmount < inv.totalAmount ?
+                                        <InvoicePaymentBadge totalAmount={inv.totalAmount - inv.refundedAmount} amountPaid={inv.amountPaid} /> : null}
 
                                     <button
                                         data-id={inv.id}
@@ -411,6 +421,12 @@ export default function InvoicesPage() {
                 />
             )}
 
+            {refundNotice && (
+                <div role="status" className="fixed bottom-6 inset-x-4 mx-auto w-fit max-w-full rounded-xl p-4 bg-green-50 text-green-900 shadow-lg z-50">
+                    {refundNotice}
+                    <button type="button" className="mx-3 underline" onClick={() => setRefundNotice(undefined)}>{isRtl ? 'إغلاق' : 'Close'}</button>
+                </div>
+            )}
             {/* Refund Modal */}
             {allowInvoiceChanges && showRefundModal && selectedInvoice && (
                 <RefundModal
@@ -821,6 +837,13 @@ function InvoiceDetailsFinancialsSection({
             )}
 
             {/* Current Balance */}
+            {selectedInvoice.refundedAmount > 0 && (
+                <div className="rounded-xl p-2 border">
+                    {locale === 'ar' ? 'مرتجعات' : 'Returns'} {selectedInvoice.refundedAmount.toLocaleString(locale)} ·
+                    {selectedInvoice.debtApplied == null ? (locale === 'ar' ? 'راجع الرصيد السابق' : 'Review prior balance') :
+                        <>{locale === 'ar' ? ' خُصم من المديونية ' : ' Debt reduced by '}{selectedInvoice.debtApplied.toLocaleString(locale)}</>}
+                </div>
+            )}
             {isFieldVisible('currentBalance') && (
                 <div
                     className={clsx(
@@ -830,7 +853,7 @@ function InvoiceDetailsFinancialsSection({
                             : "bg-emerald-500/10 border-emerald-500/25",
                     )}
                 >
-                    <FieldWrapper id="currentBalance" label={t('details.currentBalance', { defaultValue: 'CURRENT BALANCE' })} {...getFieldProps('currentBalance')}>
+                    <FieldWrapper id="currentBalance" label={locale === 'ar' ? 'الرصيد وقت البيع' : 'Balance at issue'} {...getFieldProps('currentBalance')}>
                         <div
                             className={clsx(
                                 "text-sm sm:text-base font-black tabular-nums",

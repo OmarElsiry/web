@@ -1,7 +1,9 @@
 'use client';
 
-import { useState, useCallback, useMemo, memo } from 'react';
+import { useState, useRef, useCallback, useMemo, memo } from 'react';
 import { X, AlertCircle, Loader2, RefreshCcw, ShieldAlert, Check } from 'lucide-react';
+import { roundCurrency } from '@/lib/customer-payments';
+import { getQuotedRefundAmount } from '@/lib/invoice-refunds';
 import { createRefund } from '@/app/actions/refunds';
 import clsx from 'clsx';
 
@@ -23,13 +25,15 @@ interface InvoiceItem {
 interface Invoice {
     id: string;
     customerName: string | null;
+    totalAmount: number;
+    refundedAmount: number;
     items?: InvoiceItem[];
 }
 
 interface RefundModalProps {
     invoice: Invoice;
     onClose: () => void;
-    onSuccess: () => void;
+    onSuccess: (applied: number, reimburse: number) => void;
 }
 
 export default memo(function RefundModal({ invoice, onClose, onSuccess }: RefundModalProps) {
@@ -37,44 +41,47 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
         (invoice.items || [])
             .filter(item => item.refundableQuantity > 0)
             .map(item => ({
+                itemId: item.id,
                 productId: item.productId,
                 name: item.product.name,
                 sku: item.product.sku,
                 maxQuantity: item.refundableQuantity,
+                previouslyReturned: item.quantity - item.refundableQuantity,
                 refundQuantity: 0,
-                unitPrice: item.unitPrice,
+                unitPrice: item.subtotal / item.quantity,
                 condition: 'NEW' as 'NEW' | 'DEFECTIVE'
             }))
     );
 
+    const requestRef = useRef<{ draft: string; id: string } | null>(null);
     const [reason, setReason] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     const handleQuantityChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-        const productId = e.target.dataset.id;
+        const itemId = e.target.dataset.id;
         const val = parseInt(e.target.value) || 0;
-        if (!productId) return;
+        if (!itemId) return;
         setRefundItems(prev => prev.map(item =>
-            item.productId === productId
+            item.itemId === itemId
                 ? { ...item, refundQuantity: Math.min(item.maxQuantity, Math.max(0, val)) }
                 : item
         ));
     }, []);
 
     const handleConditionNew = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
-        const productId = e.currentTarget.dataset.id;
-        if (!productId) return;
+        const itemId = e.currentTarget.dataset.id;
+        if (!itemId) return;
         setRefundItems(prev => prev.map(item =>
-            item.productId === productId ? { ...item, condition: 'NEW' } : item
+            item.itemId === itemId ? { ...item, condition: 'NEW' } : item
         ));
     }, []);
 
     const handleConditionDefective = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
-        const productId = e.currentTarget.dataset.id;
-        if (!productId) return;
+        const itemId = e.currentTarget.dataset.id;
+        if (!itemId) return;
         setRefundItems(prev => prev.map(item =>
-            item.productId === productId ? { ...item, condition: 'DEFECTIVE' } : item
+            item.itemId === itemId ? { ...item, condition: 'DEFECTIVE' } : item
         ));
     }, []);
 
@@ -88,13 +95,16 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
         for (const item of refundItems) {
             if (item.refundQuantity > 0) {
                 hasAny = true;
-                total += item.refundQuantity * item.unitPrice;
+                total += getQuotedRefundAmount(item.unitPrice, item.refundQuantity, item.previouslyReturned);
             }
         }
-        return { totalRefundAmount: total, hasItemsToRefund: hasAny };
+        return { totalRefundAmount: roundCurrency(total), hasItemsToRefund: hasAny };
     }, [refundItems]);
 
+    const exceedsRemainingValue = totalRefundAmount > roundCurrency(invoice.totalAmount - invoice.refundedAmount);
+
     const handleSubmit = useCallback(async () => {
+        if (exceedsRemainingValue) return;
         if (!hasItemsToRefund) {
             setError('Please select at least one item to refund.');
             return;
@@ -107,20 +117,22 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
             const itemsToRefund = refundItems
                 .filter(item => item.refundQuantity > 0)
                 .map(item => ({
+                    itemId: item.itemId,
+                    expectedAvailable: item.maxQuantity,
                     productId: item.productId,
                     quantity: item.refundQuantity,
                     unitPrice: item.unitPrice,
                     condition: item.condition
                 }));
 
+            const draft = JSON.stringify({ items: itemsToRefund, reason });
+            if (requestRef.current?.draft !== draft) requestRef.current = { draft, id: crypto.randomUUID() };
             const result = await createRefund({
-                invoiceId: invoice.id,
-                items: itemsToRefund,
-                reason
+                invoiceId: invoice.id, requestId: requestRef.current.id, items: itemsToRefund, reason
             });
 
             if (result.success) {
-                onSuccess();
+                onSuccess(result.debtApplied, result.reimburse);
             } else {
                 setError(result.error || 'Failed to process refund.');
             }
@@ -129,7 +141,7 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
         } finally {
             setLoading(false);
         }
-    }, [hasItemsToRefund, refundItems, invoice.id, reason, onSuccess]);
+    }, [exceedsRemainingValue, hasItemsToRefund, refundItems, invoice.id, reason, onSuccess]);
 
     return (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 zone-fade-in">
@@ -144,7 +156,7 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
                             <p className="text-xs text-muted-foreground font-mono mt-0.5">Invoice #{invoice.id.slice(0, 8).toUpperCase()}</p>
                         </div>
                     </div>
-                    <button onClick={onClose} className="p-1.5 hover:bg-secondary rounded-full transition-colors">
+                    <button aria-label="Close refund" onClick={onClose} className="p-1.5 hover:bg-secondary rounded-full transition-colors">
                         <X size={18} />
                     </button>
                 </div>
@@ -175,7 +187,7 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
                                 </thead>
                                 <tbody className="divide-y divide-border">
                                     {refundItems.map(item => (
-                                        <tr key={item.productId} className={clsx("transition-colors cv-row", item.refundQuantity > 0 ? "bg-primary/5" : "hover:bg-muted/30")}>
+                                        <tr key={item.itemId} className={clsx("transition-colors cv-row", item.refundQuantity > 0 ? "bg-primary/5" : "hover:bg-muted/30")}>
                                             <td className="px-3 py-2.5">
                                                 <div className="font-medium text-sm">{item.name}</div>
                                                 <div className="text-[10px] text-muted-foreground">Available: {item.maxQuantity}</div>
@@ -184,9 +196,10 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
                                                 <div className="flex items-center justify-center gap-2">
                                                     <input
                                                         type="number"
-                                                        data-id={item.productId}
+                                                        data-id={item.itemId}
                                                         min="0"
                                                         max={item.maxQuantity}
+                                                        aria-label={`Refund quantity for ${item.name}`}
                                                         value={item.refundQuantity}
                                                         onChange={handleQuantityChange}
                                                         className="w-14 p-1 text-center border border-border rounded-lg bg-background font-bold focus:ring-2 focus:ring-primary/20 outline-none"
@@ -196,7 +209,7 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
                                             <td className="px-3 py-2.5">
                                                 <div className="flex justify-center gap-1">
                                                     <button
-                                                        data-id={item.productId}
+                                                        data-id={item.itemId}
                                                         onClick={handleConditionNew}
                                                         className={clsx(
                                                             "px-2 py-1 text-[10px] font-bold rounded border transition-colors",
@@ -206,7 +219,7 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
                                                         NEW
                                                     </button>
                                                     <button
-                                                        data-id={item.productId}
+                                                        data-id={item.itemId}
                                                         onClick={handleConditionDefective}
                                                         className={clsx(
                                                             "px-2 py-1 text-[10px] font-bold rounded border transition-colors",
@@ -218,7 +231,7 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
                                                 </div>
                                             </td>
                                             <td className="px-3 py-2.5 text-right font-mono font-bold text-xs sm:text-sm whitespace-nowrap">
-                                                EGP {(item.refundQuantity * item.unitPrice).toLocaleString()}
+                                                EGP {getQuotedRefundAmount(item.unitPrice, item.refundQuantity, item.previouslyReturned).toLocaleString()}
                                             </td>
                                         </tr>
                                     ))}
@@ -234,10 +247,11 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
                     </div>
 
                     <div className="space-y-2">
-                        <label className="text-xs font-bold flex items-center gap-2">
+                        <label htmlFor="refund-reason" className="text-xs font-bold flex items-center gap-2">
                             Reason for Refund <span className="text-[10px] font-normal text-muted-foreground">(Optional)</span>
                         </label>
                         <textarea
+                            id="refund-reason"
                             placeholder="Customer returning item because..."
                             value={reason}
                             onChange={handleReasonChange}
@@ -253,6 +267,12 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
                     </div>
                 </div>
 
+                {exceedsRemainingValue && (
+                    <p role="alert" className="px-4 py-2 text-sm font-semibold text-red-700 dark:text-red-300">
+                        This return exceeds the remaining refundable amount of EGP {roundCurrency(invoice.totalAmount - invoice.refundedAmount).toLocaleString()}. Review previous refunds before continuing.
+                    </p>
+                )}
+
                 <div className="p-4 border-t border-border bg-secondary/5 flex gap-2.5">
                     <button
                         onClick={onClose}
@@ -262,7 +282,7 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
                     </button>
                     <button
                         onClick={handleSubmit}
-                        disabled={loading || !hasItemsToRefund}
+                        disabled={loading || !hasItemsToRefund || exceedsRemainingValue}
                         className="flex-1 py-2.5 text-xs bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
                     >
                         {loading ? <Loader2 className="animate-spin" size={16} /> : <><Check size={16} /> Process Refund</>}

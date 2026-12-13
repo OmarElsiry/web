@@ -1,3 +1,5 @@
+import { getQuotedRefundAmount } from './invoice-refunds';
+
 export type PaymentMethodType = 'CASH' | 'INSTAPAY' | 'CREDIT';
 export type DiscountType = 'PERCENTAGE' | 'FIXED';
 export type RefundConditionType = 'NEW' | 'DEFECTIVE';
@@ -92,6 +94,8 @@ export function calculateMobileCartTotals(input: CartTotalsInput): CartTotalsRes
 }
 
 export interface RefundDraftLine {
+  itemId?: string;
+  soldQuantity?: number;
   productId: string;
   productName: string;
   maxQuantity: number;
@@ -104,6 +108,8 @@ export interface RefundValidationResult {
   valid: boolean;
   error?: string;
   selectedItems: Array<{
+    itemId?: string;
+    expectedAvailable?: number;
     productId: string;
     quantity: number;
     unitPrice: number;
@@ -152,7 +158,10 @@ export function validateRefundDraft(lines: RefundDraftLine[]): RefundValidationR
   }
 
   const totalAmount = roundMoney(
-    selected.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
+    selected.reduce((sum, item) => {
+      const returned = item.soldQuantity === undefined ? 0 : item.soldQuantity - item.maxQuantity;
+      return sum + getQuotedRefundAmount(item.unitPrice, item.quantity, returned);
+    }, 0),
   );
   const restockCount = selected
     .filter((i) => i.condition === 'NEW')
@@ -164,6 +173,7 @@ export function validateRefundDraft(lines: RefundDraftLine[]): RefundValidationR
   return {
     valid: true,
     selectedItems: selected.map((item) => ({
+      ...(item.itemId ? { itemId: item.itemId, expectedAvailable: item.maxQuantity } : {}),
       productId: item.productId,
       quantity: item.quantity,
       unitPrice: item.unitPrice,

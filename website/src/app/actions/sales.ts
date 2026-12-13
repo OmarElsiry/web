@@ -75,7 +75,8 @@ export async function processSale(
     _userId?: string,
     _staffId?: string,
     amountPaid?: number,
-    customerId?: string
+    customerId?: string,
+    balanceCorrection?: { expected: number; value: number },
 ) {
     try {
         const actor = await getCurrentUser();
@@ -91,13 +92,14 @@ export async function processSale(
         }>({
             p_actor: actor.id,
             p_payload: {
-                items, customerId, amountPaid, method: paymentMethod,
+                items, customerId, amountPaid, balanceCorrection, method: paymentMethod,
                 name: buyerInfo?.customerName, phone: buyerInfo?.customerPhone, address: buyerInfo?.customerAddress,
             },
         });
 
         if ('error' in result) {
             const errors: Record<string, string> = {
+                balance_changed: 'رصيد العميل اتغيّر. اختار العميل من جديد وراجع الرصيد. / Balance changed. Reselect the customer and review the balance.',
                 forbidden: 'You do not have permission to record sales.',
                 insufficient_stock: 'Insufficient stock for this order. Refresh the available quantities and try again.',
                 invalid_order: 'Check the products, quantities, prices and payment.',

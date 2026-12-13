@@ -49,6 +49,7 @@ interface Invoice {
     total: number | string;
     paid: number | string;
     currentBalance: number;
+    refundedAmount: number;
     items: InvoiceItem[];
 }
 
@@ -332,9 +333,12 @@ function ProfileContent() {
                                         </div>
                                         <div className="flex items-center gap-2">
                                             <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">{t('history.paid', { amount: Number(invoice.paid).toLocaleString(locale), currency: ts('currency') })}</span>
+                                            {invoice.refundedAmount > 0 && <span className="text-xs font-bold">
+                                                {isRtl ? 'مرتجع' : 'Returned'} {invoice.refundedAmount.toLocaleString(locale)}
+                                            </span>}
                                             {invoice.currentBalance > 0 && (
                                                 <span className="px-2 py-0.5 bg-red-500/10 text-red-700 dark:text-red-300 text-[9px] font-black rounded-full uppercase tracking-tighter italic border border-red-500/20">
-                                                    {t('history.due', { amount: Number(invoice.currentBalance).toLocaleString(locale), currency: ts('currency') })}
+                                                    {isRtl ? 'الرصيد وقت البيع' : 'Balance at issue'} {invoice.currentBalance.toLocaleString(locale)} {ts('currency')}
                                                 </span>
                                             )}
                                         </div>
@@ -587,7 +591,8 @@ function PrintableAccountStatement({
                         <th>{t('report.table.invoice')}</th>
                         <th className={isRtl ? 'text-left' : 'text-right'}>{t('report.table.total')}</th>
                         <th className={isRtl ? 'text-left' : 'text-right'}>{t('report.table.paid')}</th>
-                        <th className={isRtl ? 'text-left' : 'text-right'}>{t('report.table.balance')}</th>
+                        <th className={isRtl ? 'text-left' : 'text-right'}>{isRtl ? 'المرتجعات' : 'Returns'}</th>
+                        <th>{isRtl ? 'الرصيد وقت البيع' : 'Balance at issue'}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -598,6 +603,7 @@ function PrintableAccountStatement({
                             <td className="font-mono text-sm font-black uppercase">{inv.id.slice(-8).toUpperCase()}</td>
                             <td className={clsx("font-black", isRtl ? 'text-left' : 'text-right')}>{Number(inv.total).toLocaleString(locale, { minimumFractionDigits: 2 })}</td>
                             <td className={clsx("text-green-700 font-bold", isRtl ? 'text-left' : 'text-right')}>{Number(inv.paid).toLocaleString(locale, { minimumFractionDigits: 2 })}</td>
+                            <td>{inv.refundedAmount.toLocaleString(locale)}</td>
                             <td className={clsx("text-red-700 dark:text-red-300 font-black", isRtl ? 'text-left' : 'text-right')}>{Number(inv.currentBalance || 0).toLocaleString(locale, { minimumFractionDigits: 2 })}</td>
                         </tr>
                     ))}

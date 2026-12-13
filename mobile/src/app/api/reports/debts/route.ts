@@ -74,7 +74,7 @@ export async function GET(request: Request) {
           governorates: governoratesList,
         };
       },
-      { ttlMs: 30_000, tags: [CACHE_TAGS.DEBTS, CACHE_TAGS.CUSTOMERS] },
+      { ttlMs: 0, tags: [CACHE_TAGS.DEBTS, CACHE_TAGS.CUSTOMERS] },
     );
 
     return NextResponse.json(value, {

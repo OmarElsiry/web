@@ -681,7 +681,159 @@ async function screenScan(dark = false) {
   await Promise.all(tasks);
 }
 
+// Run on both the compact wizard and full POS. The return is posted from
+// the other application, so an in-process cache cannot satisfy the checks.
+async function refundCycle() {
+  const mobile = await makePage('mobile', 'ROOT');
+  const web = await makePage('website', 'ROOT');
+  async function debt(page, app) {
+    const response = await page.request.get(origins[app] + '/api/reports/debts?customerId=qa-buyer');
+    assert.equal(response.status(), 200);
+    const report = await response.json();
+    return Number(report.customers[0]?.balance ?? 0);
+  }
+  const latest = () => value(`SELECT id, "previousBalance"::float AS previous, "currentBalance"::float AS current
+    FROM "Invoice" WHERE "customerId"='qa-buyer' ORDER BY date DESC LIMIT 1`);
+  try {
+    for (const [app, page, other, returns] of [['website', web, 'mobile', mobile], ['mobile', mobile, 'website', web]]) {
+      await seed();
+      const compact = app === 'website' && current.width < 768;
+      let id;
+      const sale = await test('R01', app, 'Change, undo and save the opening balance on credit', async () => {
+        const submit = await selectSale(page, app);
+        if (compact) await page.getByRole('button', { name: /Back/ }).last().click();
+        const previous = page.getByRole('spinbutton', { name: /الرصيد السابق|Previous balance/i });
+        const closing = page.getByRole('spinbutton', { name: /الرصيد الحالي|New Balance|Customer balance/i });
+        await expect(previous).toHaveValue('0');
+        await previous.fill('53.75');
+        await expect(closing).toHaveValue('1053.75');
+        await page.getByRole('button', { name: /تراجع|Undo/ }).click();
+        await expect(previous).toHaveValue('0');
+        await closing.fill('1025.25');
+        await expect(previous).toHaveValue('25.25');
+        if (compact) await page.getByRole('button', { name: 'Next', exact: true }).click();
+        await confirmSale(page, app, submit);
+        const saved = await latest();
+        id = saved.id;
+        assert.deepEqual(saved, { id, previous: 25.25, current: 1025.25 });
+        assert.equal(await debt(page, app), 1025.25);
+        return saved;
+      }, page);
+      if (sale.status !== 'pass') { blocked('R02', other, 'Post return', 'Missing sale'); continue; }
+      const returned = await test('R02', other, 'Return the item and verify the stock, debt and refund record', async () => {
+        if (other === 'mobile') {
+          await go(returns, other, '/invoices?open=' + id);
+          await returns.getByRole('button', { name: 'Process Refund' }).click();
+          const submit = returns.getByRole('button', { name: 'Confirm Refund & Update Stock' });
+          await expect(submit).toBeDisabled();
+          await returns.getByRole('button', { name: /Increase refund/ }).click();
+          await submit.click();
+          await returns.getByText(/Debt reduction/).first().waitFor();
+        } else {
+          await go(returns, other, '/invoices');
+          await returns.locator('div[data-id="' + id + '"]').getByText(customer, { exact: true }).click();
+          await returns.getByRole('button', { name: 'Process Item Refund' }).click();
+          const submit = returns.getByRole('button', { name: 'Process Refund', exact: true });
+          await expect(submit).toBeDisabled();
+          await returns.getByLabel(/Refund quantity for/).fill('1');
+          await submit.click();
+          await returns.getByText(/Refund recorded/).first().waitFor();
+          await go(returns, other, '/refunds');
+          await returns.getByText(/Debt reduction/).first().waitFor();
+        }
+        const result = await value(`SELECT
+          (SELECT balance::float FROM "Customer" WHERE id='qa-buyer') AS balance,
+          (SELECT quantity FROM "Inventory" WHERE id='qa-credit-stock') AS stock,
+          (SELECT count(*)::int FROM "Refund") AS count,
+          (SELECT sum("debtApplied")::float FROM "Refund" WHERE "invoiceId"=$1) AS applied`, [id]);
+        assert.deepEqual(result, { balance: 25.25, stock: 10, count: 1, applied: 1000 });
+        return result;
+      }, returns);
+      if (returned.status !== 'pass') { blocked('R03', app, 'Next sale', 'Missing return'); continue; }
+      await test('R03', app, 'Reopen checkout for the same buyer and verify the second invoice', async () => {
+        assert.equal(await debt(page, app), 25.25, 'Debt report on the original device must include the return');
+        const pdf = await page.request.get(origins[app] + '/api/invoices/' + id + '/pdf');
+        assert.equal(pdf.status(), 200);
+        const text = execFileSync('pdftotext', ['-layout', '-', '-'], { input: await pdf.body(), encoding: 'utf8' });
+        assert.match(text, /Returns\s+EGP 1,?000\.00/);
+        assert.match(text, /Debt Reduction\s+EGP 1,?000\.00/);
+        await page.goto(origins[app] + '/ar/invoices/' + id + '/print');
+        const live = page.getByText('رصيد العميل الآن', { exact: true }).locator('xpath=following-sibling::*[1]');
+        assert.ok(amounts(await live.innerText()).includes(2525));
+        const submit = await selectSale(page, app);
+        if (compact) await page.getByRole('button', { name: /Back/ }).last().click();
+        await expect(page.getByRole('spinbutton', { name: /الرصيد السابق|Previous balance/i })).toHaveValue('25.25');
+        if (compact) await page.getByRole('button', { name: 'Next', exact: true }).click();
+        await confirmSale(page, app, submit);
+        const saved = await latest();
+        assert.notEqual(saved.id, id);
+        assert.deepEqual(saved, { id: saved.id, previous: 25.25, current: 1025.25 });
+        return saved;
+      }, page);
+    }
+    // Partially paid sale, two separate returns. Only the sellable unit goes back on the shelf.
+    await seed();
+    let partial;
+    const first = await test('R04', 'mobile', 'Partially paid sale and partial return on the same device', async () => {
+      const submit = await selectSale(mobile, 'mobile', { quantity: 2, paid: 600 });
+      await confirmSale(mobile, 'mobile', submit);
+      partial = await latest();
+      assert.equal(partial.current, 1400);
+      await go(mobile, 'mobile', '/invoices?open=' + partial.id);
+      await mobile.getByRole('button', { name: 'Process Refund' }).click();
+      const plus = mobile.getByRole('button', { name: /Increase refund/ });
+      await plus.click();
+      await mobile.getByRole('button', { name: /Decrease refund/ }).click();
+      const confirm = mobile.getByRole('button', { name: 'Confirm Refund & Update Stock' });
+      await expect(confirm).toBeDisabled();
+      await plus.click();
+      await mobile.getByRole('button', { name: 'Defective', exact: true }).click();
+      await mobile.getByRole('button', { name: 'New (Restock)', exact: true }).click();
+      await mobile.locator('#m-refund-reason').fill('Return first unit');
+      await confirm.click();
+      await mobile.getByText(/Return first unit/).first().waitFor();
+      assert.equal(await debt(mobile, 'mobile'), 400);
+      assert.equal((await value("SELECT quantity FROM \"Inventory\" WHERE id='qa-credit-stock'")).quantity, 9);
+      return { balance: 400, stock: 9 };
+    }, mobile);
+    if (first.status !== 'pass') return blocked('R05', 'website', 'Return last unit', 'Missing partial return');
+    await test('R05', 'website', 'Dismiss a refund, then return the last unit as defective and settle the debt', async () => {
+      await go(web, 'website', '/invoices');
+      await web.locator('div[data-id="' + partial.id + '"]').getByText(customer, { exact: true }).click();
+      const open = web.getByRole('button', { name: 'Process Item Refund' });
+      await open.click();
+      const qty = web.getByLabel(/Refund quantity for/);
+      await qty.fill('10');
+      await expect(qty).toHaveValue('1');
+      await web.getByRole('button', { name: 'Cancel', exact: true }).last().click();
+      assert.equal(await debt(web, 'website'), 400);
+      await open.click();
+      await expect(qty).toHaveValue('0');
+      await qty.fill('1');
+      await web.getByRole('button', { name: 'DEFECTIVE', exact: true }).click();
+      await web.locator('#refund-reason').fill('Defective last unit');
+      await web.getByRole('button', { name: 'Process Refund', exact: true }).click();
+      await web.getByText(/Debt reduced by EGP 400. Reimburse EGP 600/).waitFor();
+      assert.equal(await debt(mobile, 'mobile'), 0);
+      const saved = await value(`SELECT (SELECT balance::float FROM "Customer" WHERE id='qa-buyer') AS balance,
+        (SELECT quantity FROM "Inventory" WHERE id='qa-credit-stock') AS stock,
+        (SELECT "defectiveStock" FROM "Product" WHERE id='qa-credit') AS defective,
+        (SELECT count(*)::int FROM "Refund" WHERE "invoiceId"=$1) AS count`, [partial.id]);
+      assert.deepEqual(saved, { balance: 0, stock: 9, defective: 1, count: 2 });
+      await go(mobile, 'mobile', '/invoices?open=' + partial.id);
+      await expect(mobile.getByRole('button', { name: 'Process Refund' })).toBeDisabled();
+      await selectSale(mobile, 'mobile');
+      await expect(mobile.getByRole('spinbutton', { name: 'Previous Balance' })).toHaveValue('0');
+      return saved;
+    }, web);
+  } finally {
+    await web.context().close();
+    await mobile.context().close();
+  }
+}
+
 async function cycle() {
+  if (process.env.ZONE_QA_REFUNDS === '1') return refundCycle();
   await seed();
   if (process.env.ZONE_QA_SCAN_ONLY !== '1') await journeys();
   else await seedReportExamples();

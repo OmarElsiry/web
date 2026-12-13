@@ -141,6 +141,8 @@ export class LruCache<T = unknown> {
     loader: () => Promise<V>,
     options: CacheSetOptions = {},
   ): Promise<{ value: V; cacheStatus: 'HIT' | 'MISS' | 'COALESCED' }> {
+    // Live financial reads must see commits made by the other deployment.
+    if (options.ttlMs === 0) return { value: await loader(), cacheStatus: 'MISS' };
     const existing = this.get(key);
     if (existing !== undefined) {
       return { value: existing as V, cacheStatus: 'HIT' };

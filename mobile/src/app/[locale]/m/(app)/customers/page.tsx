@@ -68,6 +68,7 @@ interface CustomerProfileData {
     total: number;
     paid: number;
     currentBalance: number;
+    refundedAmount: number;
     method: string;
   }[];
 }
@@ -140,6 +141,7 @@ function buildCustomerStatementHtml(
           <td>${escapeHtml(inv.method)}</td>
           <td>${inv.total.toFixed(2)}</td>
           <td>${inv.paid.toFixed(2)}</td>
+          <td>${inv.refundedAmount.toFixed(2)}</td>
           <td>${inv.currentBalance.toFixed(2)}</td>
         </tr>`,
     )
@@ -171,7 +173,8 @@ function buildCustomerStatementHtml(
               <th>${isAr ? 'الدفع' : 'Method'}</th>
               <th>${isAr ? 'الإجمالي' : 'Total'}</th>
               <th>${isAr ? 'المدفوع' : 'Paid'}</th>
-              <th>${isAr ? 'المتبقي' : 'Balance'}</th>
+              <th>${isAr ? 'مرتجعات' : 'Returns'}</th>
+              <th>${isAr ? 'الرصيد وقت البيع' : 'Balance at issue'}</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -718,6 +721,7 @@ function CustomerProfileBody({
               </div>
               <div className="text-end">
                 <p className="font-extrabold m3-num">{formatEgp(inv.total, locale)}</p>
+                {inv.refundedAmount > 0 && <p>{isAr ? 'مرتجع' : 'Returned'} {formatEgp(inv.refundedAmount, locale)}</p>}
                 <p className="text-muted-foreground m3-num">
                   {isAr ? 'دفع:' : 'Paid:'} {formatEgp(inv.paid, locale)}
                 </p>
@@ -931,7 +935,7 @@ export default function MobileCustomersPage() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchCustomersBundle(false)
+    fetchCustomersBundle(true)
       .then(({ list, debts }) => {
         if (cancelled) return;
         setCustomers(list);

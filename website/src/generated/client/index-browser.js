@@ -249,6 +249,7 @@ exports.Prisma.RefundScalarFieldEnum = {
   id: 'id',
   createdAt: 'createdAt',
   totalAmount: 'totalAmount',
+  debtApplied: 'debtApplied',
   reason: 'reason',
   invoiceId: 'invoiceId',
   userId: 'userId'
@@ -258,6 +259,7 @@ exports.Prisma.RefundItemScalarFieldEnum = {
   id: 'id',
   refundId: 'refundId',
   productId: 'productId',
+  invoiceItemId: 'invoiceItemId',
   quantity: 'quantity',
   unitPrice: 'unitPrice',
   condition: 'condition'
