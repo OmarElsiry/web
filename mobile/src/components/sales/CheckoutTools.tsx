@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+export { useFavorites } from '@/lib/use-favorites';
+import { useState } from 'react';
 import { Star } from 'lucide-react';
 import { processSale } from '@/app/actions/sales';
 import { formatEgp, type PaymentMethodType } from '@/lib/mobile-erp';
-import { balanceReasons, cashChange, createSaleIntent, readFavorites, type SaleDraft } from '@/lib/sale-checkout';
+import { balanceReasons, cashChange, createSaleIntent, type SaleDraft } from '@/lib/sale-checkout';
 import type { useInvoiceBalance } from '@/lib/use-invoice-balance';
 
 type Balance = ReturnType<typeof useInvoiceBalance>;
@@ -132,41 +133,6 @@ export function BalanceAdjustment({ balance, isAr }: { balance: Balance; isAr: b
       </label>}
     </div>
   );
-}
-
-const favoriteEvent = 'zone:sale-favorites';
-function subscribe(callback: () => void) {
-  window.addEventListener('storage', callback);
-  window.addEventListener(favoriteEvent, callback);
-  return () => {
-    window.removeEventListener('storage', callback);
-    window.removeEventListener(favoriteEvent, callback);
-  };
-}
-
-export function useFavorites(userId?: string) {
-  const key = userId ? 'zone:sale-favorites:' + userId : '';
-  const [session, setSession] = useState<{ key: string; value: string }>();
-  const snapshot = useCallback(() => {
-    if (session?.key === key) return session.value;
-    try { return key ? localStorage.getItem(key) : null; } catch { return null; }
-  }, [key, session]);
-  const value = useSyncExternalStore(subscribe, snapshot, () => null);
-  const ids = useMemo(() => readFavorites(value), [value]);
-  const toggle = useCallback((id: string) => {
-    if (!key) return;
-    const next = readFavorites(snapshot());
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    const value = JSON.stringify([...next]);
-    try {
-      localStorage.setItem(key, value);
-      window.dispatchEvent(new Event(favoriteEvent));
-    } catch {
-      setSession({ key, value });
-    }
-  }, [key, snapshot]);
-  return { ids, toggle };
 }
 
 export function FavoriteButton({ active, isAr, product, toggle }: {

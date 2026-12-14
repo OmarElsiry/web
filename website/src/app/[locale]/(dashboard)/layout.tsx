@@ -1,5 +1,7 @@
 'use client';
 
+import { RouteAccess } from '@/components/RouteAccess';
+import { DraftGuard } from '@/components/DraftGuard';
 import { useState, useEffect, useCallback, useMemo, useRef, memo, Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import { Link, usePathname, useRouter } from '@/i18n/routing';
@@ -528,7 +530,7 @@ function SidebarFooterActions({
 
       <button
         type="button"
-        onClick={onSignOut}
+        data-leave onClick={onSignOut}
         title={isCollapsed ? logoutLabel : undefined}
         className={clsx(
           'flex items-center gap-3 w-full min-h-[40px] rounded-xl text-destructive hover:bg-destructive/10 transition-colors',
@@ -686,7 +688,7 @@ function DashboardTopHeader({
 
         <button
           type="button"
-          onClick={onToggleLocale}
+          data-leave onClick={onToggleLocale}
           aria-label={isAr ? 'EN – Switch to English' : 'عربي – التبديل للعربية'}
           className="h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl bg-background border border-border hover:bg-secondary text-xs font-bold flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
         >
@@ -730,6 +732,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [menuItems, setMenuItems] = useState<MenuItem[]>(
     () => mobileCache.peek<MenuItem[]>('desktop:menu') ?? [],
   );
+  const [loadingAccess,setLoadingAccess]=useState(true);
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(
     () => mobileCache.peek<CurrentUser>('shell:user') ?? null,
   );
@@ -763,7 +766,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       .then((user) => {
         if (!cancelled) setCurrentUser(user);
       })
-      .catch(() => {});
+      .catch(() => { if (!cancelled) setCurrentUser(null); })
+      .finally(() => { if (!cancelled) setLoadingAccess(false); });
 
     return () => {
       cancelled = true;
@@ -986,7 +990,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         >
           <div className="@container max-w-[1440px] mx-auto min-w-0">
             <Suspense fallback={<p role="status" className="p-4 text-sm text-muted-foreground">{isAr ? 'جارٍ التحميل…' : 'Loading…'}</p>}>
-              {children}
+              <DraftGuard /><RouteAccess path={pathname} user={currentUser} loading={loadingAccess} ar={isAr}>{children}</RouteAccess>
             </Suspense>
           </div>
         </div>

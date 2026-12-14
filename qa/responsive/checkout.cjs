@@ -75,7 +75,10 @@ async function checkout(runtime, browser, mode, count) {
     await productSearch.fill(sku.replace('501', '٥٠١').toLowerCase());
     const favorite = button('Mark as favorite');
     await expect(favorite).toHaveCount(1);
-    await favorite.click();
+    if (desktop) {
+      await expect(favorite).toHaveAttribute('aria-pressed', 'false');
+      await favorite.click();
+    }
     await expect(favorite.last()).toHaveAttribute('aria-pressed', 'true');
     if (!desktop) await button('Favorites').click();
     if (desktop) await productSearch.press('Tab');

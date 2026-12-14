@@ -2,15 +2,23 @@
 
 import { useCallback, useEffect } from 'react';
 
+// A dialog and its page may both guard the same gesture.
+let answer:boolean|undefined;
+export function confirmLoss(locale:string) {
+  if (answer===undefined) {
+    answer=window.confirm(locale.startsWith('ar')
+      ? 'عند المغادرة ستفقد التغييرات غير المحفوظة. هل تريد المتابعة؟'
+      : 'You will lose your unsaved changes. Continue?');
+    window.setTimeout(()=>{answer=undefined},0);
+  }
+  return answer;
+}
+
 // Next links are intercepted before the router handles the click. A browser
 // Back/Forward traversal has already changed location by the time popstate fires.
 export function useUnsavedChanges(hasChanges: boolean, locale: string, saved = false) {
   const dirty = hasChanges && !saved;
-  const confirmDiscard = useCallback(() => !dirty || window.confirm(
-    locale.startsWith('ar')
-      ? 'عند المغادرة ستفقد التغييرات غير المحفوظة. هل تريد المتابعة؟'
-      : 'You will lose your unsaved changes. Continue?',
-  ), [dirty, locale]);
+  const confirmDiscard = useCallback(() => !dirty || confirmLoss(locale), [dirty, locale]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -27,6 +35,13 @@ export function useUnsavedChanges(hasChanges: boolean, locale: string, saved = f
 
     function onClick(event: MouseEvent) {
       if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (event.target instanceof Element && event.target.closest('[data-leave]')) {
+        if (!confirmDiscard()) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+        return;
+      }
       const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href]');
       if (!link || link.download || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
       if (link.origin !== url.origin || samePage(link) || confirmDiscard()) return;

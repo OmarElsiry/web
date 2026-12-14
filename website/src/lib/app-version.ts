@@ -29,6 +29,6 @@ export const CURRENT_ANDROID_RELEASE: AppReleaseManifest = {
 };
 
 export const ANDROID_MOBILE_DOWNLOAD = {
-  filename: 'zone-erp-mobile-1.2.1.apk',
-  version: '1.2.1',
+  filename: 'zone-erp-mobile-1.2.2.apk',
+  version: '1.2.2',
 } as const;

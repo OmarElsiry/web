@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale } from 'next-intl';
+import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 import { useState, useCallback, memo } from "react";
 import { UploadCloud, CheckCircle, AlertCircle, X } from "lucide-react";
 
@@ -19,6 +21,8 @@ interface BulkImportDropzoneProps {
 export default memo(function BulkImportDropzone({ onSuccess, onClose }: BulkImportDropzoneProps) {
   const [dragActive, setDragActive] = useState(false);
   const [parsedData, setParsedData] = useState<ParsedCustomer[] | null>(null);
+  const locale = useLocale();
+  const confirmDiscard = useUnsavedChanges(Boolean(parsedData),locale);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,15 +95,15 @@ export default memo(function BulkImportDropzone({ onSuccess, onClose }: BulkImpo
   }, [parsedData, onSuccess]);
 
   const handleCancelParse = useCallback(() => {
-    setParsedData(null);
-  }, []);
+    if (confirmDiscard()) setParsedData(null);
+  }, [confirmDiscard]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 zone-fade-in">
       <div className="bg-white border border-gray-200 shadow-lg rounded-2xl w-full max-w-2xl overflow-hidden">
         <div className="px-4 py-3.5 border-b border-gray-100 flex justify-between items-center">
           <h2 className="text-lg font-bold text-gray-800">إضافة عملاء بالجملة (Bulk Import)</h2>
-          <button onClick={onClose} className="p-1.5 hover:bg-gray-100 rounded-full transition-colors">
+          <button onClick={() => { if (confirmDiscard()) onClose(); }} className="p-1.5 hover:bg-gray-100 rounded-full transition-colors">
             <X className="w-4 h-4 text-gray-600" />
           </button>
         </div>

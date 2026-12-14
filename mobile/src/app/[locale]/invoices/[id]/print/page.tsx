@@ -2,6 +2,7 @@
 'use client';
 
 import { Fragment, useEffect, useState } from 'react';
+import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 import { cairoTime, invoiceFinancials, invoiceStatus } from '@/lib/invoice-summary';
 import { useParams } from 'next/navigation';
 import { getInvoiceById } from '@/app/actions/invoices';
@@ -15,6 +16,8 @@ export default function InvoicePrintPage() {
     type Document = Awaited<ReturnType<typeof getInvoiceById>>;
     const [invoice, setInvoice] = useState<Document>(null);
     const [loading, setLoading] = useState(() => Boolean(id));
+    const [customized,setCustomized] = useState(false);
+    useUnsavedChanges(customized,locale);
     const [showSettings, setShowSettings] = useState(true);
 
     // Editable Data States
@@ -219,7 +222,7 @@ export default function InvoicePrintPage() {
                 </div>
 
                 {showSettings && (
-                    <div className="p-5 overflow-y-auto flex-1 space-y-4">
+                    <div onChangeCapture={() => setCustomized(true)} className="p-5 overflow-y-auto flex-1 space-y-4">
                         <div className="space-y-3">
                             <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider">{label('بيانات الفاتورة', 'Invoice details')}</h3>
                             <div>

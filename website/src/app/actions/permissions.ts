@@ -12,19 +12,6 @@ const getCachedCurrentUser = cache(async () => {
 
     if (!user) return null;
 
-    const fallbackUser = {
-        id: user.id,
-        username: user.email || 'user',
-        name:
-            (typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name) ||
-            (typeof user.user_metadata?.name === 'string' && user.user_metadata.name) ||
-            (user.email ? user.email.split('@')[0] : null),
-        role: 'ADMIN',
-        permissions: [] as string[],
-        phone: null,
-        address: null,
-    };
-
     const cacheKey = buildCacheKey({
         namespace: 'auth:user-profile',
         userScope: user.id,
@@ -47,14 +34,14 @@ const getCachedCurrentUser = cache(async () => {
                         address: true,
                     }
                 });
-                return dbUser ?? fallbackUser;
+                return dbUser;
             },
             { ttlMs: 30_000, tags: [CACHE_TAGS.USERS] }
         );
 
         return value;
     } catch {
-        return fallbackUser;
+        return null;
     }
 });
 
@@ -81,11 +68,7 @@ async function getUserPermissions() {
         return rolePermissions;
     }
 
-    // Last resort: if the public.User row is gone or has an unknown role
-    // (e.g. data was erased in Supabase), keep the navigation usable instead
-    // of rendering an empty sidebar. Route access is still gated by Supabase
-    // Auth in middleware; these permissions only drive which tabs are shown.
-    return DEFAULT_PERMISSIONS['ROOT'] || [];
+    return [];
 }
 
 export async function getMenuItemsForUser() {

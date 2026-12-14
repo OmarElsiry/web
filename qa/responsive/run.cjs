@@ -271,7 +271,17 @@ async function receive(page, app, quantity, total, paid, { cancel = false } = {}
   await sheet.locator('label').filter({ hasText: paid ? web ? 'Partial payment' : 'Part paid' : 'Unpaid' }).click();
   if (paid) await (web ? sheet.getByTestId('supply-partial-paid-input') : sheet.locator('input[name=partial]')).fill(String(paid));
   if (cancel) {
-    await sheet.getByRole('button', { name: /^(Cancel|Close)$/ }).first().click();
+    const close = sheet.getByRole('button', { name: /^(Cancel|Close)$/ }).first();
+    for (const discard of [false, true]) {
+      let message = '';
+      page.once('dialog', dialog => {
+        message = dialog.message();
+        return discard ? dialog.accept() : dialog.dismiss();
+      });
+      await close.click();
+      assert.match(message, /unsaved changes/i);
+      if (!discard) await expect(line.getByLabel('Received quantity')).toHaveValue(String(quantity));
+    }
   } else {
     await (web ? sheet.getByTestId('supply-submit-btn') : sheet.getByRole('button', { name: 'Record receipt', exact: true })).click();
   }
@@ -298,7 +308,17 @@ async function e01(mobile, web) {
       await form.getByLabel('Agreed return value', { exact: true }).fill('120');
       await expect(form.getByRole('button', { name: 'Confirm supplier return', exact: true })).toBeDisabled();
       await expect(form.getByRole('alert')).toContainText('available return limit');
-      await form.getByRole('button', { name: 'Go back', exact: true }).click();
+      const back = form.getByRole('button', { name: 'Go back', exact: true });
+      for (const discard of [false, true]) {
+        let message = '';
+        mobile.once('dialog', dialog => {
+          message = dialog.message();
+          return discard ? dialog.accept() : dialog.dismiss();
+        });
+        await back.click();
+        assert.match(message, /unsaved changes/i);
+        if (!discard) await expect(form.getByLabel('Agreed return value', { exact: true })).toHaveValue('120');
+      }
       await mobile.keyboard.press('Escape');
       await form.waitFor({ state: 'hidden' });
       return { requested: 8, maximum: 7 };

@@ -1,5 +1,6 @@
 'use client';
 
+import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 import { useState, useEffect, useCallback, useMemo, useDeferredValue, useRef } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { ClipboardCheck, RefreshCcw, Save, Filter, AlertCircle, CheckCircle2, X } from 'lucide-react';
@@ -33,6 +34,7 @@ export default function StocktakePage() {
 
     // Map of productId -> actualStock
     const [counts, setCounts] = useState<Record<string, number>>({});
+    useUnsavedChanges(products.some(p=>counts[p.id]!==p.stock),locale);
     const submitted = useRef<{ key: string; id: string } | null>(null);
     const [saving, setSaving] = useState(false);
     const [showConfirmModal, setShowConfirmModal] = useState(false);

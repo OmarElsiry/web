@@ -111,6 +111,7 @@ export function OrderEditing({ kind, supplierId, orderId, onClose, onChanged }: 
     return () => { active = false; };
   }, [kind, supplierId]);
 
+  const label = (arabic:string, english:string) => isAr ? arabic : english;
   async function changed(stage: OrderChange, id?: string) {
     if (stage === 'correct') {
       refreshCorrectionCaches(kind);
@@ -119,12 +120,12 @@ export function OrderEditing({ kind, supplierId, orderId, onClose, onChanged }: 
       return;
     }
     invalidateOrderLists();
-    if (stage === 'save') setStatus(isAr ? 'تم حفظ الأوردر الجديد.' : 'The new order was saved.');
-    if (stage === 'return') setStatus(isAr ? 'تم تسجيل مرتجع المورد.' : 'Supplier return recorded.');
+    if (stage === 'save') setStatus(label('تم حفظ الأوردر الجديد.','The new order was saved.'));
+    if (stage === 'return') setStatus(label('تم تسجيل مرتجع المورد.','Supplier return recorded.'));
     if (stage === 'cancel') setStatus(kind === 'sale'
-      ? (isAr ? 'تم إلغاء فاتورة البيع.' : 'Sale invoice cancelled.')
-      : (isAr ? 'تم إلغاء توريد المورد.' : 'Supplier receipt cancelled.'));
-    if (stage === 'discard') setStatus(isAr ? 'تم إلغاء الأوردر نهائيًا.' : 'The order was cancelled.');
+      ? (label('تم إلغاء فاتورة البيع.','Sale invoice cancelled.'))
+      : (label('تم إلغاء توريد المورد.','Supplier receipt cancelled.')));
+    if (stage === 'discard') setStatus(label('تم إلغاء الأوردر نهائيًا.','The order was cancelled.'));
     const [updated] = await Promise.allSettled([listOrderDrafts(kind, supplierId), Promise.resolve().then(onChanged)]);
     if (updated.status === 'fulfilled') {
       setDrafts(updated.value);
@@ -181,6 +182,12 @@ function formatOrderDate(value: string, locale: string) {
 
 function money(value: number, locale: string) {
   return new Intl.NumberFormat(locale, { style: 'currency', currency: 'EGP', maximumFractionDigits: 2 }).format(value);
+}
+
+function dialogTitle(mode:OrderEditMode, sale:boolean, label:(ar:string,en:string)=>string) {
+  if (mode==='return') return label('مرتجع مورد','Supplier return');
+  if (mode==='cancel') return sale ? label('إلغاء فاتورة البيع','Cancel sale invoice') : label('إلغاء التوريد','Cancel supplier receipt');
+  return sale ? label('تعديل فاتورة البيع','Edit sale invoice') : label('تعديل توريد المورد','Edit supplier receipt');
 }
 
 function OrderDialog({ kind, selection, onClose, onChanged }: {
@@ -274,11 +281,8 @@ function OrderDialog({ kind, selection, onClose, onChanged }: {
     }
   }
 
-  const confirmTitle = editMode === 'return' ? (isAr ? 'مرتجع مورد' : 'Supplier return') : editMode === 'cancel'
-    ? (isSale ? (isAr ? 'إلغاء فاتورة البيع' : 'Cancel sale invoice') : (isAr ? 'إلغاء توريد المورد' : 'Cancel supplier receipt'))
-    : isSale
-    ? (isAr ? 'تعديل فاتورة البيع' : 'Edit sale invoice')
-    : (isAr ? 'تعديل توريد المورد' : 'Edit supplier receipt');
+  const label = (arabic:string, english:string) => isAr ? arabic : english;
+  const confirmTitle = dialogTitle(editMode,isSale,label);
 
   function requestClose() {
     if (!working) onClose();
@@ -298,7 +302,7 @@ function OrderDialog({ kind, selection, onClose, onChanged }: {
   return (
     <dialog
       ref={dialogRef}
-      dir={isAr ? 'rtl' : 'ltr'}
+      dir={label('rtl','ltr')}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
@@ -311,7 +315,7 @@ function OrderDialog({ kind, selection, onClose, onChanged }: {
           <h2 id={titleId} className="text-lg font-bold">{confirmTitle}</h2>
           {original && <p className="text-sm text-neutral-600 dark:text-neutral-300">{formatOrderDate(original.supplyDate ?? original.date, locale)}</p>}
         </div>
-        <button type="button" className={secondaryClass} disabled={working} onClick={requestClose} aria-label={isAr ? 'إغلاق' : 'Close'}>
+        <button type="button" className={secondaryClass} disabled={working} onClick={requestClose} aria-label={label('إغلاق','Close')}>
           <X aria-hidden size={18} />
         </button>
       </header>
@@ -659,15 +663,16 @@ function OrderFormFooter({ locale, formId, total, due, emptySale, working, error
 }
 
 function OrderEditChoice({ kind, isAr, onChoose }: { kind: OrderKind; isAr: boolean; onChoose: (mode: OrderEditMode) => void }) {
+  const label = (arabic:string, english:string) => isAr ? arabic : english;
   const sale = kind === 'sale';
   const copy = sale ? {
-    correct: isAr ? 'تعديل السعر وبيانات العميل' : 'Correct prices and customer details',
-    correctHint: isAr ? 'التصحيح على نفس الفاتورة، والكميات وحركة المخزون ثابتة.' : 'Corrects the same invoice and keeps quantities and stock movement intact.',
-    withdrawHint: isAr ? 'يفتح مسودة بعد عكس الفاتورة والمخزون.' : 'Withdraws the invoice and reverses its stock movement before opening a draft.',
+    correct: label('تعديل السعر وبيانات العميل','Correct prices and customer details'),
+    correctHint: label('التصحيح على نفس الفاتورة، والكميات وحركة المخزون ثابتة.','Corrects the same invoice and keeps quantities and stock movement intact.'),
+    withdrawHint: label('يفتح مسودة بعد عكس الفاتورة والمخزون.','Withdraws the invoice and reverses its stock movement before opening a draft.'),
   } : {
-    correct: isAr ? 'تعديل السعر وبيانات المورد' : 'Correct prices and supplier details',
-    correctHint: isAr ? 'الأصناف والكميات وحركة المخزون ثابتة، حتى لو اتباع جزء من التوريد.' : 'Keeps products, quantities and stock movement intact, even after part of the receipt has sold.',
-    withdrawHint: isAr ? 'يفتح مسودة بعد عكس التوريد، إذا كان المخزون يسمح.' : 'Withdraws the receipt and opens a draft when stock allows.',
+    correct: label('تعديل السعر وبيانات المورد','Correct prices and supplier details'),
+    correctHint: label('الأصناف والكميات وحركة المخزون ثابتة، حتى لو اتباع جزء من التوريد.','Keeps products, quantities and stock movement intact, even after part of the receipt has sold.'),
+    withdrawHint: label('يفتح مسودة بعد عكس التوريد، إذا كان المخزون يسمح.','Withdraws the receipt and opens a draft when stock allows.'),
   };
   return (
     <div className="min-h-0 grid gap-3 overflow-y-auto p-4 sm:grid-cols-2">
@@ -678,23 +683,23 @@ function OrderEditChoice({ kind, isAr, onChoose }: { kind: OrderKind; isAr: bool
         </span>
       </button>
       <button type="button" onClick={() => onChoose('withdraw')} className="rounded-xl border border-neutral-300 p-4 text-start hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800">
-        <strong className="block">{isAr ? 'تعديل الأصناف أو الكميات' : 'Change products or quantities'}</strong>
+        <strong className="block">{label('تعديل الأصناف أو الكميات','Change products or quantities')}</strong>
         <span className="mt-1 block text-sm text-neutral-700 dark:text-neutral-300">
           {copy.withdrawHint}
         </span>
       </button>
       {!sale && (
         <button type="button" onClick={() => onChoose('return')} className="rounded-xl border border-neutral-300 p-4 text-start hover:bg-neutral-100 sm:col-span-2 dark:border-neutral-700 dark:hover:bg-neutral-800">
-          <strong className="block">{isAr ? 'مرتجع مورد' : 'Supplier return'}</strong>
-          <span className="mt-1 block text-sm">{isAr ? 'رد الأصناف المتاحة ومراجعة خصمها من حساب المورد.' : 'Return available items and preview the supplier credit.'}</span>
+          <strong className="block">{label('مرتجع مورد','Supplier return')}</strong>
+          <span className="mt-1 block text-sm">{label('رد الأصناف المتاحة ومراجعة خصمها من حساب المورد.','Return available items and preview the supplier credit.')}</span>
         </button>
       )}
       <button type="button" onClick={() => onChoose('cancel')} className="rounded-xl border border-red-300 p-4 text-start text-red-800 hover:bg-red-50 sm:col-span-2 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/60">
-        <strong className="block">{sale ? (isAr ? 'إلغاء الفاتورة' : 'Cancel invoice') : (isAr ? 'إلغاء التوريد' : 'Cancel receipt')}</strong>
+        <strong className="block">{sale ? (label('إلغاء الفاتورة','Cancel invoice')) : (label('إلغاء التوريد','Cancel receipt'))}</strong>
         <span className="mt-1 block text-sm">
           {sale
-            ? (isAr ? 'إلغاء نهائي يرجّع الأصناف للمخزن ويعكس رصيد الفاتورة.' : 'Permanently cancel the invoice, return the items to stock, and reverse its balance.')
-            : (isAr ? 'راجع أثر الإلغاء على المخزون وحساب المورد قبل التأكيد.' : 'Review the effect on stock and the supplier balance before confirming.')}
+            ? (label('إلغاء نهائي يرجّع الأصناف للمخزن ويعكس رصيد الفاتورة.','Permanently cancel the invoice, return the items to stock, and reverse its balance.'))
+            : (label('راجع أثر الإلغاء على المخزون وحساب المورد قبل التأكيد.','Review the effect on stock and the supplier balance before confirming.'))}
         </span>
       </button>
     </div>

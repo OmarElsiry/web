@@ -1828,6 +1828,7 @@ export default function MobileInventoryHubPage() {
   const [bulkPriceOpen, setBulkPriceOpen] = useState(false);
   const [countedMap, setCountedMap] = useState<Record<string, number>>({});
   const [stocktakeReason, setStocktakeReason] = useState('');
+  useUnsavedChanges(Object.keys(countedMap).length>0 || !!stocktakeReason,locale);
   const [confirmStocktakeOpen, setConfirmStocktakeOpen] = useState(false);
   const [savingStocktake, setSavingStocktake] = useState(false);
 

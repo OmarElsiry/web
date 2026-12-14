@@ -32,6 +32,14 @@ export function allocate(rows:Entry[]) {
     const delta=cents(r.delta);
     if(delta>0) { add(r.label==='SUPPLIER_SUPPLY'?r.doc:r.id,delta);continue; }
     if(!delta) continue;
+    const {parts,rest}=applyCredit(debts,r,delta);
+    credit+=rest;
+    if(r.label.endsWith('_PAYMENT'))payments.set(r.id,parts);
+  }
+  return {payments,remaining:new Map(debts.map(d=>[d.id,d.left/100]))};
+}
+
+function applyCredit(debts:{id:string;left:number}[],r:Entry,delta:number){
     let rest=-delta;
     const parts=[];
     const targeted=r.label==='REFUND'||r.label==='SUPPLIER_RETURN';
@@ -48,8 +56,6 @@ export function allocate(rows:Entry[]) {
       rest-=portion;
       parts.push({id:debt.id,amount:portion/100});
     }
-    if(rest) {credit+=rest; parts.push({id:'unassigned',amount:rest/100});}
-    if(r.label.endsWith('_PAYMENT'))payments.set(r.id,parts);
-  }
-  return {payments,remaining:new Map(debts.map(d=>[d.id,d.left/100]))};
+    if(rest) parts.push({id:'unassigned',amount:rest/100});
+    return {parts,rest};
 }

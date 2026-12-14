@@ -1,5 +1,6 @@
 'use client';
 
+import { RouteAccess } from '@/components/RouteAccess';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Link, usePathname, useRouter } from '@/i18n/routing';
 import { useLocale } from 'next-intl';
@@ -42,7 +43,7 @@ interface MobileSessionContextValue {
 const MobileSessionContext = createContext<MobileSessionContextValue>({
   user: null,
   loadingUser: true,
-  permissions: DEFAULT_PERMISSIONS.ROOT,
+  permissions: [],
   navModel: buildMobileNavModel(DEFAULT_PERMISSIONS.ROOT, 'ROOT'),
   signOut: async () => {},
 });
@@ -85,7 +86,8 @@ const TAB_COLS_CLASS: Record<number, string> = {
 };
 
 async function loadMobileResource<T>(resource?: 'products' | 'categories' | 'invoices'): Promise<T> {
-  const response = await fetch(`/api/mobile/bootstrap${resource ? `?resource=${resource}` : ''}`, {
+  const query = resource ? `?resource=${resource}` : '';
+  const response = await fetch(`/api/mobile/bootstrap${query}`, {
     signal: AbortSignal.timeout(12_000),
   });
   if (!response.ok) throw new Error('Unable to load mobile data.');
@@ -164,10 +166,10 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const permissions = useMemo(() => {
-    if (!user) return DEFAULT_PERMISSIONS.ROOT;
+    if (!user) return [];
     if (user.role === 'ROOT') return DEFAULT_PERMISSIONS.ROOT;
     if (user.permissions && user.permissions.length > 0) return user.permissions;
-    return DEFAULT_PERMISSIONS[user.role] || DEFAULT_PERMISSIONS.ROOT;
+    return DEFAULT_PERMISSIONS[user.role] || [];
   }, [user]);
 
   const navModel = useMemo(
@@ -248,7 +250,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain touch-scroll w-full"
         >
           <div className="max-w-5xl mx-auto px-3 sm:px-5 pt-4 pb-[calc(88px+env(safe-area-inset-bottom))]">
-            {children}
+            <RouteAccess path={pathname} user={user} loading={loadingUser} ar={isAr}>{children}</RouteAccess>
           </div>
         </main>
 
@@ -319,7 +321,7 @@ function MobileTopAppBar({
 
           <button
             type="button"
-            onClick={onToggleLocale}
+            data-leave onClick={onToggleLocale}
             aria-label={isAr ? 'EN – Switch to English' : 'عربي – التبديل للعربية'}
             className="min-h-[44px] px-2.5 flex items-center justify-center rounded-full text-xs font-bold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors whitespace-nowrap"
           >

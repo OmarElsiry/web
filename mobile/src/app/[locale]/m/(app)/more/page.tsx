@@ -307,7 +307,7 @@ function AppPreferencesSection({
 
         <button
           type="button"
-          onClick={onToggleLocale}
+          data-leave onClick={onToggleLocale}
           className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between text-start hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
         >
           <div className="flex items-center gap-3">
@@ -337,7 +337,7 @@ function AppPreferencesSection({
 
         <button
           type="button"
-          onClick={onSignOut}
+          data-leave onClick={onSignOut}
           className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
         >
           <LogOut size={18} />
