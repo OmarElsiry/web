@@ -17,6 +17,19 @@ async function run(runtime,browser,app) {
  p.setDefaultTimeout(9000);
  try {
    await p.goto(path(app,app==='website'?'/refunds':'/invoices'));
+   if(app==='mobile'){
+     await p.getByText(/^Refunds \(/).first().click();
+     await p.getByRole('button',{name:'New Direct Refund'}).click();
+   }
+   await expect(p.getByText(/A direct refund leaves customer debt unchanged/)).toBeVisible();
+   await p.waitForLoadState('networkidle');
+   await p.getByText('Find the invoice',{exact:true}).click();
+   if(app==='website'){
+     await p.waitForURL('**/invoices');
+     await p.waitForLoadState('networkidle');
+     await p.goto(path(app,'/refunds'));
+   }else await expect(p.getByRole('button',{name:'New Direct Refund'})).toHaveCount(0);
+   assert.equal((await db.query('SELECT count(*)::int n FROM "Refund" WHERE id=$1',[id])).rows[0].n,1);
    if(app==='website')await p.locator('[data-id="'+id+'"]').first().click();
    else await p.getByText(/^Refunds \(/).first().click();
    await p.getByRole('button',{name:'Reverse refund'}).first().click();
@@ -29,6 +42,7 @@ async function run(runtime,browser,app) {
    const {rows:[snapshot]}=await db.query(`SELECT reversed_by, (SELECT count(*)::int FROM "Refund" WHERE id=$1) active,
       (SELECT quantity FROM "Inventory" WHERE "productId"=$1) quantity FROM zone_internal.refund_receipts WHERE id=$1`,[id]);
    assert.deepEqual(snapshot,{reversed_by:actor,active:0,quantity:0});
+   await p.waitForLoadState('networkidle');
    console.log(app,'reversal passed');
  }catch(e){console.error((await p.locator('body').innerText()).slice(-800));throw e}
  finally{await context.close()}

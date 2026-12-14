@@ -750,7 +750,7 @@ async function refundCycle() {
         return result;
       }, returns);
       if (returned.status !== 'pass') { blocked('R03', app, 'Next sale', 'Missing return'); continue; }
-      await test('R03', app, 'Reopen checkout for the same buyer and verify the second invoice', async () => {
+      const second = await test('R03', app, 'Reopen checkout for the same buyer and verify the second invoice', async () => {
         assert.equal(await debt(page, app), 25.25, 'Debt report on the original device must include the return');
         const pdf = await page.request.get(origins[app] + '/api/invoices/' + id + '/pdf');
         assert.equal(pdf.status(), 200);
@@ -760,6 +760,23 @@ async function refundCycle() {
         await page.goto(origins[app] + '/ar/invoices/' + id + '/print');
         const live = page.getByText('رصيد العميل الآن', { exact: true }).locator('xpath=following-sibling::*[1]');
         assert.ok(amounts(await live.innerText()).includes(2525));
+        const qr = page.getByAltText('رمز الفاتورة');
+        await expect(qr).toBeVisible();
+        if (process.env.ZONE_QA_QR === '1') {
+          const png = require('pngjs').PNG;
+          const decode = require('jsqr');
+          const pdfImage = execFileSync('pdftoppm',['-singlefile','-png','-r','180','-y','0','-H','450','-'],{input:await pdf.body(),maxBuffer:4000000});
+          for (const bytes of [Buffer.from((await qr.getAttribute('src')).split(',')[1],'base64'),pdfImage]) {
+            const {data,width,height}=png.sync.read(bytes);
+            const decoded=decode(new Uint8ClampedArray(data),width,height);
+            assert.ok(decoded,'Unreadable invoice code');
+            const link=new URL(decoded.data);
+            // Next normalizes loopback IPs in NextRequest URLs to localhost.
+            if (link.hostname==='localhost') link.hostname='127.0.0.1';
+            assert.equal(link.origin,origins[app]);
+            assert.equal(link.pathname.split('/').slice(2).join('/'),'invoices/'+id+'/print');
+          }
+        }
         const submit = await selectSale(page, app);
         if (compact) await page.getByRole('button', { name: /Back/ }).last().click();
         await expect(page.getByRole('spinbutton', { name: /الرصيد السابق|Previous balance/i })).toHaveValue('25.25');
@@ -770,6 +787,25 @@ async function refundCycle() {
         assert.deepEqual(saved, { id: saved.id, previous: 25.25, current: 1025.25 });
         return saved;
       }, page);
+      if (second.status !== 'pass') { blocked('R06',app,'Cancel second invoice','Missing second sale'); continue; }
+      await test('R06',app,'Cancel the second invoice and preserve the independent adjustment',async()=>{
+        const sale=second.actual;
+        if(app==='mobile') await go(page,app,'/invoices?open='+sale.id);
+        else {
+          await go(page,app,'/invoices');
+          await page.locator('div[data-id="'+sale.id+'"]').getByText(customer,{exact:true}).click();
+        }
+        await page.getByRole('button',{name:app==='mobile'?'Edit Invoice':'Edit Order',exact:true}).click();
+        await page.getByRole('button',{name:/Cancel invoice/}).click();
+        await expect(page.getByText(/Only the sale is reversed/)).toBeVisible();
+        await expect(page.getByText(/Invoice debt to reverse/)).toContainText(/1,?000/);
+        await page.getByRole('button',{name:'Confirm cancellation',exact:true}).click();
+        const read=()=>value(`SELECT (SELECT balance::float FROM "Customer" WHERE id='qa-buyer') balance,
+          (SELECT quantity FROM "Inventory" WHERE id='qa-credit-stock') stock,
+          (SELECT count(*)::int FROM "Invoice" WHERE id=$1) active`,[sale.id]);
+        await expect.poll(read).toEqual({balance:25.25,stock:10,active:0});
+        return read();
+      },page);
     }
     // Partially paid sale, two separate returns. Only the sellable unit goes back on the shelf.
     await seed();
@@ -805,7 +841,14 @@ async function refundCycle() {
       const qty = web.getByLabel(/Refund quantity for/);
       await qty.fill('10');
       await expect(qty).toHaveValue('1');
-      await web.getByRole('button', { name: 'Cancel', exact: true }).last().click();
+      const cancel = web.getByRole('button', { name: 'Cancel', exact: true }).last();
+      for (const discard of [false,true]) {
+        let prompt;
+        web.once('dialog',d=>{prompt=d.message();return discard?d.accept():d.dismiss()});
+        await cancel.click();
+        assert.match(prompt,/unsaved changes/i);
+        if (!discard) await expect(qty).toHaveValue('1');
+      }
       assert.equal(await debt(web, 'website'), 400);
       await open.click();
       await expect(qty).toHaveValue('0');

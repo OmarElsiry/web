@@ -1,4 +1,5 @@
 'use client';
+import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
@@ -1154,6 +1155,8 @@ export default function MobileInvoicesAndRefundsPage() {
   const [refundInvoiceId, setRefundInvoiceId] = useState<string | undefined>(undefined);
   const [refundLines, setRefundLines] = useState<RefundDraftLine[]>([]);
   const [refundReason, setRefundReason] = useState('');
+  const confirmDiscard = useUnsavedChanges(refundOpen && Boolean(refundReason || refundLines.some(line =>
+    line.quantity > 0 || line.condition !== 'NEW' || !line.itemId)), locale);
   const [submittingRefund, setSubmittingRefund] = useState(false);
   const [standaloneProductId, setStandaloneProductId] = useState('');
 
@@ -1471,6 +1474,7 @@ export default function MobileInvoicesAndRefundsPage() {
         refundValidation={refundValidation}
         preview={preview}
         onFindInvoice={() => {
+          if (!confirmDiscard()) return;
           setRefundOpen(false);
           setActiveTab('invoices');
           handleSearchChange('');
@@ -1481,7 +1485,7 @@ export default function MobileInvoicesAndRefundsPage() {
         submittingRefund={submittingRefund}
         isAr={isAr}
         locale={locale}
-        onClose={() => { if (!submittingRefund) setRefundOpen(false); }}
+        onClose={() => { if (!submittingRefund && confirmDiscard()) setRefundOpen(false); }}
         onSelectStandalone={setStandaloneProductId}
         onAddStandalone={addStandaloneRefundProduct}
         onUpdateLine={(productId, updater) =>

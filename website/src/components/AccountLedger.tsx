@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import { journal } from '@/app/actions/journal';
 import { runPayment } from '@/app/actions/ledger-payment';
-import { type Ledger, type Entry, allocate, money, parseMoney, cairo } from '@/lib/ledger';
+import { type Ledger, type Entry, money, parseMoney, cairo } from '@/lib/ledger';
 import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 import { useIntent } from '@/lib/use-intent';
 
@@ -40,7 +40,7 @@ export function AccountLedger({kind,id,balance,onChange}:{kind:'customer'|'suppl
   },[kind,id,ar]);
   useEffect(()=>{void reload()},[reload,balance]);
   const entries=account?.rows;
-  const {payments,remaining}=useMemo(()=>allocate(entries||[]),[entries]);
+
   const reversed=new Set(entries?.map(r=>r.undo));
   const [basis,setBasis]=useState(balance);
   const current=mode?basis:account?.balance??balance, input=parseMoney(amount);
@@ -78,7 +78,7 @@ export function AccountLedger({kind,id,balance,onChange}:{kind:'customer'|'suppl
     <div className="flex flex-wrap items-center justify-between gap-2">
       <button className={btn} type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{ar?'كشف الحركات وتوزيع الدفعات':'Ledger & allocations'} {open?'−':'+'}</button>
       {account?.editable&&!mode&&<button data-testid="adjust-balance" className={primary} type="button" onClick={()=>begin('set')}>{ar?'تعديل الرصيد':'Adjust balance'}</button>}
-      {'web'.startsWith('mobile')&&kind==='customer'&&current>0&&account&&!mode&&<button type="button" className={btn} onClick={()=>begin('pay')}>{ar?'تسجيل دفعة':'Record payment'}</button>}
+      {kind==='customer'&&current>0&&account&&!mode&&<button type="button" className={btn} onClick={()=>begin('pay')}>{ar?'تسجيل دفعة':'Record payment'}</button>}
       {!account&&loaded&&<button type="button" className={btn} onClick={()=>void reload()}>{ar?'إعادة المحاولة':'Retry'}</button>}
     </div>
     {mode&&<fieldset disabled={busy} className="min-w-0 space-y-3 rounded-xl bg-neutral-100 p-3 dark:bg-neutral-800">
@@ -116,8 +116,8 @@ export function AccountLedger({kind,id,balance,onChange}:{kind:'customer'|'suppl
         {r.total!=null&&<div>{ar?'الإجمالي':'Total'} {money(r.total)} {r.paid!=null&&<>{ar?'المدفوع':'Paid'} {money(r.paid)}</>}</div>}
         {r.note&&<p>{r.note==='legacy'?(ar?'مرتجع قديم، راجع أثره يدويًا':'Legacy refund, verify allocation'):r.note}</p>}
         {r.doc!==r.id&&<p className="break-all">{ar?'الأصل':'Source'} #{r.doc}</p>}
-        {r.label==='SALE'&&<p>{ar?'المتبقي المقدّر':'Estimated outstanding'} {money(remaining.get(r.id)||0)}</p>}
-        {payments.get(r.id)?.map(a=><div className="break-all text-xs" key={a.id}>{a.id==='opening'?(ar?'رصيد افتتاحي':'Opening balance'):a.id==='unassigned'?(ar?'غير موزع':'Unassigned'):'#'+a.id} · {money(a.amount)}</div>)}
+        {(r.label==='SALE'||r.label==='SUPPLIER_SUPPLY')&&<p>{ar?'المتبقي المقدّر':'Estimated outstanding'} {money(r.outstanding||0)}</p>}
+        {r.allocation?.map(a=><div className="break-all text-xs" key={a.id}>{a.id==='opening'?(ar?'رصيد افتتاحي':'Opening balance'):a.id==='unassigned'?(ar?'غير موزع':'Unassigned'):'#'+a.id} · {money(a.amount)}</div>)}
         {account.editable&&r.label.endsWith('_ADJUSTMENT')&&!r.undo&&(reversed.has(r.id)?<small>{ar?'تم العكس':'Reversed'}</small>:<button type="button" disabled={busy||!!mode} className={btn} onClick={e=>{begin('undo',r);e.currentTarget.closest('section')?.scrollIntoView()}}>{ar?'عكس التسوية':'Reverse adjustment'}</button>)}
       </article>)}
       <p>{ar?'رصيد بداية السجل المتاح':'Opening balance'} <bdi>{money(account.rows[0]?.before??current)}</bdi></p>

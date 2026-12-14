@@ -1,4 +1,5 @@
 'use client';
+import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Truck, Plus, Loader2, X, Check, AlertCircle } from 'lucide-react';
@@ -55,6 +56,7 @@ export default function IncomingStockPage() {
         notes: ''
     });
 
+    const confirmDiscard = useUnsavedChanges(isModalOpen && Boolean(formData.productId || formData.notes || formData.quantity !== 1), locale);
     const refreshData = useCallback(async () => {
         setLoading(true);
         try {
@@ -127,10 +129,11 @@ export default function IncomingStockPage() {
         }
     }, [optionsLoaded]);
     const handleCloseModal = useCallback(() => {
-        if (submitting) return;
+        if (submitting || !confirmDiscard()) return;
+        setFormData({productId:'',quantity:1,notes:''});
         setFormError(null);
         setIsModalOpen(false);
-    }, [submitting]);
+    }, [submitting, confirmDiscard]);
     
     const handleProductIdChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
         setFormData(prev => ({ ...prev, productId: e.target.value }));

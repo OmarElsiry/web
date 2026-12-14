@@ -1,4 +1,5 @@
 'use client';
+import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 
 import { useState, useRef, useCallback, useMemo, memo } from 'react';
 import { X, AlertCircle, Loader2, RefreshCcw, ShieldAlert, Check } from 'lucide-react';
@@ -57,8 +58,11 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
             }))
     );
 
-    const requestRef = useRef<{ draft: string; id: string } | null>(null);
     const [reason, setReason] = useState('');
+    const confirmDiscard = useUnsavedChanges(Boolean(reason || refundItems.some(item =>
+        item.refundQuantity > 0 || item.condition !== 'NEW')), isAr ? 'ar' : 'en');
+    const close = () => { if (confirmDiscard()) onClose(); };
+    const requestRef = useRef<{ draft: string; id: string } | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -161,7 +165,7 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
                             <p className="text-xs text-muted-foreground font-mono mt-0.5">{label('فاتورة', 'Invoice')} #{invoice.id.slice(0, 8).toUpperCase()}</p>
                         </div>
                     </div>
-                    <button aria-label={label('إغلاق المرتجع', 'Close refund')} disabled={loading} onClick={onClose} className="p-1.5 hover:bg-secondary rounded-full transition-colors">
+                    <button aria-label={label('إغلاق المرتجع', 'Close refund')} disabled={loading} onClick={close} className="p-1.5 hover:bg-secondary rounded-full transition-colors">
                         <X size={18} />
                     </button>
                 </div>
@@ -275,7 +279,7 @@ export default memo(function RefundModal({ invoice, onClose, onSuccess }: Refund
 
                 <div className="p-4 border-t border-border bg-secondary/5 flex gap-2.5">
                     <button
-                        disabled={loading} onClick={onClose}
+                        disabled={loading} onClick={close}
                         className="flex-1 py-2.5 text-xs border border-border rounded-xl font-semibold hover:bg-secondary transition-colors"
                     >
                         {label('إلغاء', 'Cancel')}

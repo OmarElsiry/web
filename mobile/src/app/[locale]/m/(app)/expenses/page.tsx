@@ -1,4 +1,5 @@
 'use client';
+import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 
 import { useIntent } from '@/lib/use-intent';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -501,6 +502,8 @@ export default function MobileExpensesPage() {
   const [expenseDate, setExpenseDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [staffId, setStaffId] = useState('');
   const [saving, setSaving] = useState(false);
+  const confirmDiscard = useUnsavedChanges(sheetOpen && Boolean(description || amount || staffId || category !== 'OPERATING'
+    || expenseDate !== new Date().toISOString().split('T')[0]), locale);
   const [confirmDelete, setConfirmDelete] = useState<ExpenseRow | null>(null);
 
   const refreshData = useCallback(async () => {
@@ -700,7 +703,7 @@ export default function MobileExpensesPage() {
         staff={staff}
         saving={saving}
         isAr={isAr}
-        onClose={() => setSheetOpen(false)}
+        onClose={() => { if (!saving && confirmDiscard()) setSheetOpen(false); }}
         onDescriptionChange={setDescription}
         onAmountChange={setAmount}
         onDateChange={setExpenseDate}

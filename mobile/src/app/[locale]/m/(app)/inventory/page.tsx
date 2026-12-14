@@ -1,4 +1,5 @@
 'use client';
+import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 
 import { Link } from '@/i18n/routing';
 import { BulkPriceForm } from '@/components/BulkPriceForm';
@@ -2118,6 +2119,7 @@ export default function MobileInventoryHubPage() {
     }
   };
 
+  const confirmIncomingDiscard = useUnsavedChanges(incomingSheetOpen && Boolean(incProductId || incNotes || incQuantity !== '1'), locale);
   const openIncomingSheet = () => {
     setIncProductId('');
     setIncQuantity('1');
@@ -2368,7 +2370,7 @@ export default function MobileInventoryHubPage() {
         incNotes={incNotes}
         savingIncoming={savingIncoming}
         isAr={isAr}
-        onClose={() => { if (!savingIncoming) setIncomingSheetOpen(false); }}
+        onClose={() => { if (!savingIncoming && confirmIncomingDiscard()) setIncomingSheetOpen(false); }}
         onProductChange={setIncProductId}
         onQuantityChange={setIncQuantity}
         onNotesChange={setIncNotes}

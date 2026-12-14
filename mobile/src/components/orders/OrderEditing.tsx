@@ -1,4 +1,5 @@
 'use client';
+import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FilePenLine, Loader2, Plus, Trash2, X } from 'lucide-react';
@@ -422,6 +423,12 @@ function OrderForm({ kind, original, options, locale, working, errorText, discar
   })));
   const [paid, setPaid] = useState(String(original.amountPaid));
   const [manualTotal, setManualTotal] = useState(String(original.totalAmount));
+  useUnsavedChanges(paid !== String(original.amountPaid) || manualTotal !== String(original.totalAmount)
+    || lines.length !== original.items.length || lines.some((line,i) => {
+      const item = original.items[i];
+      return !item || line.productId !== item.productId || line.quantity !== String(item.quantity)
+        || line.unitPrice !== String(item.unitPrice ?? '');
+    }), locale);
   const allPriced = lines.length > 0 && lines.every((line) => line.unitPrice.trim() !== '');
   const calculatedTotal = roundCurrency(lines.reduce((sum, line) => sum + roundCurrency(Number(line.quantity) * Number(line.unitPrice)), 0));
   const total = isSale || allPriced ? calculatedTotal : Number(manualTotal);

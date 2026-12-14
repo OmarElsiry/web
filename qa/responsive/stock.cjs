@@ -30,6 +30,7 @@ async function check(runtime, browser, app) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const go = async (screen, locale = 'en') => {
+    if (page.url() !== 'about:blank') await page.waitForLoadState('networkidle');
     const response = await page.goto(path(app, screen, locale));
     assert.equal(response.status(), 200);
   };
@@ -38,6 +39,7 @@ async function check(runtime, browser, app) {
     const incoming = mobile ? '/inventory?tab=movements&sub=incoming' : '/incoming';
     await go(incoming, 'ar');
     const guide = page.getByRole('link', { name: 'فتح توريدات الموردين' });
+    await page.waitForLoadState('networkidle');
     await guide.click();
     await expect(page).toHaveURL(path(app, '/suppliers/incoming', 'ar'));
 
@@ -47,6 +49,11 @@ async function check(runtime, browser, app) {
     await expect(form).toContainText('Supplier balances stay unchanged');
     await form.locator('select').selectOption(key);
     await form.locator('input[type=number]').fill('6');
+    let prompt;
+    page.once('dialog', d => {prompt=d.message(); return d.dismiss()});
+    await form.getByRole('button',{name:mobile?'Close':'Discard',exact:true}).click();
+    assert.match(prompt,/unsaved changes/i);
+    await expect(form.locator('input[type=number]')).toHaveValue('6');
     await button(mobile ? 'Add to Inventory' : 'Confirm Receipt').click();
     await expect(form).toBeHidden();
     const movement = await db.query(`SELECT t."supplierId", i.quantity FROM "Transaction" t
@@ -54,7 +61,7 @@ async function check(runtime, browser, app) {
     assert.deepEqual(movement.rows, [{ supplierId: null, quantity: 6 }]);
 
     await go(mobile ? '/inventory' : '/products');
-    await page.getByPlaceholder(mobile ? 'Search by name, SKU, or category...' : 'Search products...').fill(name);
+    await page.getByPlaceholder(mobile ? 'Search by name, SKU, or category...' : 'Search products...').filter({ visible: true }).fill(name);
     const item = page.getByText(name, { exact: true });
     await expect(item).toBeVisible();
     const low = page.getByRole('button', { name: /^Low stock \(/ });
@@ -96,6 +103,7 @@ async function check(runtime, browser, app) {
       await search.fill(query);
       await expect(match).toBeVisible();
     }
+    await page.waitForLoadState('networkidle');
     assert.deepEqual(errors, []);
     console.log(app, 'stock guidance, direct receipt, threshold, bulk price preview/save, phone search passed');
   } catch (error) {

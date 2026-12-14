@@ -1,4 +1,5 @@
 'use client';
+import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 
 import { useIntent } from '@/lib/use-intent';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -49,6 +50,8 @@ export default function ExpensesPage() {
         date: new Date().toISOString().split('T')[0]
     });
 
+    useUnsavedChanges(Boolean(formData.description || formData.amount || formData.userId || formData.category
+        || formData.date !== new Date().toISOString().split('T')[0]), locale);
     // Filtering
     const [dateRange, setDateRange] = useState({ start: '', end: '' });
     const [categoryFilter, setCategoryFilter] = useState('ALL');

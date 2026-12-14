@@ -21,3 +21,15 @@ test('Arabic amounts and zero are accepted, ambiguous and out-of-range inputs re
   assert.equal(parseMoney('٠'),0);
   for(const invalid of ['-1','1,000','10.987','2e3','', '1000000000001']) assert.ok(Number.isNaN(parseMoney(invalid)));
 });
+
+test('linked credit in excess of open invoice clears oldest remaining debt',()=>{
+  const {remaining}=allocate([row('a','SALE',0,500),row('b','SALE',500,300),
+    row('pay','CUSTOMER_PAYMENT',800,-600),row('r','REFUND',200,-200,'a')]);
+  assert.equal(remaining.get('b'),0);
+});
+test('supplier return matches receipt reference even when the log ID differs',()=>{
+  const {remaining}=allocate([row('a','SUPPLIER_SUPPLY',0,500,'first'),
+    row('b','SUPPLIER_SUPPLY',500,300,'second'),row('r','SUPPLIER_RETURN',800,-200,'second')]);
+  assert.equal(remaining.get('first'),500);
+  assert.equal(remaining.get('second'),100);
+});

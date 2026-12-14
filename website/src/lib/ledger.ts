@@ -1,6 +1,6 @@
 export type Entry = {
   id:string; at:string; actor:string; label:string; doc:string; note?:string; origin?:string;
-  delta:number; before:number; after:number; undo?:string; total?:number; paid?:number;
+  delta:number; before:number; after:number; allocation?:{id:string;amount:number}[]; outstanding?:number; undo?:string; total?:number; paid?:number;
 };
 export type Ledger={balance:number; editable:boolean; name:string; rows:Entry[]};
 export type Change = {seq:number;actor:string;username:string;entity:string;ref:string;origin:string;note:string;recorded:string;kind:string;before_row:Record<string,unknown>|null;after_row:Record<string,unknown>|null;undo_of:number|null};
@@ -30,14 +30,19 @@ export function allocate(rows:Entry[]) {
   else credit=-opening;
   for (const r of rows) {
     const delta=cents(r.delta);
-    if(delta>0) { add(r.id,delta);continue; }
+    if(delta>0) { add(r.label==='SUPPLIER_SUPPLY'?r.doc:r.id,delta);continue; }
     if(!delta) continue;
     let rest=-delta;
     const parts=[];
     const targeted=r.label==='REFUND'||r.label==='SUPPLIER_RETURN';
-    for (const debt of debts){
+    // Apply a linked credit to its own document first. If it already
+    // settled, the excess still reduces the account's oldest open debt.
+    const ordered = targeted
+      ? [...debts.filter(d=>d.id===r.doc), ...debts.filter(d=>d.id!==r.doc)]
+      : debts;
+    for (const debt of ordered){
       if (!rest) break;
-      if(!debt.left || (targeted && debt.id!==r.doc)) continue;
+      if(!debt.left) continue;
       const portion=Math.min(rest,debt.left);
       debt.left-=portion;
       rest-=portion;
