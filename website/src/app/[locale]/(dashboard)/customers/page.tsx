@@ -252,10 +252,12 @@ export default function CustomersPage() {
             handleCloseDelete();
             void loadCustomers(true);
         } else {
-            setDeleteError(result.error || t('errors.deleteFailed'));
+            setDeleteError(result.error === 'active_invoice_draft'
+                ? (isRtl ? 'احفظ مسودة تعديل الفاتورة أو ألغِها قبل حذف العميل.' : 'Save or discard the invoice edit draft before deleting this customer.')
+                : result.error || t('errors.deleteFailed'));
         }
         setDeleting(false);
-    }, [deleteTarget, loadCustomers, handleCloseDelete, t]);
+    }, [deleteTarget, loadCustomers, handleCloseDelete, t, isRtl]);
 
     const handleOpenPayment = useCallback((e: React.MouseEvent, customer: Customer) => {
         e.stopPropagation();

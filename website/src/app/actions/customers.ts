@@ -250,6 +250,9 @@ export async function deleteCustomer(id: string) {
         revalidatePath('/dashboard');
         return { success: true };
     } catch (err: any) {
+        if (err?.message?.includes('active_invoice_draft') || err?.meta?.constraint === 'active_invoice_draft') {
+            return { success: false, error: 'active_invoice_draft' };
+        }
         console.error('Failed to delete customer:', err);
         return { success: false, error: 'Failed to delete customer. Please try again.' };
     }

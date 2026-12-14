@@ -37,6 +37,21 @@ async function check(){
   assert.equal((await query('SELECT count(*)::int n FROM "Invoice" WHERE "customerId"=$1')).n,1);
   const {ledger}=await query("SELECT public.zone_operations($1,'customer',$1,'{}') ledger");
   assert.equal(ledger.rows.length,3);
+  // Distinct concurrent sales must serialize on the buyer even if the server
+  // clock hasn't advanced since the last payment.
+  await query(`UPDATE "AuditLog" SET timestamp='2099-01-01'
+    WHERE action='CUSTOMER_PAYMENT' AND public.read_order_audit_metadata(reason)->>'customerId'=$1`);
+  const sales = await Promise.all(Array.from({length:8}, () =>
+    query('SELECT public.create_sale_order($1,$2) result', [id, {
+      requestId:randomUUID(),customerId:id,method:'CREDIT',amountPaid:0,
+      items:[{productId:id,quantity:1,unitPrice:10}]
+    }])));
+  for (const {result} of sales) assert.ok(result.id,JSON.stringify(result));
+  const stamps = await query(`SELECT array_agg((extract(epoch FROM (date-timestamp '2099-01-01'))*1000)::int
+    ORDER BY date) offsets FROM "Invoice" WHERE "customerId"=$1 AND date>=timestamp '2099-01-01'`);
+  assert.deepEqual(stamps.offsets,[1,2,3,4,5,6,7,8]);
+  assert.equal(await balance(),660);
+  console.log('Eight concurrent checkouts followed the payment in millisecond order.');
   console.log('12 copies each, 3 entries, 1 invoice, stock 8, balance 580. Changed request rejected.');
 }
 check().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>pool.end());

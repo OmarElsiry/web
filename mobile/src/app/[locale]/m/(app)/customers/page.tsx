@@ -1015,7 +1015,9 @@ export default function MobileCustomersPage() {
     const res = await deleteCustomer(confirmDeleteCustomer.id);
     setConfirmDeleteCustomer(null);
     if (!res.success) {
-      showToast(res.error || (isAr ? 'تعذر حذف العميل.' : 'Cannot delete customer.'), 'error');
+      showToast(res.error === 'active_invoice_draft'
+                ? (isAr ? 'احفظ مسودة تعديل الفاتورة أو ألغِها قبل حذف العميل.' : 'Save or discard the invoice edit draft before deleting this customer.')
+                : res.error || (isAr ? 'تعذر حذف العميل.' : 'Cannot delete customer.'), 'error');
       return;
     }
     invalidateCustomerCache();
