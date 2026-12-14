@@ -1,11 +1,10 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Truck, Plus, Loader2, X, Check, AlertCircle } from 'lucide-react';
 import { getIncomingTransactions, getIncomingWarehouse, createIncomingStock } from '@/app/actions/incoming';
 import { getProducts } from '@/app/actions/sales';
 import { useTranslations, useLocale } from 'next-intl';
-import clsx from 'clsx';
 import { Link } from '@/i18n/routing';
 import { sliceVisibleItems } from '@/lib/mobile-erp';
 
@@ -38,6 +37,7 @@ export default function IncomingStockPage() {
     const locale = useLocale();
     const isRtl = locale === 'ar';
     
+    const requestId = useRef<string | null>(null);
     const [items, setItems] = useState<IncomingItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -91,17 +91,19 @@ export default function IncomingStockPage() {
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        if (!formData.productId || formData.quantity <= 0) return;
+        if (submitting || !formData.productId || !Number.isInteger(formData.quantity) || formData.quantity <= 0) return;
 
         setSubmitting(true);
         setFormError(null);
         try {
-            await createIncomingStock(formData);
+            requestId.current ??= crypto.randomUUID();
+            await createIncomingStock({ ...formData, requestId: requestId.current });
+            requestId.current = null;
             await refreshData();
             setIsModalOpen(false);
             setFormData({ productId: '', quantity: 1, notes: '' });
         } catch (error) {
-            console.error("Failed to add purchase:", error);
+            console.error("Failed to record incoming stock:", error);
             setFormError(t('alerts.failed'));
         } finally {
             setSubmitting(false);
@@ -125,16 +127,17 @@ export default function IncomingStockPage() {
         }
     }, [optionsLoaded]);
     const handleCloseModal = useCallback(() => {
+        if (submitting) return;
         setFormError(null);
         setIsModalOpen(false);
-    }, []);
+    }, [submitting]);
     
     const handleProductIdChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
         setFormData(prev => ({ ...prev, productId: e.target.value }));
     }, []);
     
     const handleQuantityChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-        setFormData(prev => ({ ...prev, quantity: parseInt(e.target.value) || 0 }));
+        setFormData(prev => ({ ...prev, quantity: Number(e.target.value) }));
     }, []);
     
     const handleNotesChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -144,9 +147,9 @@ export default function IncomingStockPage() {
     return (
         <div className="space-y-4" dir={isRtl ? 'rtl' : 'ltr'}>
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className={clsx("text-[clamp(1.125rem,1.2vw+0.45rem,1.5rem)] font-black tracking-tight uppercase leading-tight", isRtl ? "text-right" : "text-left")}>{t('title')}</h2>
+                <h2 className="text-[clamp(1.125rem,1.2vw+0.45rem,1.5rem)] font-black tracking-tight uppercase leading-tight text-start">{t('title')}</h2>
                 <div className="flex flex-wrap gap-2">
-                <Link href="/suppliers" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-bold hover:bg-secondary">
+                <Link href="/suppliers/incoming" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-bold hover:bg-secondary">
                     <Truck size={15} />
                     {isRtl ? 'استلام من مورد' : 'Receive from a supplier'}
                 </Link>
@@ -155,17 +158,18 @@ export default function IncomingStockPage() {
                     className="flex items-center gap-1.5 px-3.5 py-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg transition-colors shadow-xs font-bold text-xs whitespace-nowrap shrink-0"
                 >
                     <Plus size={15} />
-                    {t('newOrder')}
+                    {isRtl ? 'وارد مباشر' : 'Direct stock in'}
                 </button>
                 </div>
             </div>
 
+            <ReceiptGuide isAr={isRtl} />
             <div className="flex flex-wrap gap-3">
                 <div className="bg-card px-4 py-3 rounded-xl border border-border shadow-xs group hover:border-primary/50 transition-colors inline-flex items-center gap-3 min-w-[200px]">
                     <div className="p-2 bg-blue-100 text-blue-700 rounded-lg dark:bg-blue-900/30 dark:text-blue-300 shrink-0">
                         <Truck size={18} />
                     </div>
-                    <div className={isRtl ? "text-right" : "text-left"}>
+                    <div className="text-start">
                         <div className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">{t('metrics.totalShipments')}</div>
                         <div className="text-lg font-black">{t('metrics.records', { count: items.length.toLocaleString(locale) })}</div>
                     </div>
@@ -177,12 +181,12 @@ export default function IncomingStockPage() {
                     <table className="w-full text-sm">
                         <thead className="bg-secondary/30 text-muted-foreground border-b border-border">
                             <tr>
-                                <th className={clsx("px-4 py-2.5 font-black text-[10px] uppercase tracking-wider whitespace-nowrap", isRtl ? "text-right" : "text-left")}>{t('table.product')}</th>
+                                <th className="px-4 py-2.5 font-black text-[10px] uppercase tracking-wider whitespace-nowrap text-start">{t('table.product')}</th>
                                 <th className="px-4 py-2.5 font-black text-[10px] uppercase tracking-wider text-center whitespace-nowrap">{t('table.quantity')}</th>
-                                <th className={clsx("px-4 py-2.5 font-black text-[10px] uppercase tracking-wider whitespace-nowrap", isRtl ? "text-right" : "text-left")}>{t('table.supplier')}</th>
-                                <th className={clsx("px-4 py-2.5 font-black text-[10px] uppercase tracking-wider whitespace-nowrap", isRtl ? "text-left" : "text-right")}>{t('table.totalCost')}</th>
-                                <th className={clsx("px-4 py-2.5 font-black text-[10px] uppercase tracking-wider whitespace-nowrap", isRtl ? "text-right" : "text-left")}>{t('table.date')}</th>
-                                <th className={clsx("px-4 py-2.5 font-black text-[10px] uppercase tracking-wider whitespace-nowrap", isRtl ? "text-left" : "text-right")}>{t('table.status')}</th>
+                                <th className="px-4 py-2.5 font-black text-[10px] uppercase tracking-wider whitespace-nowrap text-start">{isRtl ? 'المورد أو الملاحظات' : 'Supplier or notes'}</th>
+                                <th className="px-4 py-2.5 font-black text-[10px] uppercase tracking-wider whitespace-nowrap text-end">{t('table.totalCost')}</th>
+                                <th className="px-4 py-2.5 font-black text-[10px] uppercase tracking-wider whitespace-nowrap text-start">{t('table.date')}</th>
+                                <th className="px-4 py-2.5 font-black text-[10px] uppercase tracking-wider whitespace-nowrap text-end">{t('table.status')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-border">
@@ -208,12 +212,12 @@ export default function IncomingStockPage() {
                             ) : (
                                 visibleSlice.items.map(item => (
                                     <tr key={item.id} className="cv-row hover:bg-muted/50 transition-colors group">
-                                        <td className={clsx("px-4 py-2.5 font-bold text-foreground text-xs sm:text-sm", isRtl ? "text-right" : "text-left")}>{item.productName}</td>
+                                        <td className="px-4 py-2.5 font-bold text-foreground text-xs sm:text-sm text-start">{item.productName}</td>
                                         <td className="px-4 py-2.5 font-black text-center tabular-nums text-xs sm:text-sm">{item.quantity.toLocaleString(locale)}</td>
-                                        <td className={clsx("px-4 py-2.5 text-muted-foreground truncate max-w-[180px] font-medium text-xs", isRtl ? "text-right" : "text-left")}>{item.supplier}</td>
-                                        <td className={clsx("px-4 py-2.5 font-black text-primary tabular-nums text-xs sm:text-sm whitespace-nowrap", isRtl ? "text-left" : "text-right")}>{ts('currency')} {item.costPrice.toLocaleString(locale)}</td>
-                                        <td className={clsx("px-4 py-2.5 text-muted-foreground font-medium text-xs whitespace-nowrap", isRtl ? "text-right" : "text-left")}>{item.date ? new Date(item.date).toLocaleDateString(locale) : '-'}</td>
-                                        <td className={clsx("px-4 py-2.5 whitespace-nowrap", isRtl ? "text-left" : "text-right")}>
+                                        <td className="px-4 py-2.5 text-muted-foreground truncate max-w-[180px] font-medium text-xs text-start">{item.supplier}</td>
+                                        <td className="px-4 py-2.5 font-black text-primary tabular-nums text-xs sm:text-sm whitespace-nowrap text-end">{ts('currency')} {item.costPrice.toLocaleString(locale)}</td>
+                                        <td className="px-4 py-2.5 text-muted-foreground font-medium text-xs whitespace-nowrap text-start">{item.date ? new Date(item.date).toLocaleDateString(locale) : '-'}</td>
+                                        <td className="px-4 py-2.5 whitespace-nowrap text-end">
                                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300 border border-green-200 dark:border-green-800">
                                                 <Check size={10} />
                                                 {t(`table.statuses.${item.status}`)}
@@ -241,18 +245,19 @@ export default function IncomingStockPage() {
             {/* Modal Overlay */}
             {isModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-                    <div className="bg-card w-full max-w-md rounded-2xl border border-border shadow-md overflow-hidden zone-sheet-in">
+                    <div className="bg-card w-full max-w-md rounded-2xl border border-border shadow-md max-h-[92dvh] overflow-y-auto zone-sheet-in">
                         <div className="p-4 border-b border-border flex items-center justify-between bg-secondary/20">
                             <h3 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
                                 <Truck className="text-primary" size={20} />
-                                {t('modal.title')}
+                                {isRtl ? 'وارد مباشر للمخزون' : 'Direct stock in'}
                             </h3>
                             <button onClick={handleCloseModal} className="p-1.5 hover:bg-secondary rounded-full transition-colors">
                                 <X size={18} />
                             </button>
                         </div>
 
-                        <form onSubmit={handleSubmit} className={clsx("p-4 space-y-3", isRtl ? "text-right" : "text-left")}>
+                        <form onSubmit={handleSubmit} className="p-4 space-y-3 text-start">
+                            <ReceiptGuide isAr={isRtl} />
                             {formError && (
                                 <div role="alert" className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-bold flex items-center gap-2">
                                     <AlertCircle size={15} className="shrink-0" />
@@ -293,10 +298,11 @@ export default function IncomingStockPage() {
                             </div>
 
                             <div className="space-y-1">
-                                <label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">{t('modal.notes')}</label>
+                                <label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">{isRtl ? 'ملاحظات' : 'Notes'}</label>
                                 <textarea
                                     className="w-full p-3 rounded-xl border border-border bg-background focus:ring-2 focus:ring-primary/10 focus:border-primary outline-none transition-colors resize-none h-20 font-medium text-sm"
-                                    placeholder={t('modal.notesPlaceholder')}
+                                    maxLength={500}
+                                    placeholder={isRtl ? 'سبب الإضافة أو رقم المرجع' : 'Reason or reference'}
                                     value={formData.notes}
                                     onChange={handleNotesChange}
                                 />
@@ -323,6 +329,18 @@ export default function IncomingStockPage() {
                     </div>
                 </div>
             )}
+        </div>
+    );
+}
+
+function ReceiptGuide({ isAr }: { isAr: boolean }) {
+    return (
+        <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm leading-relaxed">
+            <p>{isAr ? 'الوارد المباشر يزيد كمية المخزون فقط ولا يغيّر حساب المورد.' : 'Direct stock in increases stock only. Supplier balances stay unchanged.'}</p>
+            <p>{isAr ? 'لو البضاعة من مورد، سجّلها مرة واحدة في التوريدات مع التكلفة والمدفوع.' : 'For a purchase, record the items, cost and payment once under supplier receipts.'}</p>
+            <Link href="/suppliers/incoming" className="font-bold text-primary underline underline-offset-4">
+                {isAr ? 'فتح توريدات الموردين' : 'Open supplier receipts'}
+            </Link>
         </div>
     );
 }

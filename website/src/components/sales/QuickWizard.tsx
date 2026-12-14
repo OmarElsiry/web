@@ -4,9 +4,12 @@ import { useState, useEffect, useMemo, useDeferredValue, useCallback } from 'rea
 import { useLocale, useTranslations } from 'next-intl';
 import { salePayment, useInvoiceBalance } from '@/lib/use-invoice-balance';
 import { roundMoney } from '@/lib/mobile-erp';
+import { normalizeSearch } from '@/lib/customer-search';
+import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
+import { BalanceAdjustment, CashTender, CheckoutStatus, FavoriteButton, useFavorites, useSaleCheckout } from '@/components/sales/CheckoutTools';
 import WalkInPaymentDialog from './WalkInPaymentDialog';
 import { useRouter } from '@/i18n/routing';
-import { getProducts, processSale } from '@/app/actions/sales';
+import { getProducts } from '@/app/actions/sales';
 import { searchCustomers } from '@/app/actions/customers';
 import { getCurrentUser } from '@/app/actions/permissions';
 import { sliceVisibleItems } from '@/lib/mobile-erp';
@@ -78,6 +81,7 @@ const PAYMENT_OPTIONS = [
 
 export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizardProps) {
     const locale = useLocale();
+    const localize = (ar: string, en: string) => locale.startsWith('ar') ? ar : en;
     const t = useTranslations('QuickSale');
     const currency = useTranslations('Sales')('currency');
     const router = useRouter();
@@ -108,7 +112,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
     const [confirmWalkIn, setConfirmWalkIn] = useState(false);
 
     // Step 4: Submission & Complete
-    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [onlyFavorites, setOnlyFavorites] = useState(false);
     const [completedInvoice, setCompletedInvoice] = useState<any | null>(null);
     const [currentUser, setCurrentUser] = useState<any | null>(null);
 
@@ -128,24 +132,25 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
         if (!customerQuery || customerQuery.trim().length < 2) {
             return;
         }
+        let active = true;
         const timer = setTimeout(async () => {
             setIsSearchingCustomer(true);
             try {
                 const results = await searchCustomers(customerQuery);
-                setCustomerResults(results as any[]);
+                if (active) setCustomerResults(results);
             } catch (err) {
                 console.error(err);
             } finally {
-                setIsSearchingCustomer(false);
+                if (active) setIsSearchingCustomer(false);
             }
         }, 300);
-        return () => clearTimeout(timer);
+        return () => { active = false; clearTimeout(timer); };
     }, [customerQuery]);
 
     const handleCustomerQueryChange = useCallback((val: string) => {
         setCustomerQuery(val);
+        setCustomerResults([]);
         if (!val || val.trim().length < 2) {
-            setCustomerResults([]);
             setIsSearchingCustomer(false);
         }
     }, []);
@@ -230,7 +235,13 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
 
     const walkIn = !selectedCustomer;
     const { checkoutMethod, checkoutPaid } = salePayment(walkIn, paymentMethod, amountPaid, totalAmount);
-    const balance = useInvoiceBalance(selectedCustomer?.balance ?? 0, totalAmount, checkoutPaid);
+    const balance = useInvoiceBalance(selectedCustomer?.balance ?? 0, totalAmount, checkoutPaid, isRtl);
+    const checkout = useSaleCheckout(locale, checkoutMethod, checkoutPaid, balance);
+    const isSubmitting = checkout.locked;
+    const favorites = useFavorites(currentUser?.id);
+    const dirty = !!(cart.length || selectedCustomer || checkout.tender || amountPaid);
+    const confirmDiscard = useUnsavedChanges(dirty, locale, !!completedInvoice);
+    const nextDisabled = (step === 2 && cart.length === 0) || (step === 3 && checkout.invalid);
 
     const handleNextStep = useCallback(() => {
         if (step === 2 && cart.length === 0) return;
@@ -242,54 +253,40 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
     }, []);
 
     const handleSubmitSale = async (paymentConfirmed = false) => {
-        if (cart.length === 0 || isSubmitting || completedInvoice) return;
+        if (cart.length === 0 || checkout.saving || checkout.invalid || completedInvoice) return;
         if (walkIn && !paymentConfirmed) {
             setConfirmWalkIn(true);
             return;
         }
         setConfirmWalkIn(false);
-        setIsSubmitting(true);
         setError(null);
-
-        try {
-            const itemsToProcess = cart.map(item => ({
+        const invoice = await checkout.submit({
+            sellerId: currentUser?.id,
+            items: cart.map(item => ({
                 productId: item.product.id,
                 quantity: item.quantity,
-                unitPrice: item.price
-            }));
-
-            const buyerInfo = selectedCustomer ? {
+                unitPrice: item.price,
+            })),
+            method: checkoutMethod,
+            buyer: selectedCustomer ? {
                 customerName: selectedCustomer.name,
                 customerPhone: selectedCustomer.phone || undefined,
-                customerAddress: selectedCustomer.address || undefined
-            } : undefined;
+                customerAddress: selectedCustomer.address || undefined,
+            } : undefined,
+            amountPaid: checkoutPaid,
+            customerId: selectedCustomer?.id,
+            balanceCorrection: balance.correction,
+            balanceReason: balance.balanceReason,
+        });
 
-            const result = await processSale(
-                itemsToProcess,
-                checkoutMethod,
-                buyerInfo,
-                currentUser?.id,
-                undefined,
-                checkoutPaid,
-                selectedCustomer?.id,
-                balance.correction,
-            );
-
-            if (result.success && result.invoice) {
-                setCompletedInvoice(result.invoice);
-                if (onSaleComplete) onSaleComplete(result.invoice);
-            } else {
-                setError(result.error || t('checkoutError'));
-            }
-        } catch (err: any) {
-            console.error(err);
-            setError(err.message || t('connectionError'));
-        } finally {
-            setIsSubmitting(false);
+        if (invoice) {
+            setCompletedInvoice(invoice);
+            onSaleComplete?.(invoice);
         }
     };
 
     const handleResetSale = () => {
+        checkout.reset();
         setStep(1);
         setCustomerQuery('');
         balance.reset();
@@ -302,13 +299,10 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
     };
 
     const filteredProducts = useMemo(() => {
-        const q = deferredProductQuery.trim().toLowerCase();
-        return products.filter(p => p.stock > 0 && (
-            !q || 
-            p.name.toLowerCase().includes(q) || 
-            (p.sku && p.sku.toLowerCase().includes(q))
-        ));
-    }, [products, deferredProductQuery]);
+        const q = normalizeSearch(deferredProductQuery);
+        return products.filter(p => p.stock > 0 && (!onlyFavorites || favorites.ids.has(p.id)) &&
+            (!q || normalizeSearch(p.name).includes(q) || normalizeSearch(p.sku ?? '').includes(q)));
+    }, [products, deferredProductQuery, onlyFavorites, favorites.ids]);
 
     const { items: visibleProducts, remainingCount: remainingProducts } = useMemo(
         () => sliceVisibleItems(filteredProducts, visibleCount),
@@ -316,7 +310,15 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
     );
 
     return (
-        <div className="max-w-2xl mx-auto p-2.5 sm:p-4 space-y-3 pb-28 [@media(max-height:480px)]:pb-0 text-foreground" dir={isRtl ? 'rtl' : 'ltr'}>
+        <>
+        {checkout.locked && (
+            <div className="fixed inset-0 z-[210] grid place-items-center bg-black/50 p-4 print:hidden">
+                <div className="max-w-sm rounded-xl bg-card p-4 text-foreground">
+                    <CheckoutStatus checkout={checkout} onRetry={() => void handleSubmitSale(true)} />
+                </div>
+            </div>
+        )}
+        <div inert={checkout.locked} className="max-w-2xl mx-auto p-2.5 sm:p-4 space-y-3 pb-28 [@media(max-height:480px)]:pb-0 text-foreground" dir={localize('rtl', 'ltr')}>
             
             {/* Top Bar with Mode Switch */}
             <div className="flex flex-wrap items-center justify-between gap-2 bg-card p-3 sm:p-4 rounded-2xl border border-border shadow-sm print:hidden">
@@ -331,7 +333,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                 </div>
                 {onSwitchMode && (
                     <button
-                        onClick={onSwitchMode}
+                        onClick={() => { if (confirmDiscard()) onSwitchMode(); }}
                         className="px-2.5 py-1.5 bg-secondary text-secondary-foreground text-[11px] sm:text-xs font-bold rounded-lg border border-border hover:bg-secondary/80 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
                     >
                         <FileText size={13} />
@@ -465,7 +467,13 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                                     <span>{t('cart', { count: totalQuantity })}</span>
                                 </h3>
                                 <button 
-                                    onClick={() => setCart([])} 
+                                    onClick={() => {
+                                        if (!confirmDiscard()) return;
+                                        setCart([]);
+                                        setAmountPaid('');
+                                        checkout.reset();
+                                        balance.reset();
+                                    }}
                                     className="text-xs text-red-500 font-bold hover:underline"
                                 >
                                     {t('clearCart')}
@@ -528,6 +536,10 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                             className="h-12 bg-secondary/50"
                         />
 
+                        <button type="button" aria-pressed={onlyFavorites} onClick={() => setOnlyFavorites(!onlyFavorites)}
+                            className="min-h-11 rounded-xl border border-border px-4 text-sm font-bold aria-pressed:bg-primary aria-pressed:text-primary-foreground">
+                            {localize('المفضلة', 'Favorites')}
+                        </button>
                         {isLoadingProducts ? (
                             <div className="py-8 flex justify-center text-primary">
                                 <Loader2 className="animate-spin" size={28} />
@@ -537,11 +549,14 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                                 {visibleProducts.map(prod => {
                                     const inCart = cartByProductId.get(prod.id);
                                     return (
+                                        <div key={prod.id} className="relative flex">
+                                        <div className="absolute end-0 bottom-0 z-10">
+                                            <FavoriteButton active={favorites.ids.has(prod.id)} isAr={isRtl} product={prod} toggle={favorites.toggle} />
+                                        </div>
                                         <button
-                                            key={prod.id}
                                             onClick={() => handleAddToCart(prod)}
                                             className={clsx(
-                                                "p-3 rounded-xl border text-right transition-colors flex flex-col justify-between relative cv-auto",
+                                                "w-full p-3 rounded-xl border text-start transition-colors flex flex-col justify-between relative cv-auto",
                                                 inCart ? "border-primary bg-primary/5" : "border-border bg-card hover:bg-secondary/40"
                                             )}
                                         >
@@ -554,10 +569,11 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                                                 <div className="font-bold text-sm leading-snug line-clamp-2">{prod.name}</div>
                                                 <div className="text-[11px] text-muted-foreground mt-1">{t('inStock')}: {prod.stock}</div>
                                             </div>
-                                            <div className="mt-2 font-black text-primary text-sm">
+                                            <div className="mt-2 pe-8 font-black text-primary text-sm">
                                                 {prod.baseSellingPrice} {currency}
                                             </div>
                                         </button>
+                                        </div>
                                     );
                                 })}
 
@@ -597,6 +613,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                                     key={method.id}
                                     disabled={walkIn && method.id === 'CREDIT'}
                                     onClick={() => {
+                                        checkout.setTender('');
                                         setPaymentMethod(method.id);
                                         setAmountPaid('');
                                     }}
@@ -630,6 +647,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                             />
                         </div>
 
+                        <CashTender checkout={checkout} total={totalAmount} />
                         <div className="p-4 bg-secondary/30 rounded-xl border border-border space-y-2 text-sm">
                             <div className="flex justify-between">
                                 <span className="text-muted-foreground">{t('invoiceTotal')}:</span>
@@ -648,9 +666,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                                         onFocus={e => e.target.select()} onChange={e => balance.editCurrent(e.target.value)}
                                         className="w-28 rounded-lg border border-border bg-background p-2 font-bold" />
                                 </label>
-                                {balance.correction && <button type="button" className="underline" onClick={balance.reset}>
-                                    {isRtl ? 'تراجع عن تعديل الرصيد السابق' : 'Undo opening balance change'}
-                                </button>}
+                                <BalanceAdjustment balance={balance} isAr={isRtl} />
                             </>}
                         </div>
                     </div>
@@ -670,7 +686,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                             <div className="p-3 bg-secondary/30 rounded-xl border border-border">
                                 <div className="text-xs text-muted-foreground font-bold">{t('customer')}</div>
                                 <div className="font-bold text-base">{selectedCustomer.name}</div>
-                                {balance.correction && <p>{t('previousBalance')} {balance.correction.expected} → {balance.previous}</p>}
+                                {balance.correction && <p>{t('previousBalance')} {balance.correction.expected} → {balance.previous} · {balance.balanceReason}</p>}
                                 {selectedCustomer.phone && <div className="text-xs text-muted-foreground">{selectedCustomer.phone}</div>}
                             </div>
                         )}
@@ -690,7 +706,9 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                             </div>
                         </div>
 
+                        {!checkout.locked && <CheckoutStatus checkout={checkout} onRetry={() => void handleSubmitSale(true)} />}
                         <div className="p-4 bg-primary/5 rounded-xl border border-primary/20 space-y-2 text-sm">
+                            {checkout.change > 0 && <p>{localize('الباقي للعميل', 'Change due')} {checkout.change.toFixed(2)} {currency}</p>}
                             <div className="flex justify-between">
                                 <span className="text-muted-foreground">{t('invoiceTotal')}:</span>
                                 <span className="font-black text-lg text-primary">{totalAmount.toFixed(2)} {currency}</span>
@@ -724,7 +742,8 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                         <Check size={36} strokeWidth={3} />
                     </div>
                     <div>
-                        <h2 className="text-2xl font-black">{t('orderSuccess')}</h2>
+                        <h2 role="status" className="text-2xl font-black">{t('orderSuccess')}</h2>
+                        {checkout.change > 0 && <p>{localize('الباقي للعميل', 'Change due')} {checkout.change.toFixed(2)} {currency}</p>}
                         <p className="text-sm text-muted-foreground mt-1">{t('number')}: #{completedInvoice.id}</p>
                     </div>
 
@@ -771,7 +790,7 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                         {step < 4 ? (
                             <button
                                 onClick={handleNextStep}
-                                disabled={step === 2 && cart.length === 0}
+                                disabled={nextDisabled}
                                 className="py-3.5 px-6 bg-primary text-primary-foreground font-bold text-sm rounded-xl shadow-sm hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-2"
                             >
                                 <span>{t('next')}</span>
@@ -800,5 +819,6 @@ export default function QuickWizard({ onSwitchMode, onSaleComplete }: QuickWizar
                 </div>
             )}
         </div>
+        </>
     );
 }

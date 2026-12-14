@@ -1,5 +1,6 @@
 'use client';
 
+import { useIntent } from '@/lib/use-intent';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { getExpenses, createExpense, deleteExpense, getSalaryReport } from '@/app/actions/expenses';
@@ -111,11 +112,13 @@ export default function ExpensesPage() {
 
     const isLoadingData = refreshing || loadedKey !== filterKey;
 
+  const expenseIntent=useIntent();
     const handleSubmit = useCallback(async (e: React.FormEvent) => {
         e.preventDefault();
         setSubmitting(true);
         try {
             const res = await createExpense({
+        requestId:expenseIntent.id(formData),
                 description: formData.description,
                 amount: parseFloat(formData.amount),
                 userId: formData.userId,
@@ -123,6 +126,7 @@ export default function ExpensesPage() {
                 date: formData.date
             });
             if (res.success) {
+                expenseIntent.done();
                 setShowForm(false);
                 setFormData({
                     description: '',

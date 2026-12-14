@@ -4,7 +4,9 @@ import { useState, useEffect, useCallback, useMemo, useDeferredValue } from 'rea
 import { RefreshCcw, Calendar, Loader2, FileText, X, AlertTriangle, User } from 'lucide-react';
 import clsx from 'clsx';
 import { useTranslations, useLocale } from 'next-intl';
-import { useRouter } from '@/i18n/routing';
+import { Link, useRouter } from '@/i18n/routing';
+import RefundModal from '@/components/RefundModal';
+import { RefundCorrections, useRefundCorrections, type ReplacementInvoice } from '@/components/RefundCorrections';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { sliceVisibleItems } from '@/lib/mobile-erp';
 
@@ -39,6 +41,8 @@ export default function RefundHistoryPage() {
     const isRtl = locale === 'ar';
 
     const [refunds, setRefunds] = useState<Refund[]>([]);
+    const corrections = useRefundCorrections(refunds);
+    const [replacement, setReplacement] = useState<ReplacementInvoice | null>(null);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const deferredSearch = useDeferredValue(searchQuery);
@@ -199,6 +203,16 @@ export default function RefundHistoryPage() {
                 </div>
             </div>
 
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+                <AlertTriangle size={16} aria-hidden />
+                {isRtl ? 'المرتجع المباشر لا يخصم من مديونية العميل. لخصم المديونية ابدأ المرتجع من فاتورة البيع.' : 'A direct refund leaves customer debt unchanged. To reduce debt, start the return from the original invoice.'}
+                <Link href="/invoices" className="font-bold underline">{isRtl ? 'ابحث عن الفاتورة' : 'Find the invoice'}</Link>
+            </div>
+
+            <RefundCorrections state={corrections} onReversed={fetchRefunds} onReplace={setReplacement} />
+            {replacement && <RefundModal invoice={replacement} onClose={() => setReplacement(null)}
+                onSuccess={() => { setReplacement(null); void fetchRefunds(); }} />}
+
             {/* Filters */}
             <SearchInput
                 variant="desktop"
@@ -316,6 +330,11 @@ export default function RefundHistoryPage() {
                     locale={locale}
                     currency={ts('currency')}
                     t={t}
+                    canCorrect={!!corrections.history}
+                    onCorrect={() => {
+                        setSelectedRefund(null);
+                        corrections.setSelected(selectedRefund);
+                    }}
                     onClose={handleCloseMemoClick}
                     onPrintInvoice={handlePrintInvoiceClick}
                 />
@@ -332,6 +351,8 @@ function RefundDetailsModal({
     t,
     onClose,
     onPrintInvoice,
+    onCorrect,
+    canCorrect,
 }: {
     selectedRefund: Refund;
     isRtl: boolean;
@@ -340,6 +361,8 @@ function RefundDetailsModal({
     t: ReturnType<typeof useTranslations>;
     onClose: () => void;
     onPrintInvoice: () => void;
+    onCorrect: () => void;
+    canCorrect: boolean;
 }) {
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 zone-fade-in">
@@ -436,7 +459,11 @@ function RefundDetailsModal({
                     </div>
                 </div>
 
-                <div className="p-4 border-t border-border bg-secondary/5 flex gap-2.5">
+                <div className="p-4 border-t border-border bg-secondary/5 flex flex-wrap gap-2.5">
+                    {canCorrect && selectedRefund.debtApplied != null && <button type="button" onClick={onCorrect}
+                        className="min-h-11 rounded-xl border border-red-300 px-3 text-xs font-bold text-red-700 dark:text-red-300">
+                        {isRtl ? 'عكس المرتجع' : 'Reverse refund'}
+                    </button>}
                     {selectedRefund.invoiceId && (
                         <button
                             onClick={onPrintInvoice}

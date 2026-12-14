@@ -5116,6 +5116,7 @@ export namespace Prisma {
     wholesalePrice: Decimal | null
     lowestWholesalePrice: Decimal | null
     defectiveStock: number | null
+    lowStockThreshold: number | null
     totalRefunded: number | null
   }
 
@@ -5127,6 +5128,7 @@ export namespace Prisma {
     wholesalePrice: Decimal | null
     lowestWholesalePrice: Decimal | null
     defectiveStock: number | null
+    lowStockThreshold: number | null
     totalRefunded: number | null
   }
 
@@ -5145,6 +5147,7 @@ export namespace Prisma {
     image: string | null
     archivedAt: Date | null
     defectiveStock: number | null
+    lowStockThreshold: number | null
     totalRefunded: number | null
   }
 
@@ -5163,6 +5166,7 @@ export namespace Prisma {
     image: string | null
     archivedAt: Date | null
     defectiveStock: number | null
+    lowStockThreshold: number | null
     totalRefunded: number | null
   }
 
@@ -5181,6 +5185,7 @@ export namespace Prisma {
     image: number
     archivedAt: number
     defectiveStock: number
+    lowStockThreshold: number
     totalRefunded: number
     _all: number
   }
@@ -5194,6 +5199,7 @@ export namespace Prisma {
     wholesalePrice?: true
     lowestWholesalePrice?: true
     defectiveStock?: true
+    lowStockThreshold?: true
     totalRefunded?: true
   }
 
@@ -5205,6 +5211,7 @@ export namespace Prisma {
     wholesalePrice?: true
     lowestWholesalePrice?: true
     defectiveStock?: true
+    lowStockThreshold?: true
     totalRefunded?: true
   }
 
@@ -5223,6 +5230,7 @@ export namespace Prisma {
     image?: true
     archivedAt?: true
     defectiveStock?: true
+    lowStockThreshold?: true
     totalRefunded?: true
   }
 
@@ -5241,6 +5249,7 @@ export namespace Prisma {
     image?: true
     archivedAt?: true
     defectiveStock?: true
+    lowStockThreshold?: true
     totalRefunded?: true
   }
 
@@ -5259,6 +5268,7 @@ export namespace Prisma {
     image?: true
     archivedAt?: true
     defectiveStock?: true
+    lowStockThreshold?: true
     totalRefunded?: true
     _all?: true
   }
@@ -5364,6 +5374,7 @@ export namespace Prisma {
     image: string | null
     archivedAt: Date | null
     defectiveStock: number
+    lowStockThreshold: number
     totalRefunded: number
     _count: ProductCountAggregateOutputType | null
     _avg: ProductAvgAggregateOutputType | null
@@ -5401,6 +5412,7 @@ export namespace Prisma {
     image?: boolean
     archivedAt?: boolean
     defectiveStock?: boolean
+    lowStockThreshold?: boolean
     totalRefunded?: boolean
     category?: boolean | CategoryDefaultArgs<ExtArgs>
     inventoryItems?: boolean | Product$inventoryItemsArgs<ExtArgs>
@@ -5425,6 +5437,7 @@ export namespace Prisma {
     image?: boolean
     archivedAt?: boolean
     defectiveStock?: boolean
+    lowStockThreshold?: boolean
     totalRefunded?: boolean
     category?: boolean | CategoryDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["product"]>
@@ -5444,6 +5457,7 @@ export namespace Prisma {
     image?: boolean
     archivedAt?: boolean
     defectiveStock?: boolean
+    lowStockThreshold?: boolean
     totalRefunded?: boolean
     category?: boolean | CategoryDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["product"]>
@@ -5463,10 +5477,11 @@ export namespace Prisma {
     image?: boolean
     archivedAt?: boolean
     defectiveStock?: boolean
+    lowStockThreshold?: boolean
     totalRefunded?: boolean
   }
 
-  export type ProductOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "sku" | "categoryId" | "costPrice" | "baseSellingPrice" | "retailPrice" | "lowestRetailPrice" | "wholesalePrice" | "lowestWholesalePrice" | "unit" | "image" | "archivedAt" | "defectiveStock" | "totalRefunded", ExtArgs["result"]["product"]>
+  export type ProductOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "sku" | "categoryId" | "costPrice" | "baseSellingPrice" | "retailPrice" | "lowestRetailPrice" | "wholesalePrice" | "lowestWholesalePrice" | "unit" | "image" | "archivedAt" | "defectiveStock" | "lowStockThreshold" | "totalRefunded", ExtArgs["result"]["product"]>
   export type ProductInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     category?: boolean | CategoryDefaultArgs<ExtArgs>
     inventoryItems?: boolean | Product$inventoryItemsArgs<ExtArgs>
@@ -5506,6 +5521,7 @@ export namespace Prisma {
       image: string | null
       archivedAt: Date | null
       defectiveStock: number
+      lowStockThreshold: number
       totalRefunded: number
     }, ExtArgs["result"]["product"]>
     composites: {}
@@ -5949,6 +5965,7 @@ export namespace Prisma {
     readonly image: FieldRef<"Product", 'String'>
     readonly archivedAt: FieldRef<"Product", 'DateTime'>
     readonly defectiveStock: FieldRef<"Product", 'Int'>
+    readonly lowStockThreshold: FieldRef<"Product", 'Int'>
     readonly totalRefunded: FieldRef<"Product", 'Int'>
   }
     
@@ -21543,6 +21560,7 @@ export namespace Prisma {
     image: 'image',
     archivedAt: 'archivedAt',
     defectiveStock: 'defectiveStock',
+    lowStockThreshold: 'lowStockThreshold',
     totalRefunded: 'totalRefunded'
   };
 
@@ -22059,6 +22077,7 @@ export namespace Prisma {
     image?: StringNullableFilter<"Product"> | string | null
     archivedAt?: DateTimeNullableFilter<"Product"> | Date | string | null
     defectiveStock?: IntFilter<"Product"> | number
+    lowStockThreshold?: IntFilter<"Product"> | number
     totalRefunded?: IntFilter<"Product"> | number
     category?: XOR<CategoryScalarRelationFilter, CategoryWhereInput>
     inventoryItems?: InventoryListRelationFilter
@@ -22082,6 +22101,7 @@ export namespace Prisma {
     image?: SortOrderInput | SortOrder
     archivedAt?: SortOrderInput | SortOrder
     defectiveStock?: SortOrder
+    lowStockThreshold?: SortOrder
     totalRefunded?: SortOrder
     category?: CategoryOrderByWithRelationInput
     inventoryItems?: InventoryOrderByRelationAggregateInput
@@ -22108,6 +22128,7 @@ export namespace Prisma {
     image?: StringNullableFilter<"Product"> | string | null
     archivedAt?: DateTimeNullableFilter<"Product"> | Date | string | null
     defectiveStock?: IntFilter<"Product"> | number
+    lowStockThreshold?: IntFilter<"Product"> | number
     totalRefunded?: IntFilter<"Product"> | number
     category?: XOR<CategoryScalarRelationFilter, CategoryWhereInput>
     inventoryItems?: InventoryListRelationFilter
@@ -22131,6 +22152,7 @@ export namespace Prisma {
     image?: SortOrderInput | SortOrder
     archivedAt?: SortOrderInput | SortOrder
     defectiveStock?: SortOrder
+    lowStockThreshold?: SortOrder
     totalRefunded?: SortOrder
     _count?: ProductCountOrderByAggregateInput
     _avg?: ProductAvgOrderByAggregateInput
@@ -22157,6 +22179,7 @@ export namespace Prisma {
     image?: StringNullableWithAggregatesFilter<"Product"> | string | null
     archivedAt?: DateTimeNullableWithAggregatesFilter<"Product"> | Date | string | null
     defectiveStock?: IntWithAggregatesFilter<"Product"> | number
+    lowStockThreshold?: IntWithAggregatesFilter<"Product"> | number
     totalRefunded?: IntWithAggregatesFilter<"Product"> | number
   }
 
@@ -23253,6 +23276,7 @@ export namespace Prisma {
     image?: string | null
     archivedAt?: Date | string | null
     defectiveStock?: number
+    lowStockThreshold?: number
     totalRefunded?: number
     category: CategoryCreateNestedOneWithoutProductsInput
     inventoryItems?: InventoryCreateNestedManyWithoutProductInput
@@ -23276,6 +23300,7 @@ export namespace Prisma {
     image?: string | null
     archivedAt?: Date | string | null
     defectiveStock?: number
+    lowStockThreshold?: number
     totalRefunded?: number
     inventoryItems?: InventoryUncheckedCreateNestedManyWithoutProductInput
     transactionItems?: TransactionItemUncheckedCreateNestedManyWithoutProductInput
@@ -23297,6 +23322,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
+    lowStockThreshold?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     category?: CategoryUpdateOneRequiredWithoutProductsNestedInput
     inventoryItems?: InventoryUpdateManyWithoutProductNestedInput
@@ -23320,6 +23346,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
+    lowStockThreshold?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     inventoryItems?: InventoryUncheckedUpdateManyWithoutProductNestedInput
     transactionItems?: TransactionItemUncheckedUpdateManyWithoutProductNestedInput
@@ -23342,6 +23369,7 @@ export namespace Prisma {
     image?: string | null
     archivedAt?: Date | string | null
     defectiveStock?: number
+    lowStockThreshold?: number
     totalRefunded?: number
   }
 
@@ -23359,6 +23387,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
+    lowStockThreshold?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
   }
 
@@ -23377,6 +23406,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
+    lowStockThreshold?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
   }
 
@@ -24655,6 +24685,7 @@ export namespace Prisma {
     image?: SortOrder
     archivedAt?: SortOrder
     defectiveStock?: SortOrder
+    lowStockThreshold?: SortOrder
     totalRefunded?: SortOrder
   }
 
@@ -24666,6 +24697,7 @@ export namespace Prisma {
     wholesalePrice?: SortOrder
     lowestWholesalePrice?: SortOrder
     defectiveStock?: SortOrder
+    lowStockThreshold?: SortOrder
     totalRefunded?: SortOrder
   }
 
@@ -24684,6 +24716,7 @@ export namespace Prisma {
     image?: SortOrder
     archivedAt?: SortOrder
     defectiveStock?: SortOrder
+    lowStockThreshold?: SortOrder
     totalRefunded?: SortOrder
   }
 
@@ -24702,6 +24735,7 @@ export namespace Prisma {
     image?: SortOrder
     archivedAt?: SortOrder
     defectiveStock?: SortOrder
+    lowStockThreshold?: SortOrder
     totalRefunded?: SortOrder
   }
 
@@ -24713,6 +24747,7 @@ export namespace Prisma {
     wholesalePrice?: SortOrder
     lowestWholesalePrice?: SortOrder
     defectiveStock?: SortOrder
+    lowStockThreshold?: SortOrder
     totalRefunded?: SortOrder
   }
 
@@ -27278,6 +27313,7 @@ export namespace Prisma {
     image?: string | null
     archivedAt?: Date | string | null
     defectiveStock?: number
+    lowStockThreshold?: number
     totalRefunded?: number
     inventoryItems?: InventoryCreateNestedManyWithoutProductInput
     transactionItems?: TransactionItemCreateNestedManyWithoutProductInput
@@ -27299,6 +27335,7 @@ export namespace Prisma {
     image?: string | null
     archivedAt?: Date | string | null
     defectiveStock?: number
+    lowStockThreshold?: number
     totalRefunded?: number
     inventoryItems?: InventoryUncheckedCreateNestedManyWithoutProductInput
     transactionItems?: TransactionItemUncheckedCreateNestedManyWithoutProductInput
@@ -27350,6 +27387,7 @@ export namespace Prisma {
     image?: StringNullableFilter<"Product"> | string | null
     archivedAt?: DateTimeNullableFilter<"Product"> | Date | string | null
     defectiveStock?: IntFilter<"Product"> | number
+    lowStockThreshold?: IntFilter<"Product"> | number
     totalRefunded?: IntFilter<"Product"> | number
   }
 
@@ -27765,6 +27803,7 @@ export namespace Prisma {
     image?: string | null
     archivedAt?: Date | string | null
     defectiveStock?: number
+    lowStockThreshold?: number
     totalRefunded?: number
     category: CategoryCreateNestedOneWithoutProductsInput
     transactionItems?: TransactionItemCreateNestedManyWithoutProductInput
@@ -27787,6 +27826,7 @@ export namespace Prisma {
     image?: string | null
     archivedAt?: Date | string | null
     defectiveStock?: number
+    lowStockThreshold?: number
     totalRefunded?: number
     transactionItems?: TransactionItemUncheckedCreateNestedManyWithoutProductInput
     invoiceItems?: InvoiceItemUncheckedCreateNestedManyWithoutProductInput
@@ -27844,6 +27884,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
+    lowStockThreshold?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     category?: CategoryUpdateOneRequiredWithoutProductsNestedInput
     transactionItems?: TransactionItemUpdateManyWithoutProductNestedInput
@@ -27866,6 +27907,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
+    lowStockThreshold?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     transactionItems?: TransactionItemUncheckedUpdateManyWithoutProductNestedInput
     invoiceItems?: InvoiceItemUncheckedUpdateManyWithoutProductNestedInput
@@ -28178,6 +28220,7 @@ export namespace Prisma {
     image?: string | null
     archivedAt?: Date | string | null
     defectiveStock?: number
+    lowStockThreshold?: number
     totalRefunded?: number
     category: CategoryCreateNestedOneWithoutProductsInput
     inventoryItems?: InventoryCreateNestedManyWithoutProductInput
@@ -28200,6 +28243,7 @@ export namespace Prisma {
     image?: string | null
     archivedAt?: Date | string | null
     defectiveStock?: number
+    lowStockThreshold?: number
     totalRefunded?: number
     inventoryItems?: InventoryUncheckedCreateNestedManyWithoutProductInput
     invoiceItems?: InvoiceItemUncheckedCreateNestedManyWithoutProductInput
@@ -28269,6 +28313,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
+    lowStockThreshold?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     category?: CategoryUpdateOneRequiredWithoutProductsNestedInput
     inventoryItems?: InventoryUpdateManyWithoutProductNestedInput
@@ -28291,6 +28336,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
+    lowStockThreshold?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     inventoryItems?: InventoryUncheckedUpdateManyWithoutProductNestedInput
     invoiceItems?: InvoiceItemUncheckedUpdateManyWithoutProductNestedInput
@@ -28900,6 +28946,7 @@ export namespace Prisma {
     image?: string | null
     archivedAt?: Date | string | null
     defectiveStock?: number
+    lowStockThreshold?: number
     totalRefunded?: number
     category: CategoryCreateNestedOneWithoutProductsInput
     inventoryItems?: InventoryCreateNestedManyWithoutProductInput
@@ -28922,6 +28969,7 @@ export namespace Prisma {
     image?: string | null
     archivedAt?: Date | string | null
     defectiveStock?: number
+    lowStockThreshold?: number
     totalRefunded?: number
     inventoryItems?: InventoryUncheckedCreateNestedManyWithoutProductInput
     transactionItems?: TransactionItemUncheckedCreateNestedManyWithoutProductInput
@@ -29033,6 +29081,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
+    lowStockThreshold?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     category?: CategoryUpdateOneRequiredWithoutProductsNestedInput
     inventoryItems?: InventoryUpdateManyWithoutProductNestedInput
@@ -29055,6 +29104,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
+    lowStockThreshold?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     inventoryItems?: InventoryUncheckedUpdateManyWithoutProductNestedInput
     transactionItems?: TransactionItemUncheckedUpdateManyWithoutProductNestedInput
@@ -29340,6 +29390,7 @@ export namespace Prisma {
     image?: string | null
     archivedAt?: Date | string | null
     defectiveStock?: number
+    lowStockThreshold?: number
     totalRefunded?: number
     category: CategoryCreateNestedOneWithoutProductsInput
     inventoryItems?: InventoryCreateNestedManyWithoutProductInput
@@ -29362,6 +29413,7 @@ export namespace Prisma {
     image?: string | null
     archivedAt?: Date | string | null
     defectiveStock?: number
+    lowStockThreshold?: number
     totalRefunded?: number
     inventoryItems?: InventoryUncheckedCreateNestedManyWithoutProductInput
     transactionItems?: TransactionItemUncheckedCreateNestedManyWithoutProductInput
@@ -29452,6 +29504,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
+    lowStockThreshold?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     category?: CategoryUpdateOneRequiredWithoutProductsNestedInput
     inventoryItems?: InventoryUpdateManyWithoutProductNestedInput
@@ -29474,6 +29527,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
+    lowStockThreshold?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     inventoryItems?: InventoryUncheckedUpdateManyWithoutProductNestedInput
     transactionItems?: TransactionItemUncheckedUpdateManyWithoutProductNestedInput
@@ -29893,6 +29947,7 @@ export namespace Prisma {
     image?: string | null
     archivedAt?: Date | string | null
     defectiveStock?: number
+    lowStockThreshold?: number
     totalRefunded?: number
   }
 
@@ -29910,6 +29965,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
+    lowStockThreshold?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     inventoryItems?: InventoryUpdateManyWithoutProductNestedInput
     transactionItems?: TransactionItemUpdateManyWithoutProductNestedInput
@@ -29931,6 +29987,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
+    lowStockThreshold?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
     inventoryItems?: InventoryUncheckedUpdateManyWithoutProductNestedInput
     transactionItems?: TransactionItemUncheckedUpdateManyWithoutProductNestedInput
@@ -29952,6 +30009,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     defectiveStock?: IntFieldUpdateOperationsInput | number
+    lowStockThreshold?: IntFieldUpdateOperationsInput | number
     totalRefunded?: IntFieldUpdateOperationsInput | number
   }
 

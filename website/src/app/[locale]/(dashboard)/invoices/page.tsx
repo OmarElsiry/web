@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { useTranslations, useLocale } from 'next-intl';
 import { FileText, Calendar, Loader2, X, Printer, RefreshCcw, Pencil, Eye, EyeOff } from 'lucide-react';
 import { getInvoices } from '@/app/actions/invoices';
+import { CancelledInvoices } from '@/components/CancelledInvoices';
 import { OrderEditing } from '@/components/orders/OrderEditing';
 import { getCurrentUser } from '@/app/actions/permissions';
 import { canManageInvoices } from '@/lib/permissions';
@@ -13,7 +14,8 @@ import clsx from 'clsx';
 import { useRouter } from '@/i18n/routing';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { sliceVisibleItems } from '@/lib/mobile-erp';
-import { roundCurrency } from '@/lib/customer-payments';
+import { InvoiceStatus, InvoiceSettlementDetail } from '@/components/InvoiceStatus';
+import type { InvoiceSettlement } from '@/lib/invoice-summary';
 
 const RefundModal = dynamic(() => import('@/components/RefundModal'), {
     ssr: false,
@@ -21,7 +23,7 @@ const RefundModal = dynamic(() => import('@/components/RefundModal'), {
 
 const INVOICES_PAGE_SIZE = 40;
 
-interface Invoice {
+interface Invoice extends InvoiceSettlement {
     id: string;
     customerName: string | null;
     customerPhone: string | null;
@@ -38,9 +40,9 @@ interface Invoice {
     debtApplied: number | null;
     totalAmount: number;
     paymentMethod: string;
-    previousBalance?: number;
-    amountPaid?: number;
-    currentBalance?: number;
+    previousBalance: number;
+    amountPaid: number;
+    currentBalance: number;
     items?: Array<{
         id: string;
         productId: string;
@@ -50,30 +52,6 @@ interface Invoice {
         unitPrice: number;
         subtotal: number;
     }>;
-}
-
-const invoicePaymentBadgeStyles = {
-    paid: 'bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20',
-    partiallyPaid: 'bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30',
-    unpaid: 'bg-neutral-500/10 text-muted-foreground border-border',
-};
-
-function InvoicePaymentBadge({ totalAmount, amountPaid = 0 }: Pick<Invoice, 'totalAmount' | 'amountPaid'>) {
-    const t = useTranslations('Invoices');
-    const paid = roundCurrency(amountPaid);
-    const total = roundCurrency(totalAmount);
-    let status: keyof typeof invoicePaymentBadgeStyles = 'unpaid';
-    if (paid >= total) status = 'paid';
-    else if (paid > 0) status = 'partiallyPaid';
-
-    return (
-        <span className={clsx(
-            'w-fit rounded-lg border px-2.5 py-1 text-[11px] font-bold',
-            invoicePaymentBadgeStyles[status],
-        )}>
-            {t(`paymentBadge.${status}`)}
-        </span>
-    );
 }
 
 interface FieldWrapperProps {
@@ -328,6 +306,7 @@ export default function InvoicesPage() {
                 </div>
             )}
 
+            <CancelledInvoices ar={isRtl} />
             <OrderEditing kind="sale" orderId={editingOrderId} onClose={() => setEditingOrderId(null)} onChanged={refreshOrders} />
 
             {/* List */}
@@ -371,11 +350,7 @@ export default function InvoicesPage() {
                                         <div className="text-[11px] text-muted-foreground font-medium">{inv.paymentMethod}</div>
                                     </div>
 
-                                    {inv.refundedAmount > 0 && <span className="text-xs font-bold">
-                                        {isRtl ? 'مرتجع' : 'Returned'} {inv.refundedAmount.toLocaleString(locale)}
-                                    </span>}
-                                    {inv.refundedAmount === 0 || inv.refundedAmount < inv.totalAmount ?
-                                        <InvoicePaymentBadge totalAmount={inv.totalAmount - inv.refundedAmount} amountPaid={inv.amountPaid} /> : null}
+                                    <InvoiceStatus invoice={inv} ar={isRtl} />
 
                                     <button
                                         data-id={inv.id}
@@ -581,6 +556,7 @@ function InvoiceDetailsModal({
                         t={t}
                     />
 
+                    <InvoiceSettlementDetail invoice={selectedInvoice} ar={isRtl} />
                     <InvoiceDetailsItemsSection
                         selectedInvoice={selectedInvoice}
                         isRtl={isRtl}
@@ -837,13 +813,6 @@ function InvoiceDetailsFinancialsSection({
             )}
 
             {/* Current Balance */}
-            {selectedInvoice.refundedAmount > 0 && (
-                <div className="rounded-xl p-2 border">
-                    {locale === 'ar' ? 'مرتجعات' : 'Returns'} {selectedInvoice.refundedAmount.toLocaleString(locale)} ·
-                    {selectedInvoice.debtApplied == null ? (locale === 'ar' ? 'راجع الرصيد السابق' : 'Review prior balance') :
-                        <>{locale === 'ar' ? ' خُصم من المديونية ' : ' Debt reduced by '}{selectedInvoice.debtApplied.toLocaleString(locale)}</>}
-                </div>
-            )}
             {isFieldVisible('currentBalance') && (
                 <div
                     className={clsx(

@@ -1,5 +1,6 @@
 'use server';
 
+import { writeAs } from '@/lib/write-actor';
 import getPrisma, { getDatabaseTransportMode } from '@/lib/prisma';
 import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
 import { findDefaultWarehouse } from '@/lib/default-warehouse';
@@ -91,9 +92,9 @@ export async function reconcileStock(input: StocktakeRequest): Promise<{ success
             result = data;
         } else {
             const payload = JSON.stringify(adjustments);
-            const [row] = await getPrisma().$queryRaw<{ result: StocktakeResult }[]>`
+            const [row] = await writeAs(actor.id, tx => tx.$queryRaw<{ result: StocktakeResult }[]>`
                 SELECT public.reconcile_stocktake(${actor.id}::text, ${requestId}::uuid, ${warehouseId}::text, ${payload}::jsonb) AS result
-            `;
+            `);
             result = row.result;
         }
 

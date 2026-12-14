@@ -1,5 +1,7 @@
 'use server';
 
+import { validPriceChange, type PricePreview, type PriceTier } from '@/lib/bulk-pricing';
+import { authorizedWrite, writeAs } from '@/lib/write-actor';
 import { ensureDefaultWarehouse } from '@/lib/default-warehouse';
 import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
 import { normalizeError } from '@/lib/errors';
@@ -81,11 +83,8 @@ export async function createCategory(name: string) {
     return { success: false, error: 'Category name must be between 1 and 120 characters.' };
   }
 
-  const prisma = getPrisma();
   try {
-    const category = await prisma.category.create({
-      data: { name: trimmed },
-    });
+    const category = await authorizedWrite('products', tx => tx.category.create({ data: { name: trimmed } }));
 
     try {
       const { logActivity } = await import('./audit');
@@ -116,7 +115,7 @@ export async function deleteCategory(id: string) {
     if (productCount > 0) {
       return { success: false, error: 'Move products to another category before deleting this category.' };
     }
-    await prisma.category.delete({ where: { id } });
+    await authorizedWrite('products', tx => tx.category.delete({ where: { id } }));
 
     try {
       const { logActivity } = await import('./audit');
@@ -145,6 +144,7 @@ export async function createProduct(data: {
   lowestWholesalePrice?: number;
   unit?: string;
   image?: string;
+  lowStockThreshold?: number;
   initialQuantity?: number;
 }) {
   const parsed = productInputSchema.safeParse(data);
@@ -169,7 +169,7 @@ export async function createProduct(data: {
       };
     }
 
-    const product = await prisma.$transaction(async (tx) => {
+    const product = await authorizedWrite('products', async tx => {
       const newProduct = await tx.product.create({
         data: {
           name: valid.name,
@@ -183,6 +183,7 @@ export async function createProduct(data: {
           lowestWholesalePrice: valid.lowestWholesalePrice || 0,
           unit: valid.unit || 'piece',
           image: valid.image,
+          lowStockThreshold: valid.lowStockThreshold,
         },
       });
 
@@ -231,6 +232,10 @@ export async function createProduct(data: {
         ...product,
         costPrice: Number(product.costPrice),
         baseSellingPrice: Number(product.baseSellingPrice),
+        retailPrice: Number(product.retailPrice),
+        lowestRetailPrice: Number(product.lowestRetailPrice),
+        wholesalePrice: Number(product.wholesalePrice),
+        lowestWholesalePrice: Number(product.lowestWholesalePrice),
       },
     };
   } catch (error: unknown) {
@@ -289,6 +294,7 @@ export async function getUnifiedProducts(archived = false) {
           wholesalePrice: Number(p.wholesalePrice),
           lowestWholesalePrice: Number(p.lowestWholesalePrice),
           image: p.image,
+          lowStockThreshold: p.lowStockThreshold,
           totalStock,
           percentOfTotal,
           locationBreakdown: p.inventoryItems.map((inv) => ({
@@ -320,6 +326,7 @@ export async function updateProduct(
     lowestWholesalePrice?: number;
     unit?: string;
     image?: string;
+    lowStockThreshold?: number;
   },
 ) {
   const parsed = productInputSchema.safeParse(data);
@@ -331,10 +338,9 @@ export async function updateProduct(
   }
 
   const valid = parsed.data;
-  const prisma = getPrisma();
 
   try {
-    const product = await prisma.product.update({
+    const product = await authorizedWrite('products', tx => tx.product.update({
       where: { id },
       data: {
         name: valid.name,
@@ -342,14 +348,15 @@ export async function updateProduct(
         categoryId: valid.categoryId,
         costPrice: valid.costPrice,
         baseSellingPrice: valid.baseSellingPrice,
-        retailPrice: valid.retailPrice || 0,
-        lowestRetailPrice: valid.lowestRetailPrice || 0,
-        wholesalePrice: valid.wholesalePrice || 0,
-        lowestWholesalePrice: valid.lowestWholesalePrice || 0,
+        retailPrice: valid.retailPrice,
+        lowestRetailPrice: valid.lowestRetailPrice,
+        wholesalePrice: valid.wholesalePrice,
+        lowestWholesalePrice: valid.lowestWholesalePrice,
         unit: valid.unit || 'piece',
         image: valid.image,
+        lowStockThreshold: valid.lowStockThreshold,
       },
-    });
+    }));
 
     try {
       const { logActivity } = await import('./audit');
@@ -367,6 +374,10 @@ export async function updateProduct(
         ...product,
         costPrice: Number(product.costPrice),
         baseSellingPrice: Number(product.baseSellingPrice),
+        retailPrice: Number(product.retailPrice),
+        lowestRetailPrice: Number(product.lowestRetailPrice),
+        wholesalePrice: Number(product.wholesalePrice),
+        lowestWholesalePrice: Number(product.lowestWholesalePrice),
       },
     };
   } catch (error: unknown) {
@@ -398,8 +409,8 @@ export async function setProductArchive(id: string, archive: boolean) {
       if (error) throw error;
       result = data;
     } else {
-      const [row] = await getPrisma().$queryRaw<{ result: typeof result }[]>`
-        SELECT public.set_product_archive(${actor.id}::text, ${id}::text, ${archive}::boolean) AS result`;
+      const [row] = await writeAs(actor.id, tx => tx.$queryRaw<{ result: typeof result }[]>`
+        SELECT public.set_product_archive(${actor.id}::text, ${id}::text, ${archive}::boolean) AS result`);
       result = row.result;
     }
     if ('error' in result) return { success: false, error: result.error };
@@ -417,69 +428,36 @@ export async function deleteProduct(id: string) {
   return setProductArchive(id, true);
 }
 
-export async function bulkAdjustProductPrices(percent: number, targetTier: 'ALL' | 'BASE' = 'ALL') {
-  if (!Number.isFinite(percent) || percent === 0 || Math.abs(percent) > 500) {
-    return { success: false, error: 'Please provide a valid non-zero percentage.' };
-  }
+type PriceResult = PricePreview | { count: number } | { error: string };
 
-  const prisma = getPrisma();
-  const multiplier = 1 + percent / 100;
-  const roundPrice = (v: number) => Math.max(0, Math.round(v * multiplier * 100) / 100);
-
-  try {
-    const products = await prisma.product.findMany({
-      where: { archivedAt: null },
-      select: {
-        id: true,
-        baseSellingPrice: true,
-        retailPrice: true,
-        lowestRetailPrice: true,
-        wholesalePrice: true,
-        lowestWholesalePrice: true,
-      },
+async function runBulkPricing(percent: number, tier: PriceTier, token: string | null): Promise<PriceResult> {
+  if (!validPriceChange(percent, tier)) return { error: 'invalid_prices' };
+  const actor = await getCurrentUser();
+  if (!actor) return { error: 'forbidden' };
+  if (getDatabaseTransportMode() === 'supabase-https') {
+    const admin = await createAdminClient();
+    const { data, error } = await admin.rpc('bulk_product_prices', {
+      p_actor: actor.id, p_percent: percent, p_tier: tier, p_token: token,
     });
-
-    if (products.length === 0) {
-      return { success: false, error: 'No products found to update.' };
-    }
-
-    await prisma.$transaction(
-      products.map((p) => {
-        const nextBase = roundPrice(Number(p.baseSellingPrice));
-        const data =
-          targetTier === 'BASE'
-            ? { baseSellingPrice: nextBase }
-            : {
-                baseSellingPrice: nextBase,
-                retailPrice: Number(p.retailPrice) > 0 ? roundPrice(Number(p.retailPrice)) : 0,
-                lowestRetailPrice:
-                  Number(p.lowestRetailPrice) > 0 ? roundPrice(Number(p.lowestRetailPrice)) : 0,
-                wholesalePrice:
-                  Number(p.wholesalePrice) > 0 ? roundPrice(Number(p.wholesalePrice)) : 0,
-                lowestWholesalePrice:
-                  Number(p.lowestWholesalePrice) > 0
-                    ? roundPrice(Number(p.lowestWholesalePrice))
-                    : 0,
-              };
-        return prisma.product.update({ where: { id: p.id }, data });
-      }),
-    );
-
-    try {
-      const { logActivity } = await import('./audit');
-      const signedPercent = percent > 0 ? `+${percent}` : String(percent);
-      await logActivity(
-        'BULK_PRICE_UPDATE',
-        `Adjusted ${products.length} product prices by ${signedPercent}%`,
-      );
-    } catch (e) {
-      console.error('Audit log failed', e);
-    }
-
-    invalidateInventoryCaches();
-    safeRevalidate(['/products', '/pricing', '/inventory', '/sales']);
-    return { success: true, count: products.length };
-  } catch {
-    return { success: false, error: 'Failed to apply bulk price adjustment.' };
+    if (error) throw error;
+    return data;
   }
+  const [row] = await writeAs(actor.id, tx => tx.$queryRaw<{ result: PriceResult }[]>`
+    SELECT public.bulk_product_prices(${actor.id}::text, ${percent}::numeric, ${tier}::text, ${token}::text) AS result`);
+  return row.result;
+}
+
+export async function previewProductPrices(percent: number, tier: PriceTier) {
+  const result = await runBulkPricing(percent, tier, null);
+  return 'changes' in result ? result : null;
+}
+
+export async function bulkAdjustProductPrices(percent: number, tier: PriceTier, token: string) {
+  if (typeof token !== 'string' || !/^[a-f0-9]{32}$/.test(token)) return { error: 'invalid_prices' };
+  const result = await runBulkPricing(percent, tier, token);
+  if (!('count' in result)) return { error: 'error' in result ? result.error : 'invalid_prices' };
+  invalidateInventoryCaches();
+  appCache.invalidateTags([CACHE_TAGS.AUDIT]);
+  safeRevalidate(['/products', '/pricing', '/inventory', '/sales']);
+  return { count: result.count };
 }

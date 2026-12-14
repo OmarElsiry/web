@@ -30,6 +30,7 @@ export function canViewInventoryReport(user: PermissionUser) {
 
 // All available permissions for UI
 export const ALL_PERMISSIONS = [
+    { key: 'adjust_balances', label: 'Adjust balances / تسوية الأرصدة' },
     { key: 'dashboard', label: 'Dashboard' },
     { key: 'sales', label: 'POS Sales' },
     { key: 'stocktake', label: 'Stock Count' },

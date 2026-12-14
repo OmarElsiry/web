@@ -1,0 +1,48 @@
+BEGIN;
+DO $$
+DECLARE
+ cfg jsonb;res jsonb;target text;seqno bigint;
+BEGIN
+ INSERT INTO "User"(id,username,password,role,"updatedAt") VALUES ('root','root','hidden','ROOT',now()),('staff','staff','hidden','ACCOUNTANT',now());
+ INSERT INTO "Customer"(id,name,balance,"updatedAt") VALUES ('test','Review',100,now());
+ INSERT INTO "Category"(id,name) VALUES ('cat','Test');
+ INSERT INTO "Product"(id,name,sku,"categoryId","costPrice","baseSellingPrice") VALUES ('item','Fixture','FIXTURE','cat',40,100);
+ INSERT INTO "Location"(id,name,type) VALUES ('wh','Warehouse','WAREHOUSE');
+ INSERT INTO "Inventory"(id,"productId","locationId",quantity) VALUES ('stock','item','wh',10);
+ res:=public.create_sale_order('root','{"customerId":"test","items":[{"productId":"item","quantity":2,"unitPrice":100}],"amountPaid":10,"method":"CREDIT"}');
+ ASSERT res?'id',res::text;
+ target:=res->>'id';
+ cfg:=public.zone_operations('root','editor','','{"entity":"Invoice"}')#>'{records,0}';
+ cfg:=cfg||jsonb_build_object('entity','Invoice','field','discountValue','value','20','note','check','requestId',gen_random_uuid());
+ res:=public.zone_operations('root','editor',target,cfg);
+ ASSERT res?'saved',res::text;
+ ASSERT (SELECT balance FROM "Customer" WHERE id='test')=270;
+ ASSERT (SELECT sum(subtotal) FROM "InvoiceItem")=180;
+ ASSERT public.zone_operations('root','editor',target,cfg)=res;
+ ASSERT public.zone_operations('root','editor',target,cfg||jsonb_build_object('requestId',gen_random_uuid()))?'error';
+ ASSERT public.zone_operations('staff','editor','','{"entity":"User"}')?'error';
+ cfg:=public.zone_operations('root','editor','','{"entity":"Inventory"}')#>'{records,0}';
+ cfg:=cfg||jsonb_build_object('entity','Inventory','field','quantity','value','5','note','check','requestId',gen_random_uuid());
+ res:=public.zone_operations('root','editor','stock',cfg);
+ ASSERT res?'saved',res::text;
+ ASSERT (SELECT quantity FROM "Inventory" WHERE id='stock')=5;
+ cfg:=public.zone_operations('root','editor','','{"entity":"drawer"}')#>'{records,0}';
+ cfg:=cfg||jsonb_build_object('entity','drawer','field','counted','value','500','note','check','requestId',gen_random_uuid());
+ res:=public.zone_operations('root','editor','main',cfg);
+ ASSERT res?'saved',res::text;
+ SELECT max(seq) INTO seqno FROM zone_internal.changes WHERE entity='drawer';
+ cfg:=cfg||jsonb_build_object('undo',seqno,'value','0','requestId',gen_random_uuid(),'version',public.zone_operations('root','editor','','{"entity":"drawer"}')#>>'{records,0,version}');
+ res:=public.zone_operations('root','editor','main',cfg);
+ ASSERT res?'saved',res::text;
+ ASSERT (SELECT counted FROM zone_internal.drawer)=0;
+ cfg:=public.zone_operations('root','editor','','{"entity":"User","search":"staff"}')#>'{records,0}';
+ ASSERT NOT (cfg->'fields'?'password');
+ cfg:=cfg||jsonb_build_object('entity','User','field','baseSalary','value','1500','note','check','requestId',gen_random_uuid());
+ ASSERT public.zone_operations('root','editor','staff',cfg)?'saved';
+ ASSERT (SELECT "baseSalary" FROM "User" WHERE id='staff')=1500;
+ cfg:='{"userId":"staff","amount":300,"category":"SALARY","description":"Test","requestId":"00000000-0000-4000-b000-000000000001"}';
+ res:=public.zone_operations('root','expense','',cfg);
+ ASSERT res?'id' AND public.zone_operations('root','expense','',cfg)=res;
+ ASSERT (SELECT count(*) FROM "Expense")=1;
+END $$;
+ROLLBACK;

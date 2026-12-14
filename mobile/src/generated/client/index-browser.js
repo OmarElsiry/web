@@ -156,6 +156,7 @@ exports.Prisma.ProductScalarFieldEnum = {
   image: 'image',
   archivedAt: 'archivedAt',
   defectiveStock: 'defectiveStock',
+  lowStockThreshold: 'lowStockThreshold',
   totalRefunded: 'totalRefunded'
 };
 

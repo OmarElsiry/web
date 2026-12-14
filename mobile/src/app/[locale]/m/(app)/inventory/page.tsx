@@ -1,5 +1,8 @@
 'use client';
 
+import { Link } from '@/i18n/routing';
+import { BulkPriceForm } from '@/components/BulkPriceForm';
+import { DEFAULT_LOW_STOCK_THRESHOLD, isLowStock, validThreshold } from '@/lib/stock-alerts';
 import { ArchivedProducts } from '@/components/ArchivedProducts';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
@@ -36,7 +39,6 @@ import {
   deleteProduct,
   createCategory,
   deleteCategory,
-  bulkAdjustProductPrices,
 } from '@/app/actions/inventory';
 import { getStocktakeItems, reconcileStock } from '@/app/actions/stocktake';
 import { getStockMovements } from '@/app/actions/transactions';
@@ -69,6 +71,7 @@ interface UnifiedProduct {
   wholesalePrice: number;
   lowestWholesalePrice: number;
   totalStock: number;
+  lowStockThreshold: number;
   percentOfTotal?: number;
   locationBreakdown: {
     locationId: string;
@@ -132,9 +135,9 @@ function calcMarginPct(cost: number, sell: number): number {
   return ((sell - cost) / sell) * 100;
 }
 
-function getStockBadgeClass(stock: number): string {
-  if (stock <= 0) return 'text-red-700 dark:text-red-400';
-  if (stock <= 5) return 'text-amber-800 dark:text-amber-400';
+function getStockBadgeClass(product: UnifiedProduct): string {
+  if (product.totalStock <= 0) return 'text-red-700 dark:text-red-400';
+  if (isLowStock(product)) return 'text-amber-800 dark:text-amber-400';
   return 'text-emerald-700 dark:text-emerald-400';
 }
 
@@ -304,10 +307,11 @@ function InventoryProductCard({
         <button
           type="button"
           onClick={() => onToggleExpand(product.id)}
-          className={clsx('font-extrabold m3-num flex items-center gap-1', getStockBadgeClass(product.totalStock))}
+          className={clsx('font-extrabold m3-num flex items-center gap-1', getStockBadgeClass(product))}
         >
           <span>
             {product.totalStock} {isAr ? 'متاح' : 'stock'}
+            <span className="text-[11px]">{isAr ? '· حد التنبيه' : '· Alert at'} {product.lowStockThreshold}</span>
           </span>
           {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
@@ -1116,6 +1120,7 @@ function ProductFormSheet({
     lowestRetail: string;
     wholesale: string;
     lowestWholesale: string;
+    lowStockThreshold: string;
     initialQty: string;
   };
   saving: boolean;
@@ -1124,13 +1129,9 @@ function ProductFormSheet({
   onChangeField: (key: string, val: string) => void;
   onSave: () => void;
 }) {
-  const title = editingProduct
-    ? isAr
-      ? 'تعديل الصنف والأسعار'
-      : 'Edit Product & Pricing'
-    : isAr
-      ? 'إضافة صنف جديد'
-      : 'Add New Product';
+  const addTitle = isAr ? 'إضافة صنف جديد' : 'Add New Product';
+  const editTitle = isAr ? 'تعديل الصنف والأسعار' : 'Edit Product & Pricing';
+  const title = editingProduct ? editTitle : addTitle;
 
   return (
     <BottomSheet
@@ -1202,6 +1203,12 @@ function ProductFormSheet({
             onChange={(v) => onChangeField('lowestWholesale', v)}
           />
         </div>
+        <ProductNumberField
+          id="m-prod-threshold"
+          label={isAr ? 'حد تنبيه نقص المخزون (عند هذا العدد أو أقل)' : 'Low stock threshold (at or below)'}
+          value={fields.lowStockThreshold}
+          onChange={(v) => onChangeField('lowStockThreshold', v)}
+        />
         {!editingProduct && (
           <ProductNumberField
             id="m-prod-qty"
@@ -1211,119 +1218,6 @@ function ProductFormSheet({
             onChange={(v) => onChangeField('initialQty', v)}
           />
         )}
-      </div>
-    </BottomSheet>
-  );
-}
-
-function BulkPricingSheet({
-  open,
-  productsCount,
-  bulkPercent,
-  bulkTarget,
-  savingBulkPrice,
-  isAr,
-  onClose,
-  onPercentChange,
-  onTargetChange,
-  onApply,
-}: {
-  open: boolean;
-  productsCount: number;
-  bulkPercent: string;
-  bulkTarget: 'ALL' | 'BASE';
-  savingBulkPrice: boolean;
-  isAr: boolean;
-  onClose: () => void;
-  onPercentChange: (v: string) => void;
-  onTargetChange: (t: 'ALL' | 'BASE') => void;
-  onApply: () => void;
-}) {
-  return (
-    <BottomSheet
-      open={open}
-      onClose={onClose}
-      title={isAr ? 'تعديل الأسعار جماعياً (%)' : 'Bulk Price Adjustment (%)'}
-      subtitle={
-        isAr ? `سيتم تطبيقه على ${productsCount} صنف` : `Applies across ${productsCount} products`
-      }
-      footer={
-        <button
-          type="button"
-          disabled={savingBulkPrice}
-          onClick={onApply}
-          className="w-full h-12 rounded-2xl bg-brand hover:bg-brand-hover text-white font-bold text-sm flex items-center justify-center gap-2"
-        >
-          {savingBulkPrice ? (
-            <Loader2 size={18} className="animate-spin" />
-          ) : (
-            <>
-              <Percent size={16} />
-              <span>{isAr ? 'تطبيق التعديل الجماعي' : 'Apply Bulk Update'}</span>
-            </>
-          )}
-        </button>
-      }
-    >
-      <div className="space-y-4">
-        <div className="flex items-center gap-2 flex-wrap">
-          {['5', '10', '15', '-5', '-10'].map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => onPercentChange(preset)}
-              className={clsx(
-                'min-h-[40px] px-3.5 rounded-xl text-xs font-bold m3-num border',
-                bulkPercent === preset
-                  ? 'bg-brand border-[#EA580C] text-white'
-                  : 'bg-[#F8F9FA] dark:bg-[#0F1115] border-neutral-200 dark:border-neutral-700',
-              )}
-            >
-              {Number(preset) > 0 ? `+${preset}%` : `${preset}%`}
-            </button>
-          ))}
-        </div>
-
-        <div className="space-y-1">
-          <label htmlFor="bulk-pct" className="text-xs font-bold text-muted-foreground">
-            {isAr ? 'النسبة المئوية (موجب للزيادة / سالب للخصم)' : 'Percentage (+ increase / - decrease)'}
-          </label>
-          <input
-            id="bulk-pct"
-            type="number"
-            step="0.5"
-            value={bulkPercent}
-            onChange={(e) => onPercentChange(e.target.value)}
-            className="w-full h-12 px-4 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-base font-extrabold m3-num"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => onTargetChange('ALL')}
-            className={clsx(
-              'min-h-[44px] rounded-xl text-xs font-bold border',
-              bulkTarget === 'ALL'
-                ? 'bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 border-transparent'
-                : 'bg-[#F8F9FA] dark:bg-[#0F1115] border-neutral-200 dark:border-neutral-700',
-            )}
-          >
-            {isAr ? 'كل شرائح البيع' : 'All Selling Tiers'}
-          </button>
-          <button
-            type="button"
-            onClick={() => onTargetChange('BASE')}
-            className={clsx(
-              'min-h-[44px] rounded-xl text-xs font-bold border',
-              bulkTarget === 'BASE'
-                ? 'bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 border-transparent'
-                : 'bg-[#F8F9FA] dark:bg-[#0F1115] border-neutral-200 dark:border-neutral-700',
-            )}
-          >
-            {isAr ? 'السعر الأساسي فقط' : 'Base Price Only'}
-          </button>
-        </div>
       </div>
     </BottomSheet>
   );
@@ -1362,11 +1256,11 @@ function IncomingStockSheet({
     <BottomSheet
       open={open}
       onClose={onClose}
-      title={isAr ? 'تسجيل مخزون وارد جديد' : 'Record Incoming Stock'}
+      title={isAr ? 'وارد مباشر للمخزون' : 'Direct stock in'}
       footer={
         <button
           type="button"
-          disabled={savingIncoming}
+          disabled={savingIncoming || !incProductId}
           onClick={onSave}
           className="w-full h-12 rounded-2xl bg-brand hover:bg-brand-hover text-white font-bold text-sm flex items-center justify-center gap-2"
         >
@@ -1381,6 +1275,7 @@ function IncomingStockSheet({
       }
     >
       <div className="space-y-3.5">
+        <ReceiptGuide isAr={isAr} />
         <div className="space-y-1">
           <label htmlFor="inc-prod" className="text-xs font-bold text-muted-foreground">
             {isAr ? 'الصنف' : 'Product'}
@@ -1391,6 +1286,7 @@ function IncomingStockSheet({
             onChange={(e) => onProductChange(e.target.value)}
             className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
           >
+            <option value="">{isAr ? 'اختر الصنف' : 'Select a product'}</option>
             {products.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name} ({p.sku})
@@ -1419,14 +1315,15 @@ function IncomingStockSheet({
         </div>
         <div className="space-y-1">
           <label htmlFor="inc-notes" className="text-xs font-bold text-muted-foreground">
-            {isAr ? 'المورد / ملاحظات' : 'Supplier / Notes'}
+            {isAr ? 'ملاحظات' : 'Notes'}
           </label>
           <input
             id="inc-notes"
             type="text"
             value={incNotes}
             onChange={(e) => onNotesChange(e.target.value)}
-            placeholder={isAr ? 'اسم المورد أو رقم أذن التوريد' : 'Supplier or PO reference'}
+            maxLength={500}
+            placeholder={isAr ? 'سبب الإضافة أو رقم المرجع' : 'Reason or reference'}
             className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
           />
         </div>
@@ -1446,6 +1343,7 @@ const INITIAL_PRODUCT_FIELDS = {
   lowestRetail: '',
   wholesale: '',
   lowestWholesale: '',
+  lowStockThreshold: String(DEFAULT_LOW_STOCK_THRESHOLD),
   initialQty: '0',
 };
 
@@ -1461,6 +1359,7 @@ function mapProductToFormFields(p: UnifiedProduct) {
     lowestRetail: String(p.lowestRetailPrice || 0),
     wholesale: String(p.wholesalePrice || 0),
     lowestWholesale: String(p.lowestWholesalePrice || 0),
+    lowStockThreshold: String(p.lowStockThreshold),
     initialQty: '0',
   };
 }
@@ -1471,6 +1370,7 @@ function buildProductSavePayload(fields: typeof INITIAL_PRODUCT_FIELDS) {
     sku: fields.sku.trim(),
     categoryId: fields.categoryId,
     unit: fields.unit,
+    lowStockThreshold: Number(fields.lowStockThreshold),
     costPrice: Number(fields.cost) || 0,
     baseSellingPrice: Number(fields.sell) || 0,
     retailPrice: Number(fields.retail) || 0,
@@ -1624,6 +1524,7 @@ function InventoryMovementsTab({
           </button>
           <button
             type="button"
+            aria-label={isAr ? 'وارد مباشر' : 'Direct stock in'}
             onClick={onOpenIncoming}
             className="min-h-[42px] px-3 rounded-xl bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 text-xs font-bold flex items-center gap-1"
           >
@@ -1633,6 +1534,7 @@ function InventoryMovementsTab({
         </div>
       </div>
 
+      {movementsSub === 'incoming' && <ReceiptGuide isAr={isAr} />}
       {movementsSub === 'ledger' ? (
         <MovementsLedgerView
           showMovDates={showMovDates}
@@ -1902,6 +1804,7 @@ export default function MobileInventoryHubPage() {
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const [selectedCategory, setSelectedCategory] = useState('ALL');
+  const [lowOnly, setLowOnly] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>('name');
   const [visibleCount, setVisibleCount] = useState(40);
   const [expandedProductId, setExpandedProductId] = useState<string | null>(null);
@@ -1922,15 +1825,12 @@ export default function MobileInventoryHubPage() {
   const [savingCategory, setSavingCategory] = useState(false);
 
   const [bulkPriceOpen, setBulkPriceOpen] = useState(false);
-  const [bulkPercent, setBulkPercent] = useState('5');
-  const [bulkTarget, setBulkTarget] = useState<'ALL' | 'BASE'>('ALL');
-  const [savingBulkPrice, setSavingBulkPrice] = useState(false);
-
   const [countedMap, setCountedMap] = useState<Record<string, number>>({});
   const [stocktakeReason, setStocktakeReason] = useState('');
   const [confirmStocktakeOpen, setConfirmStocktakeOpen] = useState(false);
   const [savingStocktake, setSavingStocktake] = useState(false);
 
+  const incomingRequest = useRef<string | null>(null);
   const [incomingSheetOpen, setIncomingSheetOpen] = useState(false);
   const [incProductId, setIncProductId] = useState('');
   const [incQuantity, setIncQuantity] = useState('1');
@@ -2045,9 +1945,11 @@ export default function MobileInventoryHubPage() {
     }
   };
 
+  const lowProducts = useMemo(() => products.filter(isLowStock), [products]);
+  const productList = activeTab === 'products' && lowOnly ? lowProducts : products;
   const filteredProducts = useMemo(
-    () => filterInventoryProducts(products, deferredSearch, selectedCategory, sortMode),
-    [products, deferredSearch, selectedCategory, sortMode],
+    () => filterInventoryProducts(productList, deferredSearch, selectedCategory, sortMode),
+    [productList, deferredSearch, selectedCategory, sortMode],
   );
 
   const filteredStocktake = useMemo(() => {
@@ -2079,6 +1981,10 @@ export default function MobileInventoryHubPage() {
     const valid = Boolean(prodFields.name.trim() && prodFields.sku.trim() && prodFields.categoryId);
     if (!valid || savingProduct) {
       showToast(isAr ? 'أكمل اسم الصنف والكود والفئة.' : 'Please fill name, SKU, and category.', 'error');
+      return;
+    }
+    if (!prodFields.lowStockThreshold.trim() || !validThreshold(Number(prodFields.lowStockThreshold))) {
+      showToast(isAr ? 'أدخل عددًا صحيحًا غير سالب لحد التنبيه.' : 'Enter a non-negative whole number for the threshold.', 'error');
       return;
     }
     setSavingProduct(true);
@@ -2144,31 +2050,14 @@ export default function MobileInventoryHubPage() {
     await reloadProducts(true);
   };
 
-  const handleApplyBulkPricing = async () => {
-    const pct = Number(bulkPercent);
-    if (!Number.isFinite(pct) || pct === 0 || savingBulkPrice) {
-      showToast(isAr ? 'أدخل نسبة مئوية صحيحة غير صفرية.' : 'Enter a valid non-zero percentage.', 'error');
-      return;
-    }
-    setSavingBulkPrice(true);
-    try {
-      const res = await bulkAdjustProductPrices(pct, bulkTarget);
-      if (!res.success) {
-        showToast(res.error || (isAr ? 'تعذر التحديث الجماعي.' : 'Bulk update failed.'), 'error');
-        return;
-      }
-      invalidateAllInventory();
-      setBulkPriceOpen(false);
-      const signedPct = pct > 0 ? `+${pct}%` : `${pct}%`;
-      const count = res.count ?? products.length;
-      showToast(
-        isAr ? `تم تعديل أسعار ${count} صنف بنسبة ${signedPct}.` : `Adjusted ${count} products by ${signedPct}.`,
-        'success',
-      );
-      await reloadProducts(true);
-    } finally {
-      setSavingBulkPrice(false);
-    }
+  const handleApplyBulkPricing = (count: number, percent: number) => {
+    invalidateAllInventory();
+    setBulkPriceOpen(false);
+    showToast(
+      isAr ? `تم تعديل أسعار ${count} صنف بنسبة ${percent}%.` : `Adjusted ${count} products by ${percent}%.`,
+      'success',
+    );
+    void reloadProducts(true);
   };
 
   const stocktakeRequest = useRef<{ key: string; id: string } | null>(null);
@@ -2230,7 +2119,7 @@ export default function MobileInventoryHubPage() {
   };
 
   const openIncomingSheet = () => {
-    setIncProductId(products[0]?.id ?? '');
+    setIncProductId('');
     setIncQuantity('1');
     setIncNotes('');
     setIncomingSheetOpen(true);
@@ -2245,15 +2134,18 @@ export default function MobileInventoryHubPage() {
     }
     setSavingIncoming(true);
     try {
+      incomingRequest.current ??= crypto.randomUUID();
       await createIncomingStock({
+        requestId: incomingRequest.current,
         productId: incProductId,
         quantity: qty,
         notes: incNotes.trim() || undefined,
       });
+      incomingRequest.current = null;
       invalidateAllInventory();
       setIncomingSheetOpen(false);
       showToast(isAr ? 'تم تسجيل الوارد وزيادة المخزون بنجاح.' : 'Incoming stock recorded.', 'success');
-      await reloadMovements(true);
+      await Promise.all([reloadMovements(true), reloadProducts(true)]);
     } catch {
       showToast(isAr ? 'تعذر تسجيل المخزون الوارد.' : 'Failed to record incoming stock.', 'error');
     } finally {
@@ -2308,6 +2200,13 @@ export default function MobileInventoryHubPage() {
         </div>
       )}
 
+      {activeTab === 'products' && (
+        <button type="button" aria-pressed={lowOnly}
+          onClick={() => { setLowOnly(!lowOnly); setVisibleCount(40); }}
+          className="min-h-11 rounded-xl border border-border bg-card px-4 text-xs font-bold text-amber-800 dark:text-amber-300 aria-pressed:bg-amber-100 aria-pressed:text-amber-900">
+          {isAr ? 'نقص المخزون' : 'Low stock'} ({lowProducts.length}) {lowOnly && ' ×'}
+        </button>
+      )}
       {activeTab === 'products' && (
         <InventoryProductsTab
           productsCount={products.length}
@@ -2423,18 +2322,10 @@ export default function MobileInventoryHubPage() {
         onSave={() => void handleSaveProduct()}
       />
 
-      <BulkPricingSheet
-        open={bulkPriceOpen}
-        productsCount={products.length}
-        bulkPercent={bulkPercent}
-        bulkTarget={bulkTarget}
-        savingBulkPrice={savingBulkPrice}
-        isAr={isAr}
-        onClose={() => setBulkPriceOpen(false)}
-        onPercentChange={setBulkPercent}
-        onTargetChange={setBulkTarget}
-        onApply={() => void handleApplyBulkPricing()}
-      />
+      <BottomSheet open={bulkPriceOpen} onClose={() => setBulkPriceOpen(false)}
+        title={isAr ? 'تعديل الأسعار جماعياً (%)' : 'Bulk Price Adjustment (%)'}>
+        <BulkPriceForm isAr={isAr} onApplied={handleApplyBulkPricing} onCancel={() => setBulkPriceOpen(false)} />
+      </BottomSheet>
 
       <ConfirmStocktakeSheet
         open={confirmStocktakeOpen}
@@ -2477,7 +2368,7 @@ export default function MobileInventoryHubPage() {
         incNotes={incNotes}
         savingIncoming={savingIncoming}
         isAr={isAr}
-        onClose={() => setIncomingSheetOpen(false)}
+        onClose={() => { if (!savingIncoming) setIncomingSheetOpen(false); }}
         onProductChange={setIncProductId}
         onQuantityChange={setIncQuantity}
         onNotesChange={setIncNotes}
@@ -2485,4 +2376,16 @@ export default function MobileInventoryHubPage() {
       />
     </div>
   );
+}
+
+function ReceiptGuide({ isAr }: { isAr: boolean }) {
+    return (
+        <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm leading-relaxed">
+            <p>{isAr ? 'الوارد المباشر يزيد كمية المخزون فقط ولا يغيّر حساب المورد.' : 'Direct stock in increases stock only. Supplier balances stay unchanged.'}</p>
+            <p>{isAr ? 'لو البضاعة من مورد، سجّلها مرة واحدة في التوريدات مع التكلفة والمدفوع.' : 'For a purchase, record the items, cost and payment once under supplier receipts.'}</p>
+            <Link href="/m/suppliers/incoming" className="font-bold text-primary underline underline-offset-4">
+                {isAr ? 'فتح توريدات الموردين' : 'Open supplier receipts'}
+            </Link>
+        </div>
+    );
 }

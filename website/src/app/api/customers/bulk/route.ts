@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { appCache, CACHE_TAGS } from '@/lib/cache';
 import { jsonErrorResponse, ValidationError } from '@/lib/errors';
-import getPrisma from '@/lib/prisma';
+import { authorizedWrite } from '@/lib/write-actor';
 import {
   bulkCustomerImportSchema,
   checkApiRateLimit,
@@ -40,11 +40,10 @@ export async function POST(request: Request) {
       balance: item.balance,
     }));
 
-    const prisma = getPrisma();
-    const result = await prisma.customer.createMany({
+    const result = await authorizedWrite('customers', tx => tx.customer.createMany({
       data: validData,
       skipDuplicates: true,
-    });
+    }));
 
     appCache.invalidateTags([CACHE_TAGS.CUSTOMERS, CACHE_TAGS.DEBTS, CACHE_TAGS.DASHBOARD]);
 

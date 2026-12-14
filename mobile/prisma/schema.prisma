@@ -87,6 +87,7 @@ model Product {
 
   // New Fields for Refund System
   defectiveStock Int @default(0)
+  lowStockThreshold Int @default(10)
   totalRefunded  Int @default(0)
 
   inventoryItems   Inventory[]

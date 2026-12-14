@@ -4,10 +4,13 @@ import { useState, useEffect, useRef, useMemo, useDeferredValue } from 'react';
 import dynamic from 'next/dynamic';
 import { useLocale } from 'next-intl';
 import { roundMoney } from '@/lib/mobile-erp';
+import { normalizeSearch } from '@/lib/customer-search';
+import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
+import { BalanceAdjustment, CashTender, CheckoutStatus, FavoriteButton, useFavorites, useSaleCheckout } from '@/components/sales/CheckoutTools';
 import WalkInPaymentDialog from '@/components/sales/WalkInPaymentDialog';
 import { Loader2, Settings2, X, ChevronDown, ChevronUp, Printer, Check, Plus, AlertCircle, ShoppingBag, Lock } from 'lucide-react';
 import { salePayment, useInvoiceBalance } from '@/lib/use-invoice-balance';
-import { getProducts, processSale } from '@/app/actions/sales';
+import { getProducts } from '@/app/actions/sales';
 import { searchCustomers } from '@/app/actions/customers';
 import { getCurrentUser } from '@/app/actions/permissions';
 import clsx from 'clsx';
@@ -123,10 +126,11 @@ function generateRandomCustomerCode(): string {
 
 export default function SalesPage() {
     const locale = useLocale();
+    const localize = (ar: string, en: string) => locale.startsWith('ar') ? ar : en;
     const [initialDefaults] = useState<PrintDefaults>(() => readSavedPrintDefaults());
 
     const [loading, setLoading] = useState(true);
-    const [processing, setProcessing] = useState(false);
+    const isAr = locale.startsWith('ar');
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [showSuccess, setShowSuccess] = useState(false);
@@ -199,6 +203,7 @@ export default function SalesPage() {
     const [showCustomerSuggestions, setShowCustomerSuggestions] = useState(false);
     const customerSearchRef = useRef<HTMLDivElement>(null);
     const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const searchVersion = useRef(0);
 
     // Signed-in Seller Info (permanently locked to active user)
     const [signedInUser, setSignedInUser] = useState<{ id: string; name: string | null; username: string; role: string } | null>(null);
@@ -252,7 +257,7 @@ export default function SalesPage() {
             setIsMobileScreen(w < 768);
         };
         checkScreen();
-        window.addEventListener('resize', checkScreen);
+        // Choose the initial layout once. Resizing must never unmount an in-progress sale.
 
         const handleClickOutside = (event: MouseEvent) => {
             const target = event.target as Node;
@@ -267,7 +272,6 @@ export default function SalesPage() {
         return () => {
             cancelled = true;
             document.removeEventListener('mousedown', handleClickOutside);
-            window.removeEventListener('resize', checkScreen);
         };
     }, []);
 
@@ -287,11 +291,23 @@ export default function SalesPage() {
     
     const walkIn = !selectedCustomerId && !customerName.trim();
     const { checkoutMethod, checkoutPaid: draftPaid } = salePayment(walkIn, paymentMethod, amountPaid, invoiceTotal);
-    const balance = useInvoiceBalance(previousBalance, invoiceTotal, draftPaid);
+    const balance = useInvoiceBalance(previousBalance, invoiceTotal, draftPaid, isAr);
+    const checkout = useSaleCheckout(locale, checkoutMethod, draftPaid, balance);
+    const processing = checkout.locked;
+    const favorites = useFavorites(signedInUser?.id);
+    const dirty = !!(cart.length || customerName || phone1 || address || checkout.tender || amountPaid !== '');
+    const confirmDiscard = useUnsavedChanges(dirty, locale, showSuccess);
 
     // Handlers
     const handleCustomerNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const val = e.target.value;
+        const version = ++searchVersion.current;
+        setSearchResults([]);
+        if (selectedCustomerId) {
+            setPhone1('');
+            setAddress('');
+            setCity('');
+        }
         setCustomerName(val);
         setSelectedCustomerId(null); // Clear selected if they type
         balance.reset();
@@ -307,9 +323,11 @@ export default function SalesPage() {
         searchTimeoutRef.current = setTimeout(async () => {
             try {
                 const results = await searchCustomers(val);
-                setSearchResults(results as any[]);
+                if (version !== searchVersion.current) return;
+                setSearchResults(results);
                 setShowCustomerSuggestions(results.length > 0);
             } catch {
+                if (version !== searchVersion.current) return;
                 setSearchResults([]);
                 setShowCustomerSuggestions(false);
             }
@@ -317,6 +335,7 @@ export default function SalesPage() {
     };
 
     const selectCustomer = (cust: CustomerSearch) => {
+        searchVersion.current++;
         setCustomerName(cust.name);
         setSelectedCustomerId(cust.id);
         setPhone1(cust.phone || '');
@@ -329,10 +348,10 @@ export default function SalesPage() {
 
     const filteredProducts = useMemo(() => {
         if (!deferredSearchQuery) return [];
-        const lowerQuery = deferredSearchQuery.toLowerCase();
+        const lowerQuery = normalizeSearch(deferredSearchQuery);
         return products.filter(p => p.stock > 0 && (
-            p.name.toLowerCase().includes(lowerQuery) || 
-            p.sku.toLowerCase().includes(lowerQuery)
+            normalizeSearch(p.name).includes(lowerQuery) ||
+            normalizeSearch(p.sku).includes(lowerQuery)
         )).slice(0, 10);
     }, [products, deferredSearchQuery]);
 
@@ -397,21 +416,19 @@ export default function SalesPage() {
     };
 
     const handleCheckoutAndPrint = async (paymentConfirmed = false) => {
-        if (cart.length === 0 || processing || showSuccess) return;
+        if (cart.length === 0 || checkout.saving || checkout.invalid || showSuccess) return;
         if (walkIn && !paymentConfirmed) {
             setConfirmWalkIn(true);
             return;
         }
 
         setConfirmWalkIn(false);
-        setProcessing(true);
         setError(null);
 
         try {
             const invalidItem = cart.find(item => !item.quantity || item.quantity <= 0);
             if (invalidItem) {
                 setError(`يرجى إدخال كمية صحيحة للصنف: ${invalidItem.nameOverride}`);
-                setProcessing(false);
                 return;
             }
 
@@ -429,19 +446,19 @@ export default function SalesPage() {
                 customerAddress: address
             };
 
-            const result = await processSale(
-                itemsToProcess,
-                checkoutMethod,
-                buyerInfo,
-                signedInUser?.id,
-                signedInUser?.id,
-                draftPaid,
-                selectedCustomerId || undefined,
-                balance.correction,
-            );
+            const invoice = await checkout.submit({
+                sellerId: signedInUser?.id,
+                method: checkoutMethod,
+                items: itemsToProcess,
+                buyer: buyerInfo,
+                amountPaid: draftPaid,
+                customerId: selectedCustomerId || undefined,
+                balanceCorrection: balance.correction,
+                balanceReason: balance.balanceReason,
+            });
 
-            if (result.success && result.invoice) {
-                setSavedTotals(result.invoice);
+            if (invoice) {
+                setSavedTotals(invoice);
                 setShowSuccess(true);
                 mobileCache.invalidateTags([
                     MOBILE_CACHE_TAGS.DASHBOARD,
@@ -461,7 +478,7 @@ export default function SalesPage() {
                 updateHistory('address', address);
 
                 // Set sequence ID to the actual invoice ID for the printout
-                setSequenceId(parseInt(result.invoice.id.slice(-4), 16).toString());
+                setSequenceId(parseInt(invoice.id.slice(-4), 16).toString());
                 
                 // Wait for state to update, then print, then clear
                 setTimeout(() => {
@@ -490,19 +507,16 @@ export default function SalesPage() {
                         
                         setCustomerCode(Math.floor(10000 + Math.random() * 90000).toString());
                         setAmountPaid('');
+                        checkout.reset();
                         balance.reset();
                         setPreviousBalance(0);
                         getProducts().then(setProducts).catch(() => undefined);
                     }, 1000);
                 }, 500);
-            } else {
-                setError(result.error || "حدث خطأ أثناء معالجة الفاتورة");
             }
         } catch (err) {
             console.error(err);
-            setError("حدث خطأ في الاتصال");
-        } finally {
-            setProcessing(false);
+            setError(isAr ? 'تعذر تجهيز الفاتورة. راجع سجل الفواتير.' : 'Could not prepare the receipt. Check invoice history.');
         }
     };
 
@@ -528,7 +542,15 @@ export default function SalesPage() {
     }
 
     return (
-        <div className="bg-background flex flex-col lg:flex-row print:block rounded-2xl overflow-hidden border border-border max-w-full" dir="rtl" data-print-invoice-wrapper>
+        <>
+        {checkout.locked && (
+            <div className="fixed inset-0 z-[210] grid place-items-center bg-black/50 p-4 print:hidden">
+                <div className="max-w-sm rounded-xl bg-card p-4 text-foreground">
+                    <CheckoutStatus checkout={checkout} onRetry={() => void handleCheckoutAndPrint(true)} />
+                </div>
+            </div>
+        )}
+        <div inert={checkout.locked} className="bg-background flex flex-col lg:flex-row print:block rounded-2xl overflow-hidden border border-border max-w-full" dir="rtl" data-print-invoice-wrapper>
             <datalist id="warehouse-history">
                 {history.warehouseName?.map(v => <option key={v} value={v} />)}
             </datalist>
@@ -669,7 +691,20 @@ export default function SalesPage() {
                                 <h2 className="font-bold text-sm text-foreground flex items-center gap-1.5"><Settings2 size={16} className="text-primary shrink-0" /> إعدادات الطباعة</h2>
                                 <button
                                     type="button"
-                                    onClick={() => setActiveView('quick')}
+                                    onClick={() => {
+                                        if (!confirmDiscard()) return;
+                                        setCart([]);
+                                        setCustomerName('');
+                                        setSelectedCustomerId(null);
+                                        setAddress('');
+                                        setPhone1('');
+                                        setAmountPaid('');
+                                        setPreviousBalance(0);
+                                        setPaymentMethod('CASH');
+                                        balance.reset();
+                                        checkout.reset();
+                                        setActiveView('quick');
+                                    }}
                                     className="px-2.5 py-1 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
                                 >
                                     <ShoppingBag size={12} />
@@ -783,10 +818,14 @@ export default function SalesPage() {
                                     البيع بدون عميل يتطلب سداد كامل المبلغ. اختار عميل أو اكتب اسمه للبيع الآجل.
                                 </p>
                             )}
+                            <div className="mb-3 space-y-2">
+                                <CashTender checkout={checkout} total={invoiceTotal} />
+                                {!processing && <CheckoutStatus checkout={checkout} onRetry={() => void handleCheckoutAndPrint(true)} />}
+                            </div>
                             <button
                                 type="button"
                                 onClick={() => void handleCheckoutAndPrint()}
-                                disabled={processing || showSuccess || cart.length === 0}
+                                disabled={processing || showSuccess || checkout.invalid || cart.length === 0}
                                 className={clsx(
                                     "w-full font-bold py-3.5 px-4 rounded-xl transition-colors flex justify-center items-center gap-2 shadow-sm",
                                     cart.length === 0 ? "bg-secondary text-muted-foreground cursor-not-allowed shadow-none" : "bg-primary hover:bg-primary/90 text-primary-foreground"
@@ -882,6 +921,7 @@ export default function SalesPage() {
                                         onFocus={() => setShowCustomerSuggestions(true)}
                                         className="font-bold text-gray-900 border-b border-gray-300 flex-1 min-w-0 w-full pb-1 bg-transparent outline-none placeholder:font-normal placeholder:text-gray-400" 
                                         placeholder="اكتب اسم العميل للبحث..."
+                                        title={localize('ابحث بالاسم أو رقم الهاتف', 'Search by name or phone')}
                                     />
                                     {showCustomerSuggestions && searchResults.length > 0 && (
                                         <div className="absolute top-full right-0 w-full mt-1 bg-white border border-gray-200 shadow-lg rounded-lg z-[100] max-h-48 overflow-y-auto print-hidden">
@@ -925,6 +965,19 @@ export default function SalesPage() {
                             </div>
                         </div>
                     </div>
+
+                    {favorites.ids.size > 0 && (
+                        <div dir={localize('rtl', 'ltr')} className="mb-2 flex items-center gap-2 overflow-x-auto text-xs print:hidden">
+                            <strong>{localize('المفضلة', 'Favorites')}</strong>
+                            {products.filter(p => favorites.ids.has(p.id)).map(p => (
+                                <div key={p.id} className="flex items-center rounded-xl border border-amber-300 bg-amber-50">
+                                    <button type="button" disabled={p.stock <= 0} onClick={() => addToCart(p)}
+                                        className="min-h-11 max-w-44 truncate ps-3 font-bold disabled:opacity-50">{p.name}</button>
+                                    <FavoriteButton product={p} isAr={isAr} active toggle={favorites.toggle} />
+                                </div>
+                            ))}
+                        </div>
+                    )}
 
                     {/* Line Items */}
                     <div className="min-h-[140px] overflow-x-auto">
@@ -987,13 +1040,16 @@ export default function SalesPage() {
                                         {showProductDropdown && searchQuery && (
                                             <div className="absolute top-full right-0 w-full min-w-[240px] max-w-[420px] mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-[100] max-h-[300px] overflow-y-auto">
                                                 {filteredProducts.map(p => (
-                                                    <button key={p.id} onClick={() => addToCart(p)} className="w-full text-right p-3 border-b hover:bg-gray-50 flex justify-between items-center group cv-row">
+                                                    <div key={p.id} className="flex items-center">
+                                                    <FavoriteButton product={p} isAr={isAr} active={favorites.ids.has(p.id)} toggle={favorites.toggle} />
+                                                    <button onClick={() => addToCart(p)} className="w-full text-right p-3 border-b hover:bg-gray-50 flex justify-between items-center group cv-row">
                                                         <div>
                                                             <div className="font-bold group-hover:text-blue-600 transition-colors">{p.name}</div>
                                                             <div className="text-xs text-gray-600 mt-0.5">{p.sku} <span className="mx-1">•</span> متوفر: <span className="font-bold text-gray-800">{p.stock}</span></div>
                                                         </div>
                                                         <div className="font-black text-blue-700">{p.baseSellingPrice}</div>
                                                     </button>
+                                                    </div>
                                                 ))}
                                                 {filteredProducts.length === 0 && (
                                                     <div className="p-4 text-center text-gray-600 text-sm">لا توجد نتائج مطابقة</div>
@@ -1065,6 +1121,7 @@ export default function SalesPage() {
                                         aria-label="طريقة الدفع" value={checkoutMethod}
                                         onChange={e => {
                                             const m = e.target.value as PaymentMethodType;
+                                            checkout.setTender('');
                                             setPaymentMethod(m);
                                             setAmountPaid('');
                                         }}
@@ -1096,12 +1153,7 @@ export default function SalesPage() {
                                         onChange={e => balance.editCurrent(e.target.value)} />
                                 </div>
                             </div>
-                            {balance.correction && !savedTotals && (
-                                <div className="p-2 text-xs text-amber-900 bg-amber-50 print:hidden">
-                                    هيتعدل الرصيد السابق من {previousBalance} إلى {balance.previous} عند الحفظ.
-                                    <button type="button" onClick={balance.reset} className="mx-2 font-bold underline">تراجع</button>
-                                </div>
-                            )}
+                            {!savedTotals && <BalanceAdjustment balance={balance} isAr={isAr} />}
                         </div>
                     </div>
 
@@ -1137,12 +1189,14 @@ export default function SalesPage() {
                             <Check size={40} strokeWidth={4} />
                         </div>
                         <div className="text-center">
-                            <h2 className="text-3xl font-black tracking-tight mb-1">تم إصدار الفاتورة</h2>
-                            <p className="text-gray-600 font-medium">جاري تجهيز الطباعة...</p>
+                            <h2 role="status" className="text-3xl font-black tracking-tight mb-1">{localize('تم إصدار الفاتورة', 'Invoice issued successfully')}</h2>
+                            {checkout.change > 0 && <p>{localize('الباقي للعميل', 'Change due')} {checkout.change.toFixed(2)}</p>}
+                            <p className="text-gray-600 font-medium">{localize('جاري تجهيز الطباعة...', 'Preparing to print…')}</p>
                         </div>
                     </div>
                 </div>
             )}
         </div>
+        </>
     );
 }

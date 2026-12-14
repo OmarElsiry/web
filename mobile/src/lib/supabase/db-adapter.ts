@@ -393,7 +393,10 @@ function applySelectProjection(row: Record<string, any>, select?: Record<string,
  * Builds a Prisma-compatible client backed by Supabase HTTPS PostgREST (`@supabase/supabase-js`),
  * enabling full live database operations in HTTPS-only runtimes where direct TCP port 5432 is blocked.
  */
-export function createSupabasePrismaAdapter(env: NodeJS.ProcessEnv = process.env): any {
+export function createSupabasePrismaAdapter(
+  env: NodeJS.ProcessEnv = process.env,
+  context?: { actorId: string; origin: 'web' | 'mobile' },
+): any {
   const cfg = getSupabaseConfig(env);
   if (!cfg.url || !(cfg.serviceRoleKey || cfg.anonKey)) {
     throw new Error('Supabase URL and key are required to initialize the Supabase database adapter.');
@@ -432,7 +435,10 @@ export function createSupabasePrismaAdapter(env: NodeJS.ProcessEnv = process.env
     },
     global: {
       fetch: sessionAwareFetch,
-      headers: { 'X-Client-Info': 'omar-web-supabase-adapter/1.0' },
+      headers: {
+        'X-Client-Info': 'omar-web-supabase-adapter/1.0',
+        ...(context && hasPrivilegedAdminKey ? { 'X-Zone-Actor': context.actorId, 'X-Zone-Origin': context.origin } : {}),
+      },
     },
   });
 

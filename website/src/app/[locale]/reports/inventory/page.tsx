@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo, useDeferredValue } fr
 import { Printer, Search, RefreshCw, Layers, TrendingUp, MapPin, ArrowLeft, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import Link from "next/link";
 import { useLocale } from "next-intl";
+import { isLowStock } from "@/lib/stock-alerts";
 import { printElement } from "@/components/ui/PrintExport";
 
 interface LocationBreakdown {
@@ -20,6 +21,7 @@ interface ProductReportItem {
   costPrice: number;
   baseSellingPrice: number;
   totalStock: number;
+  lowStockThreshold: number;
   locations: LocationBreakdown[];
 }
 
@@ -80,7 +82,7 @@ function InventoryReportRow({ p, isRtl }: { p: ProductReportItem; isRtl: boolean
         </td>
         <td className="px-6 py-4 text-center text-xs text-slate-400 capitalize print:text-slate-700">{p.unit}</td>
         <td className={`px-6 py-4 font-semibold whitespace-nowrap ${alignCell}`}>
-          <span className={p.totalStock < 10 ? "text-rose-400 font-bold" : "text-slate-100 print:text-slate-900"}>
+          <span className={isLowStock(p) ? "text-rose-400 font-bold" : "text-slate-100 print:text-slate-900"}>
             {p.totalStock.toLocaleString()}
           </span>
         </td>

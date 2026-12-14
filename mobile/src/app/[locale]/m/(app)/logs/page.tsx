@@ -1,5 +1,6 @@
 'use client';
 
+import { ChangeJournal } from '@/components/ChangeJournal';
 import React, { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
@@ -210,6 +211,7 @@ function AuditLogsContent() {
 
   return (
     <div className="space-y-3.5">
+      <ChangeJournal />
       <div className="flex items-center gap-2">
         <SearchInput
           variant="mobile"

@@ -32,6 +32,7 @@ export async function GET(request: NextRequest) {
 
         // Fetch all products with categories and inventory locations
         const products = await prisma.product.findMany({
+            where: { archivedAt: null },
             include: {
                 category: true,
                 inventoryItems: {

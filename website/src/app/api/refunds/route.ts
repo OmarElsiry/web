@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import getPrisma from '@/lib/prisma';
 import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
+import { requireInvoiceAccess } from '@/lib/invoice-settlements';
 import { jsonErrorResponse } from '@/lib/errors';
 import { checkApiRateLimit, requireApiAuth } from '@/lib/security';
 
@@ -19,6 +20,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    await requireInvoiceAccess(auth.userId);
     const key = buildCacheKey({ namespace: 'api:refunds:list' });
     const { value, cacheStatus } = await appCache.getOrSet(
       key,

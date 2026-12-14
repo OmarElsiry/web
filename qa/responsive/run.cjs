@@ -233,8 +233,8 @@ async function creditCycle(mobile, web) {
     await detail.waitFor();
     const print = detail.getByRole('link', { name: /Print/ }).first();
     await print.click();
-    await mobile.getByText('الرصيد السابق', { exact: true }).waitFor();
-    for (const [label, expected] of [['الرصيد السابق', 100000], ['متبقي الفاتورة', 100000], ['رصيد حساب العميل بعد الفاتورة', 200000]]) {
+    await mobile.getByText('Previous Balance', { exact: true }).waitFor();
+    for (const [label, expected] of [['Previous Balance', 100000], ['Invoice Due at Issue', 100000], ['Customer Balance at Issue', 200000], ['Customer Balance Now', 200000]]) {
       const visible = await mobile.getByText(label, { exact: true }).locator('xpath=following-sibling::*[1]').innerText();
       assert.ok(amounts(visible).includes(expected), label + ' ' + visible);
     }
@@ -728,7 +728,7 @@ async function refundCycle() {
           await expect(submit).toBeDisabled();
           await returns.getByRole('button', { name: /Increase refund/ }).click();
           await submit.click();
-          await returns.getByText(/Debt reduction/).first().waitFor();
+          await returns.getByText(/Refund recorded. Debt reduced by EGP 1000/).first().waitFor();
         } else {
           await go(returns, other, '/invoices');
           await returns.locator('div[data-id="' + id + '"]').getByText(customer, { exact: true }).click();

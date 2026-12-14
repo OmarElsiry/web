@@ -541,6 +541,7 @@
       "ROOT": "مالك النظام"
     },
     "permissions": {
+      "adjust_balances": "تسوية الأرصدة",
       "dashboard": "الوصول للوحة التحكم",
       "sales": "نقطة البيع (POS)",
       "stocktake": "جرد المخزون",

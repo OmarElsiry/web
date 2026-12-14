@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback, useMemo, useDeferredValue } from 'react';
 import { Tag, Edit, Percent, Loader2, X, Check, RefreshCw } from 'lucide-react';
-import { getInventory, updateProduct, bulkAdjustProductPrices } from '@/app/actions/inventory';
+import { BulkPriceForm } from '@/components/BulkPriceForm';
+import { getUnifiedProducts, updateProduct } from '@/app/actions/inventory';
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import { sliceVisibleItems } from '@/lib/mobile-erp';
 import { useTranslations, useLocale } from 'next-intl';
@@ -22,7 +23,10 @@ interface InventoryPricingItem {
     };
 }
 
-const BULK_PRESETS = [5, 10, 15, -5, -10];
+async function fetchPricingProducts(): Promise<InventoryPricingItem[]> {
+    const products = await getUnifiedProducts();
+    return products.map(product => ({ id: product.id, product }));
+}
 
 export default function PricingPage() {
     const t = useTranslations('Pricing');
@@ -43,8 +47,6 @@ export default function PricingPage() {
     const [editSell, setEditSell] = useState('');
 
     const [isBulkOpen, setIsBulkOpen] = useState(false);
-    const [bulkPercent, setBulkPercent] = useState('5');
-    const [bulkTier, setBulkTier] = useState<'ALL' | 'BASE'>('ALL');
     const [saving, setSaving] = useState(false);
     const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -53,10 +55,7 @@ export default function PricingPage() {
         try {
             const data = await mobileCache.getOrFetch(
                 'desktop:pricing',
-                async () => {
-                    const res = await getInventory();
-                    return Array.isArray(res) ? (res as InventoryPricingItem[]) : [];
-                },
+                fetchPricingProducts,
                 {
                     force,
                     ttlMs: 30_000,
@@ -77,10 +76,7 @@ export default function PricingPage() {
         mobileCache
             .getOrFetch(
                 'desktop:pricing',
-                async () => {
-                    const res = await getInventory();
-                    return Array.isArray(res) ? (res as InventoryPricingItem[]) : [];
-                },
+                fetchPricingProducts,
                 {
                     ttlMs: 30_000,
                     tags: [MOBILE_CACHE_TAGS.INVENTORY, MOBILE_CACHE_TAGS.PRODUCTS],
@@ -100,28 +96,15 @@ export default function PricingPage() {
         };
     }, []);
 
-    // Deduplicate products in case they exist across multiple warehouse locations
-    const uniqueProducts = useMemo(() => {
-        const seen = new Set<string>();
-        const list: InventoryPricingItem[] = [];
-        for (const item of products) {
-            if (!seen.has(item.product.id)) {
-                seen.add(item.product.id);
-                list.push(item);
-            }
-        }
-        return list;
-    }, [products]);
-
     const filteredProducts = useMemo(() => {
         const q = deferredSearch.trim().toLowerCase();
-        if (!q) return uniqueProducts;
-        return uniqueProducts.filter(
+        if (!q) return products;
+        return products.filter(
             (item) =>
                 item.product.name.toLowerCase().includes(q) ||
                 item.product.sku.toLowerCase().includes(q),
         );
-    }, [uniqueProducts, deferredSearch]);
+    }, [products, deferredSearch]);
 
     const { items: visibleProducts, remainingCount: remainingProducts } = useMemo(
         () => sliceVisibleItems(filteredProducts, visibleCount),
@@ -179,52 +162,25 @@ export default function PricingPage() {
         }
     }, [editingItem, editCost, editSell, isRtl, loadInventory]);
 
-    const handleBulkApply = useCallback(async (e: React.FormEvent) => {
-        e.preventDefault();
-        const pct = Number(bulkPercent);
-        if (!Number.isFinite(pct) || pct === 0 || uniqueProducts.length === 0) return;
-        setSaving(true);
-        setFeedback(null);
-        try {
-            const res = await bulkAdjustProductPrices(pct, bulkTier);
-            if (res.success) {
-                mobileCache.invalidateTags([
-                    MOBILE_CACHE_TAGS.INVENTORY,
-                    MOBILE_CACHE_TAGS.PRODUCTS,
-                    MOBILE_CACHE_TAGS.SALES,
-                ]);
-                setIsBulkOpen(false);
-                const updatedCount = res.count ?? uniqueProducts.length;
-                const signedPct = pct > 0 ? `+${pct}` : `${pct}`;
-                setFeedback({
-                    type: 'success',
-                    message: isRtl
-                        ? `تم تحديث أسعار ${updatedCount} منتج بنسبة ${signedPct}% بنجاح.`
-                        : `Updated prices for ${updatedCount} products by ${signedPct}%.`,
-                });
-                await loadInventory(true);
-            } else {
-                setFeedback({
-                    type: 'error',
-                    message: res.error || (isRtl ? 'تعذر تحديث الأسعار.' : 'Could not update prices.'),
-                });
-            }
-        } catch {
-            setFeedback({ type: 'error', message: isRtl ? 'تعذر تحديث الأسعار.' : 'Failed to apply bulk update.' });
-        } finally {
-            setSaving(false);
-        }
-    }, [bulkPercent, bulkTier, uniqueProducts.length, isRtl, loadInventory]);
+    const handleBulkApply = (count: number, percent: number) => {
+        mobileCache.invalidateTags([MOBILE_CACHE_TAGS.INVENTORY, MOBILE_CACHE_TAGS.PRODUCTS, MOBILE_CACHE_TAGS.SALES]);
+        setIsBulkOpen(false);
+        setFeedback({
+            type: 'success',
+            message: isRtl ? `تم تحديث أسعار ${count} صنف بنسبة ${percent}%.` : `Updated prices for ${count} products by ${percent}%.`,
+        });
+        void loadInventory(true);
+    };
 
     const avgMargin = useMemo(() => {
-        if (uniqueProducts.length === 0) return 0;
-        const total = uniqueProducts.reduce((acc, item) => {
+        if (products.length === 0) return 0;
+        const total = products.reduce((acc, item) => {
             const cost = Number(item.product.costPrice) || 0;
             const sell = Number(item.product.baseSellingPrice) || 0;
             return acc + (sell > 0 ? ((sell - cost) / sell) * 100 : 0);
         }, 0);
-        return total / uniqueProducts.length;
-    }, [uniqueProducts]);
+        return total / products.length;
+    }, [products]);
 
     return (
         <div className="space-y-4 max-w-7xl mx-auto" dir={isRtl ? 'rtl' : 'ltr'}>
@@ -268,7 +224,7 @@ export default function PricingPage() {
                             setFeedback(null);
                             setIsBulkOpen(true);
                         }}
-                        disabled={uniqueProducts.length === 0}
+                        disabled={products.length === 0}
                         className="h-9 inline-flex items-center gap-1.5 px-3.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 transition-colors font-bold text-xs shadow-xs whitespace-nowrap shrink-0"
                     >
                         <Percent size={15} />
@@ -279,7 +235,7 @@ export default function PricingPage() {
 
             {/* Summary Strip */}
             <PricingSummaryStrip
-                uniqueCount={uniqueProducts.length}
+                uniqueCount={products.length}
                 avgMargin={avgMargin}
                 filteredCount={filteredProducts.length}
                 isRtl={isRtl}
@@ -333,18 +289,18 @@ export default function PricingPage() {
             )}
 
             {isBulkOpen && (
-                <BulkPricingModal
-                    productCount={uniqueProducts.length}
-                    bulkPercent={bulkPercent}
-                    bulkTier={bulkTier}
-                    saving={saving}
-                    isRtl={isRtl}
-                    t={t}
-                    onChangePercent={setBulkPercent}
-                    onChangeTier={setBulkTier}
-                    onClose={() => setIsBulkOpen(false)}
-                    onSubmit={handleBulkApply}
-                />
+                <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-4 zone-fade-in">
+                    <div role="dialog" aria-modal="true" aria-label={t('bulkUpdate')}
+                        className="w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-2xl bg-card border border-border p-5 shadow-lg space-y-4">
+                        <div className="flex items-center justify-between">
+                            <h3 className="text-lg font-bold">{t('bulkUpdate')}</h3>
+                            <button type="button" onClick={() => setIsBulkOpen(false)} aria-label={isRtl ? 'إغلاق' : 'Close'}>
+                                <X size={18} />
+                            </button>
+                        </div>
+                        <BulkPriceForm isAr={isRtl} onApplied={handleBulkApply} onCancel={() => setIsBulkOpen(false)} />
+                    </div>
+                </div>
             )}
         </div>
     );
@@ -437,148 +393,6 @@ function EditPriceModal({
                     >
                         {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                         <span>{isRtl ? 'حفظ' : 'Save'}</span>
-                    </button>
-                </div>
-            </form>
-        </div>
-    );
-}
-
-function BulkPricingModal({
-    productCount,
-    bulkPercent,
-    bulkTier,
-    saving,
-    isRtl,
-    t,
-    onChangePercent,
-    onChangeTier,
-    onClose,
-    onSubmit,
-}: {
-    productCount: number;
-    bulkPercent: string;
-    bulkTier: 'ALL' | 'BASE';
-    saving: boolean;
-    isRtl: boolean;
-    t: ReturnType<typeof useTranslations>;
-    onChangePercent: (val: string) => void;
-    onChangeTier: (tier: 'ALL' | 'BASE') => void;
-    onClose: () => void;
-    onSubmit: (e: React.FormEvent) => void;
-}) {
-    return (
-        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-4 zone-fade-in">
-            <form onSubmit={onSubmit} className="w-full max-w-md rounded-2xl bg-card border border-border p-5 shadow-lg space-y-4">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h3 className="text-lg font-bold text-foreground">{t('bulkUpdate')}</h3>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                            {isRtl
-                                ? `تعديل جماعي لـ ${productCount} منتج في معاملة واحدة`
-                                : `Atomic adjustment across ${productCount} products`}
-                        </p>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Close"
-                        className="h-8 w-8 rounded-lg inline-flex items-center justify-center text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
-                    >
-                        <X size={18} />
-                    </button>
-                </div>
-
-                <div>
-                    <label className="block text-xs font-semibold text-muted-foreground mb-2">
-                        {isRtl ? 'نسب سريعة' : 'Quick presets'}
-                    </label>
-                    <div className="grid grid-cols-5 gap-2">
-                        {BULK_PRESETS.map((preset) => {
-                            const active = Number(bulkPercent) === preset;
-                            return (
-                                <button
-                                    key={preset}
-                                    type="button"
-                                    onClick={() => onChangePercent(String(preset))}
-                                    className={clsx(
-                                        'h-9 rounded-lg text-xs font-bold border transition-colors m3-num',
-                                        active
-                                            ? 'bg-primary text-primary-foreground border-primary'
-                                            : 'bg-background text-foreground border-border hover:bg-secondary',
-                                    )}
-                                >
-                                    {preset > 0 ? `+${preset}%` : `${preset}%`}
-                                </button>
-                            );
-                        })}
-                    </div>
-                </div>
-
-                <div>
-                    <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                        {isRtl ? 'نسبة التعديل على سعر البيع (%)' : 'Selling Price Adjustment (%)'}
-                    </label>
-                    <input
-                        type="number"
-                        step="0.5"
-                        required
-                        value={bulkPercent}
-                        onChange={(e) => onChangePercent(e.target.value)}
-                        className="w-full h-10 px-3.5 rounded-xl border border-border bg-background text-sm font-semibold text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 m3-num"
-                    />
-                    <p className="text-xs text-muted-foreground mt-1.5">
-                        {isRtl ? 'استخدم رقم موجب للزيادة أو سالب للتخفيض.' : 'Use positive numbers to increase or negative numbers to discount.'}
-                    </p>
-                </div>
-
-                <div>
-                    <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                        {isRtl ? 'نطاق التسعير' : 'Price tiers to update'}
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                        <button
-                            type="button"
-                            onClick={() => onChangeTier('ALL')}
-                            className={clsx(
-                                'h-10 rounded-xl text-xs font-bold border transition-colors',
-                                bulkTier === 'ALL'
-                                    ? 'bg-primary/10 text-primary border-primary/40'
-                                    : 'bg-background text-muted-foreground border-border hover:text-foreground',
-                            )}
-                        >
-                            {isRtl ? 'كل الشرائح (جملة وتجزئة)' : 'All tiers'}
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => onChangeTier('BASE')}
-                            className={clsx(
-                                'h-10 rounded-xl text-xs font-bold border transition-colors',
-                                bulkTier === 'BASE'
-                                    ? 'bg-primary/10 text-primary border-primary/40'
-                                    : 'bg-background text-muted-foreground border-border hover:text-foreground',
-                            )}
-                        >
-                            {isRtl ? 'السعر الأساسي فقط' : 'Base selling only'}
-                        </button>
-                    </div>
-                </div>
-
-                <div className="flex justify-end gap-2 pt-2">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="h-10 px-4 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-secondary transition-colors"
-                    >
-                        {isRtl ? 'إلغاء' : 'Cancel'}
-                    </button>
-                    <button
-                        type="submit"
-                        disabled={saving}
-                        className="h-10 inline-flex items-center gap-2 px-5 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 disabled:opacity-50 transition-colors"
-                    >
-                        {saving ? <Loader2 size={15} className="animate-spin" /> : <Percent size={15} />}
-                        <span>{isRtl ? 'تطبيق التعديل' : 'Apply'}</span>
                     </button>
                 </div>
             </form>

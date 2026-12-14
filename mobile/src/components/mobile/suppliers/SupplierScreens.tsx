@@ -1,5 +1,6 @@
 'use client';
 
+import { AccountLedger } from '@/components/AccountLedger';
 import { type ReactNode, useState, useTransition } from 'react';
 import { EditReceiptButton, OrderEditing } from '@/components/orders/OrderEditing';
 import { PaymentCorrectionButton, PaymentCorrectionDialog, paymentCorrectionNotice } from '@/components/payments/PaymentCorrectionDialog';
@@ -400,6 +401,7 @@ export function SupplierStatement({ detail }: { detail: SupplierDetailPayload | 
   return (
     <div className="space-y-4">
       <Link href="/m/suppliers" className={secondaryClass}>{copy.suppliers}</Link>
+      <AccountLedger key={supplier.id} kind="supplier" id={supplier.id} balance={supplier.balance} onChange={()=>router.refresh()} />
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="break-words text-xl font-extrabold" dir="auto">{supplier.name}</h1>

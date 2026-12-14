@@ -740,33 +740,41 @@ function OrderCancellation({ kind, orderId, locale, working, onWorking, onBack, 
     }
   }
 
+  const language = isAr ? 0 : 1;
+  const label = (arabic: string, english: string) => isAr ? arabic : english;
   return (
     <div className="min-h-0 space-y-4 overflow-y-auto p-4">
       <p className="text-sm">{sale
-        ? (isAr ? 'بعد التأكيد، الأصناف ترجع لمكان البيع، ومستحق الفاتورة يتشال من رصيد العميل. الإلغاء نهائي.' : 'Confirmation returns the items to their original stock location and removes this invoice’s debt from the customer balance. This is permanent.')
-        : (isAr ? 'الإلغاء نهائي. الأرقام دي بتوضح الأثر المتوقع لو الإلغاء اتنفّذ.' : 'Cancellation is permanent. These figures show its expected effect if it can proceed.')}</p>
-      {!quote && !error && <p role="status" className="text-sm">{isAr ? 'جاري مراجعة الفاتورة…' : 'Checking the invoice…'}</p>}
+        ? label('بعد التأكيد، الأصناف ترجع لمكان البيع، ومستحق الفاتورة يتشال من رصيد العميل. الإلغاء نهائي.', 'Confirmation returns the items to their original stock location and removes this invoice’s debt from the customer balance. This is permanent.')
+        : label('الإلغاء نهائي. الأرقام دي بتوضح الأثر المتوقع لو الإلغاء اتنفّذ.', 'Cancellation is permanent. These figures show its expected effect if it can proceed.')}</p>
+      {sale && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+        {label('يُعكس أثر البيع فقط. أي تعديل يدوي للرصيد السابق يبقى في حساب العميل كتسوية مستقلة.', 'Only the sale is reversed. Any manual change to the opening balance remains on the customer account as a separate adjustment.')}
+      </p>}
+      {!quote && !error && <p role="status" className="text-sm">{label('جاري مراجعة الفاتورة…', 'Checking the invoice…')}</p>}
       {quote && (
         <dl className="flex flex-wrap gap-4 rounded-xl border border-neutral-200 p-3 text-sm dark:border-neutral-800">
-          <div><dt>{sale ? (isAr ? 'إجمالي الفاتورة' : 'Invoice total') : (isAr ? 'إجمالي التوريد' : 'Receipt total')}</dt><dd className="font-bold">{money(quote.totalAmount, locale)}</dd></div>
-          <div><dt>{sale ? (isAr ? 'المبلغ المقبوض' : 'Payment received') : (isAr ? 'المدفوع للمورد' : 'Paid to the supplier')}</dt><dd className="font-bold">{money(quote.amountPaid, locale)}</dd></div>
+          <div><dt>{sale ? label('إجمالي الفاتورة', 'Invoice total') : label('إجمالي التوريد', 'Receipt total')}</dt><dd className="font-bold">{money(quote.totalAmount, locale)}</dd></div>
+          <div><dt>{sale ? label('المبلغ المقبوض', 'Payment received') : label('المدفوع للمورد', 'Paid to the supplier')}</dt><dd className="font-bold">{money(quote.amountPaid, locale)}</dd></div>
         </dl>
       )}
+      {sale && quote && <p className="text-sm font-semibold">
+        {label('قيمة المديونية التي ستُعكس', 'Invoice debt to reverse')} · {money(quote.totalAmount - quote.amountPaid, locale)}
+      </p>}
       {receipt && <SupplierCancellationImpact receipt={receipt} locale={locale} />}
       {quote && !receipt?.blocker && quote.amountPaid > 0 && (
         <label className="flex min-h-11 items-center gap-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/60 dark:text-amber-100">
           <input type="checkbox" checked={paymentAcknowledged} disabled={working} onChange={(event) => setPaymentAcknowledged(event.target.checked)} />
           <span>{sale
-            ? (isAr ? 'أؤكد إلغاء القيد وسأتولى رد المبلغ المقبوض للعميل خارج النظام.' : 'I confirm that I’ll handle returning the payment to the customer outside the app.')
-            : (isAr ? 'أؤكد إلغاء القيد وسأراجع استرداد المبلغ المدفوع من المورد خارج النظام.' : 'I confirm that I’ll handle recovering the supplier payment outside the app.')}</span>
+            ? label('أؤكد إلغاء القيد وسأتولى رد المبلغ المقبوض للعميل خارج النظام.', 'I confirm that I’ll handle returning the payment to the customer outside the app.')
+            : label('أؤكد إلغاء القيد وسأراجع استرداد المبلغ المدفوع من المورد خارج النظام.', 'I confirm that I’ll handle recovering the supplier payment outside the app.')}</span>
         </label>
       )}
-      {(error || receipt?.blocker) && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{(messages[error || receipt?.blocker || ''] ?? messages.save_failed)[isAr ? 0 : 1]}</p>}
+      {(error || receipt?.blocker) && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{(messages[error || receipt?.blocker || ''] ?? messages.save_failed)[language]}</p>}
       <div className="grid gap-2 sm:flex sm:justify-end">
-        <button type="button" className={secondaryClass} disabled={working} onClick={onBack}>{isAr ? 'رجوع' : 'Go back'}</button>
+        <button type="button" className={secondaryClass} disabled={working} onClick={onBack}>{label('رجوع', 'Go back')}</button>
         <button type="button" onClick={() => void confirm()} disabled={working || !quote || Boolean(receipt?.blocker) || error === 'receipt_changed' || error === 'invoice_changed' || (quote.amountPaid > 0 && !paymentAcknowledged)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-red-700 px-4 text-sm font-bold text-white hover:bg-red-800 disabled:opacity-50">
           {working && <Loader2 size={16} className="animate-spin" aria-hidden />}
-          {sale ? (isAr ? 'تأكيد إلغاء الفاتورة' : 'Confirm cancellation') : (isAr ? 'تأكيد إلغاء التوريد' : 'Confirm receipt cancellation')}
+          {sale ? label('تأكيد إلغاء الفاتورة', 'Confirm cancellation') : label('تأكيد إلغاء التوريد', 'Confirm receipt cancellation')}
         </button>
       </div>
     </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { AccountLedger } from '@/components/AccountLedger';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
@@ -35,6 +36,7 @@ import { BottomSheet } from '@/components/mobile/BottomSheet';
 import { PaymentCorrectionButton, PaymentCorrectionDialog, paymentCorrectionNotice } from '@/components/payments/PaymentCorrectionDialog';
 import { getPaymentMethodLabel, type PaymentMethod } from '@/lib/customer-payments';
 import { useMobileToast } from '@/components/mobile/ToastProvider';
+import { normalizeSearch, matchesPhone } from '@/lib/customer-search';
 import { SearchInput } from '@/components/ui/SearchInput';
 
 interface CustomerRow {
@@ -655,13 +657,14 @@ function CustomerProfileBody({
   profileData,
   isAr,
   locale,
-  onCorrectPayment,
+  onCorrectPayment, onAccountChange,
 }: {
   loading: boolean;
   profileData: CustomerProfileData | null;
   isAr: boolean;
   locale: string;
   onCorrectPayment: (id: string) => void;
+  onAccountChange: () => void;
 }) {
   if (loading) {
     return (
@@ -683,6 +686,7 @@ function CustomerProfileBody({
         </span>
       </div>
 
+      <AccountLedger key={profileData.profile.id} kind="customer" id={profileData.profile.id} balance={profileData.profile.balance} onChange={onAccountChange} />
       <section className="space-y-2">
         <h3 className="text-sm font-bold">{isAr ? 'دفعات العميل' : 'Customer payments'}</h3>
         {profileData.payments?.length ? profileData.payments.map((payment) => (
@@ -742,7 +746,7 @@ function CustomerProfileSheet({
   locale,
   onClose,
   onPrint,
-  onCorrectPayment,
+  onCorrectPayment, onAccountChange,
 }: {
   open: boolean;
   loading: boolean;
@@ -752,6 +756,7 @@ function CustomerProfileSheet({
   onClose: () => void;
   onPrint: () => void;
   onCorrectPayment: (id: string) => void;
+  onAccountChange: () => void;
 }) {
   const defaultTitle = isAr ? 'ملف العميل' : 'Customer Profile';
   return (
@@ -778,7 +783,7 @@ function CustomerProfileSheet({
       <CustomerProfileBody
         loading={loading}
         profileData={profileData}
-        onCorrectPayment={onCorrectPayment}
+        onAccountChange={onAccountChange} onCorrectPayment={onCorrectPayment}
         isAr={isAr}
         locale={locale}
       />
@@ -950,14 +955,14 @@ export default function MobileCustomersPage() {
   }, []);
 
   const filteredCustomers = useMemo(() => {
-    const q = deferredSearch.trim().toLowerCase();
+    const q = normalizeSearch(deferredSearch);
     if (!q) return customers;
     return customers.filter(
       (c) =>
-        c.name.toLowerCase().includes(q) ||
-        (c.phone || '').toLowerCase().includes(q) ||
-        (c.address || '').toLowerCase().includes(q) ||
-        (c.governorate || '').toLowerCase().includes(q),
+        normalizeSearch(c.name).includes(q) ||
+        matchesPhone(c.phone, q) ||
+        normalizeSearch(c.address || '').includes(q) ||
+        normalizeSearch(c.governorate || '').includes(q),
     );
   }, [customers, deferredSearch]);
 
@@ -1177,6 +1182,13 @@ export default function MobileCustomersPage() {
         isAr={isAr}
         locale={locale}
         onClose={() => setProfileOpen(false)}
+        onAccountChange={()=>{
+          if(!profileData)return;
+          const id=profileData.profile.id;
+          invalidateCustomerCache();
+          void getCustomerProfile(id).then(data=>setProfileData(cur=>cur?.profile.id===id?data:cur)).catch(()=>undefined);
+          void refreshData().catch(()=>undefined);
+        }}
         onCorrectPayment={setCorrectingPaymentId}
         onPrint={() => {
           if (profileData) {

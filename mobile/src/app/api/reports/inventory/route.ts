@@ -25,6 +25,7 @@ export async function GET(request: Request) {
       async () => {
         const prisma = getPrisma();
         const products = await prisma.product.findMany({
+          where: { archivedAt: null },
           include: {
             category: true,
             inventoryItems: {
@@ -51,6 +52,7 @@ export async function GET(request: Request) {
             category: p.category?.name || 'Uncategorized',
             costPrice,
             baseSellingPrice,
+            lowStockThreshold: p.lowStockThreshold,
             totalStock,
             totalCostValue: totalStock * costPrice,
             totalSellValue: totalStock * baseSellingPrice,

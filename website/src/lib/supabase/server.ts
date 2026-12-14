@@ -57,6 +57,7 @@ export async function createAdminClient() {
   }
 
   return createSupabaseJsClient(cfg.url, cfg.serviceRoleKey, {
+    global: { headers: { 'X-Zone-Origin': 'web' } },
     auth: {
       persistSession: false,
       autoRefreshToken: false,

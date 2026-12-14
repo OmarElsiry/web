@@ -1,5 +1,6 @@
 'use client';
 
+import { ChangeJournal } from '@/components/ChangeJournal';
 import { Suspense, useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { getAuditLogs } from '@/app/actions/audit';
@@ -119,6 +120,7 @@ function LogsContent() {
 
     return (
         <div className="space-y-4" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
+      <ChangeJournal />
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                     <h2 className="text-[clamp(1.125rem,1.2vw+0.45rem,1.5rem)] font-bold tracking-tight text-foreground flex items-center gap-2.5 leading-tight">

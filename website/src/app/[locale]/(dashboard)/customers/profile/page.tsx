@@ -1,5 +1,6 @@
 'use client';
 
+import { AccountLedger } from '@/components/AccountLedger';
 import { Suspense, useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -284,6 +285,7 @@ function ProfileContent() {
                         )}
                     </div>
 
+                    <AccountLedger key={profile.id} kind="customer" id={profile.id} balance={profile.balance} onChange={refreshProfile} />
                     {paymentNotice && <p role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{paymentNotice}</p>}
                     <CustomerPaymentHistoryCard
                         onCorrect={setCorrectingPaymentId}

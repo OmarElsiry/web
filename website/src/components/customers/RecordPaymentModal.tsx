@@ -11,7 +11,8 @@ import {
   Wallet,
 } from 'lucide-react';
 import clsx from 'clsx';
-import { recordCustomerPayment } from '@/app/actions/customers';
+import { runPayment } from '@/app/actions/ledger-payment';
+import { useIntent } from '@/lib/use-intent';
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import {
   PAYMENT_METHODS,
@@ -388,6 +389,7 @@ export function RecordPaymentModal({
   const isAr = locale === 'ar';
   const currentBalance = Math.max(0, roundCurrency(Number(customer.balance) || 0));
 
+  const intent=useIntent();
   const [amountInput, setAmountInput] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('CASH');
   const [notes, setNotes] = useState('');
@@ -450,13 +452,15 @@ export function RecordPaymentModal({
       setServerError(null);
 
       try {
-        const res = await recordCustomerPayment({
+        const result = await runPayment({
+          previousBalance:currentBalance, requestId:intent.id([customer.id,currentBalance,checked]),
           customerId: customer.id,
           amount: checked.normalizedAmount,
           method: checked.method,
           notes: checked.notes || undefined,
         });
 
+        const res='error' in result?{success:false,error:result.error==='balance_changed'?(isAr?'تغير الرصيد، راجع الحساب':'Balance changed. Refresh the account.'):''}:{success:true,payment:result};
         if (!res.success || !res.payment) {
           setServerError(
             res.error ||
@@ -472,6 +476,7 @@ export function RecordPaymentModal({
           MOBILE_CACHE_TAGS.LOGS,
         ]);
 
+        intent.done();
         setSuccessInfo({
           amountPaid: res.payment.amountPaid,
           remainingBalance: res.payment.remainingBalance,
@@ -490,7 +495,7 @@ export function RecordPaymentModal({
         setSubmitting(false);
       }
     },
-    [currentBalance, numericAmount, method, notes, isAr, customer.id, onSuccess],
+    [currentBalance, numericAmount, method, notes, isAr, customer.id, onSuccess,intent],
   );
 
   return (

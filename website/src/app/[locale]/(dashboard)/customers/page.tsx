@@ -27,6 +27,7 @@ import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import { Link } from '@/i18n/routing';
 import clsx from 'clsx';
 import { useTranslations, useLocale } from 'next-intl';
+import { normalizeSearch, matchesPhone } from '@/lib/customer-search';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { sliceVisibleItems } from '@/lib/mobile-erp';
 import { RecordPaymentModal, type PaymentTargetCustomer } from '@/components/customers/RecordPaymentModal';
@@ -286,14 +287,14 @@ export default function CustomersPage() {
     }, []);
 
     const filtered = useMemo(() => {
-        const q = deferredSearch.trim().toLowerCase();
+        const q = normalizeSearch(deferredSearch);
         return customers.filter((c) => {
             if (debtOnly && Number(c.balance) <= 0) return false;
             if (!q) return true;
             return (
-                c.name.toLowerCase().includes(q) ||
-                (c.phone && c.phone.includes(q)) ||
-                (c.governorate && c.governorate.toLowerCase().includes(q))
+                normalizeSearch(c.name).includes(q) ||
+                matchesPhone(c.phone, q) ||
+                normalizeSearch(c.governorate || '').includes(q)
             );
         });
     }, [customers, deferredSearch, debtOnly]);

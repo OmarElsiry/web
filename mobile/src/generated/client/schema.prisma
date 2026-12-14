@@ -86,8 +86,9 @@ model Product {
   archivedAt           DateTime?
 
   // New Fields for Refund System
-  defectiveStock Int @default(0)
-  totalRefunded  Int @default(0)
+  defectiveStock    Int @default(0)
+  lowStockThreshold Int @default(10)
+  totalRefunded     Int @default(0)
 
   inventoryItems   Inventory[]
   transactionItems TransactionItem[]

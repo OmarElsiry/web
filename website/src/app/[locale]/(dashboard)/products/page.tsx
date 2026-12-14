@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback, useDeferredValue } fr
 import { Package, Plus, RefreshCcw, Loader2, X, Check, Edit, Trash2, AlertCircle, FolderPlus, Settings, ArrowUpDown, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, ChevronDown, MapPin } from 'lucide-react';
 import { getUnifiedProducts, getCategories, createProduct, updateProduct, createCategory, deleteCategory, deleteProduct } from '@/app/actions/inventory';
 import clsx from 'clsx';
+import { DEFAULT_LOW_STOCK_THRESHOLD, isLowStock, MAX_LOW_STOCK_THRESHOLD } from '@/lib/stock-alerts';
 import { ArchivedProducts } from '@/components/ArchivedProducts';
 import { useTranslations, useLocale } from 'next-intl';
 import { SearchInput } from '@/components/ui/SearchInput';
@@ -28,6 +29,7 @@ interface Product {
     baseSellingPrice: number;
     unit: string;
     totalStock: number;
+    lowStockThreshold: number;
     percentOfTotal: number;
     locationBreakdown: LocationBreakdown[];
 }
@@ -39,6 +41,13 @@ interface Category {
 }
 
 const ITEMS_PER_PAGE = 15;
+
+function archiveError(reason: string | undefined, isAr: boolean) {
+    if (reason === 'product_has_stock') {
+        return isAr ? 'صفّر رصيد الصنف قبل أرشفته.' : 'The product must have zero stock before archiving.';
+    }
+    return isAr ? 'تعذر أرشفة الصنف.' : 'Could not archive this product.';
+}
 
 export default function ProductsPage() {
     const t = useTranslations('Products');
@@ -52,6 +61,7 @@ export default function ProductsPage() {
     const [submitting, setSubmitting] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const deferredSearch = useDeferredValue(searchQuery);
+    const [lowOnly, setLowOnly] = useState(false);
     const [categoryFilter, setCategoryFilter] = useState<string>('all');
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isEditMode, setIsEditMode] = useState(false);
@@ -81,7 +91,7 @@ export default function ProductsPage() {
         costPrice: 0,
         baseSellingPrice: 0,
         unit: 'piece',
-        initialQuantity: 0
+        lowStockThreshold: String(DEFAULT_LOW_STOCK_THRESHOLD), initialQuantity: 0
     });
 
     const fetchData = useCallback(async () => {
@@ -122,7 +132,7 @@ export default function ProductsPage() {
     const openAddModal = useCallback(() => {
         setIsEditMode(false);
         setEditingId(null);
-        setFormData({ name: '', sku: '', categoryId: '', costPrice: 0, baseSellingPrice: 0, unit: 'piece', initialQuantity: 0 });
+        setFormData({ name: '', sku: '', categoryId: '', costPrice: 0, baseSellingPrice: 0, unit: 'piece', lowStockThreshold: String(DEFAULT_LOW_STOCK_THRESHOLD), initialQuantity: 0 });
         setError(null);
         setIsModalOpen(true);
     }, []);
@@ -137,6 +147,7 @@ export default function ProductsPage() {
             costPrice: product.costPrice,
             baseSellingPrice: product.baseSellingPrice,
             unit: product.unit,
+            lowStockThreshold: String(product.lowStockThreshold),
             initialQuantity: product.totalStock
         });
         setError(null);
@@ -150,11 +161,12 @@ export default function ProductsPage() {
         setError(null);
         try {
             let result;
+            const lowStockThreshold = Number(formData.lowStockThreshold);
             if (isEditMode && editingId) {
                 const { name, sku, categoryId, costPrice, baseSellingPrice, unit } = formData;
-                result = await updateProduct(editingId, { name, sku, categoryId, costPrice, baseSellingPrice, unit });
+                result = await updateProduct(editingId, { name, sku, categoryId, costPrice, baseSellingPrice, unit, lowStockThreshold });
             } else {
-                result = await createProduct(formData);
+                result = await createProduct({ ...formData, lowStockThreshold });
             }
             if (!result.success) {
                 setError(result.error || t('errors.operationFailed'));
@@ -227,7 +239,7 @@ export default function ProductsPage() {
         try {
             const result = await deleteProduct(target.id);
             if (!result.success) {
-                setProductDeleteError(result.error === 'product_has_stock' ? (isRtl ? 'صفّر رصيد الصنف قبل أرشفته.' : 'The product must have zero stock before archiving.') : (isRtl ? 'تعذر أرشفة الصنف.' : 'Could not archive this product.'));
+                setProductDeleteError(archiveError(result.error, isRtl));
             } else {
                 await fetchData();
             }
@@ -311,9 +323,11 @@ export default function ProductsPage() {
         return sortOrder === 'asc' ? <ArrowUp size={14} className="text-primary" /> : <ArrowDown size={14} className="text-primary" />;
     };
 
+    const lowProducts = useMemo(() => products.filter(isLowStock), [products]);
+    const productList = lowOnly ? lowProducts : products;
     const filteredAndSortedItems = useMemo(() => {
         const q = deferredSearch.trim().toLowerCase();
-        const result = (products || []).filter(p => {
+        const result = productList.filter(p => {
             const matchesSearch = !q || p.name.toLowerCase().includes(q) ||
                 p.sku.toLowerCase().includes(q);
             const matchesCategory = categoryFilter === 'all' || p.categoryId === categoryFilter;
@@ -321,7 +335,7 @@ export default function ProductsPage() {
         });
         result.sort((a, b) => compareProducts(a, b, sortField, sortOrder));
         return result;
-    }, [products, deferredSearch, categoryFilter, sortField, sortOrder]);
+    }, [productList, deferredSearch, categoryFilter, sortField, sortOrder]);
 
     // Pagination
     const totalPages = Math.ceil(filteredAndSortedItems.length / ITEMS_PER_PAGE);
@@ -378,6 +392,11 @@ export default function ProductsPage() {
 
             {/* Filters Bar */}
             <div className="flex flex-wrap items-center gap-2.5 bg-card p-3 rounded-xl border border-border shadow-sm">
+                <button type="button" aria-pressed={lowOnly}
+                    onClick={() => { setLowOnly(!lowOnly); setCurrentPage(1); }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-bold text-amber-800 dark:text-amber-300 aria-pressed:bg-amber-100 aria-pressed:text-amber-900">
+                    <AlertCircle size={15} />{isRtl ? 'نقص المخزون' : 'Low stock'} ({lowProducts.length}) {lowOnly && <X size={14} />}
+                </button>
                 {/* Category Filter */}
                     <select
                         aria-label={t('table.category')}
@@ -411,7 +430,7 @@ export default function ProductsPage() {
             {/* Unified Table */}
             <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
-                    <table className={clsx("w-full text-sm", isRtl ? "text-right" : "text-left")}>
+                    <table className="w-full text-sm text-start">
                         <thead className="bg-secondary/30 text-muted-foreground font-semibold border-b border-border">
                             <tr>
                                 <th className="px-4 py-3 w-8"></th>
@@ -419,12 +438,12 @@ export default function ProductsPage() {
                                 {renderSortableHeader('sku', t('table.sku'))}
                                 {renderSortableHeader('category', t('table.category'))}
                                 <th className="px-4 py-3 text-xs">{t('table.unit')}</th>
-                                {renderSortableHeader('cost', t('table.cost'), isRtl ? "text-left" : "text-right")}
-                                {renderSortableHeader('sell', t('table.sell'), isRtl ? "text-left" : "text-right")}
-                                {renderSortableHeader('margin', t('table.margin'), isRtl ? "text-left" : "text-right")}
-                                {renderSortableHeader('stock', t('table.stock'), isRtl ? "text-left" : "text-right")}
-                                {renderSortableHeader('percent', t('table.percentTotal'), isRtl ? "text-left" : "text-right")}
-                                <th className={clsx("px-4 py-3 text-xs", isRtl ? "text-left" : "text-right")}>{t('table.actions')}</th>
+                                {renderSortableHeader('cost', t('table.cost'), "text-end")}
+                                {renderSortableHeader('sell', t('table.sell'), "text-end")}
+                                {renderSortableHeader('margin', t('table.margin'), "text-end")}
+                                {renderSortableHeader('stock', t('table.stock'), "text-end")}
+                                {renderSortableHeader('percent', t('table.percentTotal'), "text-end")}
+                                <th className="px-4 py-3 text-xs text-end">{t('table.actions')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-border">
@@ -454,9 +473,9 @@ export default function ProductsPage() {
                                                 <td className="px-4 py-3 font-mono text-xs">{p.sku}</td>
                                                 <td className="px-4 py-3"><span className="px-2 py-1 bg-secondary rounded text-[10px] font-bold">{p.categoryName}</span></td>
                                                 <td className="px-4 py-3 text-xs capitalize text-muted-foreground">{t(`units.${p.unit}` as any)}</td>
-                                                <td className={clsx("px-4 py-3 font-mono text-xs", isRtl ? "text-left" : "text-right")}>{ts('currency')} {p.costPrice.toLocaleString(locale)}</td>
-                                                <td className={clsx("px-4 py-3 font-mono text-xs font-bold", isRtl ? "text-left" : "text-right")}>{ts('currency')} {p.baseSellingPrice.toLocaleString(locale)}</td>
-                                                <td className={clsx("px-4 py-3", isRtl ? "text-left" : "text-right")}>
+                                                <td className="px-4 py-3 font-mono text-xs text-end">{ts('currency')} {p.costPrice.toLocaleString(locale)}</td>
+                                                <td className="px-4 py-3 font-mono text-xs font-bold text-end">{ts('currency')} {p.baseSellingPrice.toLocaleString(locale)}</td>
+                                                <td className="px-4 py-3 text-end">
                                                     <span className={clsx(
                                                         "px-2 py-0.5 rounded text-[10px] font-bold",
                                                         Number(margin) >= 20 ? "bg-green-100 text-green-700" : Number(margin) >= 10 ? "bg-yellow-100 text-yellow-700" : "bg-red-100 text-red-700"
@@ -464,11 +483,12 @@ export default function ProductsPage() {
                                                         {Number(margin).toLocaleString(locale)}%
                                                     </span>
                                                 </td>
-                                                <td className={clsx("px-4 py-3", isRtl ? "text-left" : "text-right")}>
-                                                    <span className={clsx("font-bold", p.totalStock < 10 ? "text-red-500" : "")}>{p.totalStock.toLocaleString(locale)}</span>
-                                                    {p.totalStock < 10 && <AlertCircle size={12} className="inline mx-1 text-red-500" />}
+                                                <td className="px-4 py-3 text-end">
+                                                    <span className={clsx("font-bold", isLowStock(p) ? "text-red-500" : "")}>{p.totalStock.toLocaleString(locale)}</span>
+                                                    {isLowStock(p) && <AlertCircle size={12} className="inline mx-1 text-red-500" />}
+                                                    <span className="block text-[11px] text-muted-foreground">{isRtl ? 'حد التنبيه' : 'Alert at'} {p.lowStockThreshold}</span>
                                                 </td>
-                                                <td className={clsx("px-4 py-3", isRtl ? "text-left" : "text-right")}>
+                                                <td className="px-4 py-3 text-end">
                                                     <div className={clsx("flex items-center gap-2", isRtl ? "justify-start" : "justify-end")}>
                                                         <div className="w-16 h-1.5 bg-secondary rounded-full overflow-hidden">
                                                             <div
@@ -479,7 +499,7 @@ export default function ProductsPage() {
                                                         <span className="text-xs font-mono w-12">{p.percentOfTotal.toLocaleString(locale)}%</span>
                                                     </div>
                                                 </td>
-                                                <td className={clsx("px-4 py-3", isRtl ? "text-left" : "text-right")}>
+                                                <td className="px-4 py-3 text-end">
                                                     <div className={clsx("flex items-center gap-1", isRtl ? "justify-start" : "justify-end")}>
                                                         <button data-id={p.id} onClick={handleEditProductClick} className="p-2 hover:bg-secondary rounded-lg text-muted-foreground hover:text-foreground" aria-label="Edit product"><Edit size={14} /></button>
                                                         <button data-id={p.id} onClick={handleDeleteProductClick} className="p-2 hover:bg-red-50 rounded-lg text-red-400 hover:text-red-600 transition-colors" aria-label={isRtl ? "أرشفة الصنف" : "Archive product"}><Trash2 size={14} /></button>
@@ -502,7 +522,7 @@ export default function ProductsPage() {
                                                                     )}>
                                                                         {loc.locationType}
                                                                     </span>
-                                                                    <span className={clsx("font-bold font-mono w-16", isRtl ? "text-left" : "text-right")}>{loc.quantity.toLocaleString(locale)}</span>
+                                                                    <span className="font-bold font-mono w-16 text-end">{loc.quantity.toLocaleString(locale)}</span>
                                                                 </div>
                                                             ))}
                                                         </div>
@@ -549,6 +569,7 @@ export default function ProductsPage() {
                     onUnitChange={handleFormUnitChange}
                     onCostChange={handleFormCostChange}
                     onPriceChange={handleFormPriceChange}
+                    onThresholdChange={event => setFormData(prev => ({ ...prev, lowStockThreshold: event.target.value }))}
                     onQtyChange={handleFormQtyChange}
                 />
             )}
@@ -696,10 +717,11 @@ function ProductFormModal({
     onUnitChange,
     onCostChange,
     onPriceChange,
+    onThresholdChange,
     onQtyChange,
 }: {
     isEditMode: boolean;
-    formData: { name: string; sku: string; categoryId: string; costPrice: number; baseSellingPrice: number; unit: string; initialQuantity: number };
+    formData: { name: string; sku: string; categoryId: string; costPrice: number; baseSellingPrice: number; unit: string; lowStockThreshold: string; initialQuantity: number };
     categories: Category[];
     submitting: boolean;
     error: string | null;
@@ -712,8 +734,10 @@ function ProductFormModal({
     onUnitChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
     onCostChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     onPriceChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onThresholdChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     onQtyChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }) {
+    const isAr = useLocale() === 'ar';
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 zone-fade-in">
             <div className="bg-card w-full max-w-lg rounded-2xl border border-border shadow-lg overflow-hidden max-h-[92vh] flex flex-col">
@@ -761,6 +785,11 @@ function ProductFormModal({
                             <input type="number" step="0.01" className="w-full p-2.5 text-sm rounded-xl border border-border bg-background" required value={formData.baseSellingPrice} onChange={onPriceChange} />
                         </div>
                     </div>
+                    <label className="block space-y-1 text-xs font-bold text-muted-foreground">
+                        {isAr ? 'حد تنبيه نقص المخزون (عند هذا العدد أو أقل)' : 'Low stock threshold (at or below)'}
+                        <input type="number" min="0" max={MAX_LOW_STOCK_THRESHOLD} step="1" required value={formData.lowStockThreshold}
+                            onChange={onThresholdChange} className="block w-full p-2.5 rounded-xl border border-border bg-background text-foreground" />
+                    </label>
                     {!isEditMode && (
                         <div className="space-y-1 p-3 bg-primary/5 rounded-xl border border-primary/20">
                             <label className="text-[11px] font-bold uppercase text-primary">{t('modal.openingStock')}</label>

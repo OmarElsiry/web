@@ -1,5 +1,6 @@
 'use client';
 
+import { AccountLedger } from '@/components/AccountLedger';
 import { useCallback, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useLocale } from 'next-intl';
@@ -52,6 +53,7 @@ export default function SupplierPage() {
         <>
           <OrderEditing key={supplierId} kind="supplier" supplierId={supplierId} orderId={editingOrderId} onClose={() => setEditingOrderId(null)} onChanged={refresh} />
           {paymentNotice && <p role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{paymentNotice}</p>}
+          <AccountLedger key={supplierId} kind="supplier" id={supplierId} balance={detail.supplier.balance} onChange={refresh} />
           <SupplierDetail
             detail={detail}
             isAr={isAr}

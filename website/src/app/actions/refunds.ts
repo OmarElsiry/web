@@ -4,12 +4,22 @@
 import { randomUUID } from 'node:crypto';
 import getPrisma, { getDatabaseTransportMode } from '@/lib/prisma';
 import { createAdminClient } from '@/lib/supabase/server';
+import { requireInvoiceAccess } from '@/lib/invoice-settlements';
 import { getCurrentUser } from './permissions';
 import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
 import { revalidatePath } from 'next/cache';
 import { PrismaClient } from '@/generated/client';
 
-type CreateRefundInput = {
+export type RefundQuote = {
+    total: number;
+    debtApplied: number;
+    reimburse: number;
+    balanceBefore: number | null;
+    balanceAfter: number | null;
+};
+
+export type CreateRefundInput = {
+    expectedQuote?: RefundQuote;
     invoiceId?: string;
     requestId?: string;
     items: {
@@ -25,11 +35,30 @@ type CreateRefundInput = {
 
 const refundErrors: Record<string, string> = {
     forbidden: 'You do not have permission to register refunds.',
+    refund_reversed: 'This refund was reversed. Start a new refund from the original invoice.',
     invalid_refund: 'Review the products, quantities and amounts before saving the refund.',
+    refund_quote_changed: 'The account changed. Review the refreshed refund preview and confirm again.',
     refund_invoice_changed: 'The invoice price or refundable quantity changed. Refresh the invoice list and review the refund.',
     refund_exceeds_total: 'The refund and any previous returns exceed the invoice total.',
     refund_warehouse_missing: 'No warehouse is available to receive the returned units.',
 };
+
+export async function previewRefund(invoiceId: string, items: CreateRefundInput['items']): Promise<RefundQuote | { error: string }> {
+    const actor = await getCurrentUser();
+    if (!actor) return { error: 'forbidden' };
+    if (typeof invoiceId !== 'string' || !invoiceId || invoiceId.length > 150 ||
+        !Array.isArray(items) || !items.length || items.length > 500) return { error: 'invalid_refund' };
+    if (getDatabaseTransportMode() === 'supabase-https') {
+        const client = await createAdminClient();
+        const { data, error } = await client.rpc('preview_order_refund', {
+            p_actor: actor.id, p_invoice_id: invoiceId, p_items: items,
+        });
+        return error ? { error: 'unavailable' } : data;
+    }
+    const [row] = await getPrisma().$queryRaw<{ result: RefundQuote | { error: string } }[]>`
+        SELECT public.preview_order_refund(${actor.id}::text, ${invoiceId}::text, ${JSON.stringify(items)}::jsonb) AS result`;
+    return row.result;
+}
 
 export async function createRefund(input: CreateRefundInput) {
     try {
@@ -40,7 +69,10 @@ export async function createRefund(input: CreateRefundInput) {
             return { success: false as const, error: refundErrors.invalid_refund };
         }
         const invoiceId = input.invoiceId ?? null;
-        const payload = { items: input.items, reason: input.reason };
+        if (invoiceId && !input.expectedQuote) {
+            return { success: false as const, error: refundErrors.refund_quote_changed, code: 'refund_quote_changed' };
+        }
+        const payload = { items: input.items, reason: input.reason, expectedQuote: input.expectedQuote };
         let result: { error?: string; id: string; debtApplied: number; reimburse: number };
         if (getDatabaseTransportMode() === 'supabase-https') {
             const client = await createAdminClient();
@@ -75,6 +107,7 @@ export async function createRefund(input: CreateRefundInput) {
 }
 
 export async function getRefunds() {
+    await requireInvoiceAccess((await getCurrentUser())?.id);
     const key = buildCacheKey({ namespace: 'actions:refunds:list' });
     try {
         const { value } = await appCache.getOrSet(

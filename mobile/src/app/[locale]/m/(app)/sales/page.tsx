@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useInvoiceBalance } from '@/lib/use-invoice-balance';
-import { getProducts, getCategories, processSale } from '@/app/actions/sales';
+import { getProducts, getCategories } from '@/app/actions/sales';
 import { searchCustomers } from '@/app/actions/customers';
 import {
   calculateMobileCartTotals,
@@ -38,6 +38,9 @@ import {
 } from '@/lib/mobile-erp';
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import { tafqeet } from '@/lib/tafqeet';
+import { normalizeSearch } from '@/lib/customer-search';
+import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
+import { BalanceAdjustment, CashTender, CheckoutStatus, FavoriteButton, useFavorites, useSaleCheckout } from '@/components/sales/CheckoutTools';
 import WalkInPaymentDialog from '@/components/sales/WalkInPaymentDialog';
 import { BottomSheet } from '@/components/mobile/BottomSheet';
 import { useMobileSession } from '@/components/mobile/MobileShell';
@@ -53,6 +56,7 @@ interface PosProduct {
   categoryId: string;
   category?: { id: string; name: string } | null;
   stock: number;
+  lowStockThreshold?: number;
 }
 
 interface PosCategory {
@@ -69,6 +73,7 @@ interface CustomerOption {
 }
 
 interface CompletedInvoice {
+  change: number;
   id: string;
   totalAmount: number;
   paymentMethod: PaymentMethodType;
@@ -79,14 +84,14 @@ interface CompletedInvoice {
 
 type NewCustomerField = 'name' | 'phone' | 'gov' | 'address';
 
-function getStockStatusMeta(stock: number, isAr: boolean): { text: string; colorClass: string } {
+function getStockStatusMeta(stock: number, isAr: boolean, threshold = 10): { text: string; colorClass: string } {
   if (stock <= 0) {
     return {
       text: isAr ? 'نفذت الكمية' : 'Out of stock',
       colorClass: 'text-red-700 dark:text-red-400',
     };
   }
-  if (stock <= 5) {
+  if (stock <= threshold) {
     return {
       text: isAr ? `متاح ${stock}` : `${stock} left`,
       colorClass: 'text-amber-800 dark:text-amber-400',
@@ -210,6 +215,8 @@ function PosQtyControls({
 }
 
 const PosProductCard = React.memo(function PosProductCard({
+  favorite,
+  onToggleFavorite,
   product,
   qty,
   isAr,
@@ -221,11 +228,13 @@ const PosProductCard = React.memo(function PosProductCard({
   qty: number;
   isAr: boolean;
   locale: string;
+  favorite: boolean;
+  onToggleFavorite: (id: string) => void;
   onAdd: (p: PosProduct) => void;
   onDecrement: (id: string) => void;
 }) {
   const outOfStock = product.stock <= 0;
-  const stockMeta = getStockStatusMeta(product.stock, isAr);
+  const stockMeta = getStockStatusMeta(product.stock, isAr, product.lowStockThreshold);
 
   return (
     <div
@@ -248,9 +257,12 @@ const PosProductCard = React.memo(function PosProductCard({
       </div>
 
       <div className="space-y-2.5">
-        <p className="text-base font-extrabold text-neutral-900 dark:text-neutral-50 m3-num">
-          {formatEgp(product.baseSellingPrice, locale)}
-        </p>
+        <div className="flex items-center justify-between">
+          <p className="min-w-0 break-words text-base font-extrabold text-neutral-900 dark:text-neutral-50 m3-num">
+            {formatEgp(product.baseSellingPrice, locale)}
+          </p>
+          <FavoriteButton isAr={isAr} product={product} active={favorite} toggle={onToggleFavorite} />
+        </div>
 
         <PosQtyControls
           product={product}
@@ -270,6 +282,7 @@ function PosProductGrid({
   filteredProducts,
   visibleCount,
   cartQtyMap,
+  favorites,
   isAr,
   locale,
   onResetFilters,
@@ -281,6 +294,7 @@ function PosProductGrid({
   filteredProducts: PosProduct[];
   visibleCount: number;
   cartQtyMap: Map<string, number>;
+  favorites: ReturnType<typeof useFavorites>;
   isAr: boolean;
   locale: string;
   onResetFilters: () => void;
@@ -331,6 +345,8 @@ function PosProductGrid({
             key={product.id}
             product={product}
             qty={cartQtyMap.get(product.id) || 0}
+            favorite={favorites.ids.has(product.id)}
+            onToggleFavorite={favorites.toggle}
             isAr={isAr}
             locale={locale}
             onAdd={onAdd}
@@ -899,10 +915,7 @@ function PosTotalsSummary({
           value={balance.currentInput} onFocus={e => e.target.select()}
           onChange={e => balance.editCurrent(e.target.value)} /> : formatEgp(totals.currentBalance, locale)}
       </div>
-      {balance?.correction && <div>
-        {isAr ? 'هيتعدل الرصيد السابق عند الحفظ' : 'Saving will change the opening balance'} {balance.correction.expected} → {balance.previous}
-        <button type="button" className="mx-2 underline" onClick={balance.reset}>{isAr ? 'تراجع' : 'Undo'}</button>
-      </div>}
+      {balance && <BalanceAdjustment balance={balance} isAr={isAr} />}
       {totals.netTotal > 0 && (
         <p className="text-[11px] font-medium text-neutral-600 dark:text-neutral-400 pt-1.5 border-t border-neutral-200/70 dark:border-neutral-800">
           {tafqeet(totals.netTotal)}
@@ -918,7 +931,7 @@ function PosCheckoutSheet({
   cart,
   productMap,
   totals,
-  submitting,
+  checkout,
   walkIn,
   paymentMethod,
   discountType,
@@ -945,7 +958,7 @@ function PosCheckoutSheet({
   cart: MobileCartItem[];
   productMap: Map<string, PosProduct>;
   totals: CartTotalsResult;
-  submitting: boolean;
+  checkout: ReturnType<typeof useSaleCheckout>;
   walkIn: boolean;
   paymentMethod: PaymentMethodType;
   discountType: DiscountType;
@@ -985,13 +998,14 @@ function PosCheckoutSheet({
               {formatEgp(totals.netTotal, locale)}
             </span>
           </div>
+          <CheckoutStatus checkout={checkout} onRetry={onConfirmSale} />
           <button
             type="button"
-            disabled={submitting || cart.length === 0}
+            disabled={checkout.locked || checkout.invalid || cart.length === 0}
             onClick={onConfirmSale}
             className="w-full h-12 rounded-2xl bg-brand hover:bg-brand-hover text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-colors disabled:opacity-60"
           >
-            {submitting ? (
+            {checkout.saving ? (
               <Loader2 size={18} className="animate-spin" />
             ) : (
               <>
@@ -1003,7 +1017,7 @@ function PosCheckoutSheet({
         </div>
       }
     >
-      <div className="space-y-5">
+      <div inert={checkout.locked} className="space-y-5">
         <PosCheckoutCartSection
           cart={cart}
           productMap={productMap}
@@ -1039,6 +1053,7 @@ function PosCheckoutSheet({
           onDiscountInputChange={onDiscountInputChange}
           onCustomPaidChange={onCustomPaidChange}
         />
+        <CashTender checkout={checkout} total={totals.netTotal} />
         <PosTotalsSummary balance={walkIn ? undefined : balance} totals={totals} isAr={isAr} locale={locale} />
       </div>
     </BottomSheet>
@@ -1086,6 +1101,9 @@ function PosOrderSuccessSheet({
             </p>
           </div>
 
+          {completedInvoice.change > 0 && <p className="font-bold">
+            {isAr ? 'الباقي للعميل' : 'Change due'} {formatEgp(completedInvoice.change, locale)}
+          </p>}
           {completedInvoice.currentBalance > 0 && (
             <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs font-semibold flex items-center justify-center gap-2">
               <AlertTriangle size={15} />
@@ -1132,14 +1150,17 @@ function filterPosProducts(
   deferredSearch: string,
   selectedCategory: string,
   inStockOnly: boolean,
+  favorites: Set<string>,
 ) {
-  const q = deferredSearch.trim().toLowerCase();
+  const q = normalizeSearch(deferredSearch);
   return products.filter((p) => {
     if (inStockOnly && p.stock <= 0) return false;
-    const matchesCat = selectedCategory === 'ALL' || p.categoryId === selectedCategory;
+    const matchesCat = selectedCategory === 'FAVORITES'
+      ? favorites.has(p.id)
+      : selectedCategory === 'ALL' || p.categoryId === selectedCategory;
     if (!matchesCat) return false;
     if (!q) return true;
-    return p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q);
+    return normalizeSearch(p.name).includes(q) || normalizeSearch(p.sku).includes(q);
   });
 }
 
@@ -1207,6 +1228,11 @@ function PosFilterBar({
         {isAr ? 'كل الأصناف' : 'All items'} ({productsCount})
       </button>
 
+      <button type="button" onClick={() => onSelectCategory('FAVORITES')}
+        aria-pressed={selectedCategory === 'FAVORITES'}
+        className="min-h-[40px] shrink-0 rounded-xl border border-neutral-200 bg-white px-4 text-xs font-bold aria-pressed:bg-brand aria-pressed:text-white dark:border-neutral-800 dark:bg-[#181B21]">
+        {isAr ? 'المفضلة' : 'Favorites'}
+      </button>
       {categories.map((cat) => (
         <button
           key={cat.id}
@@ -1330,7 +1356,7 @@ export default function MobilePosSalesPage() {
   const [cart, setCart] = useState<MobileCartItem[]>([]);
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const favorites = useFavorites(user?.id);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('CASH');
   const [discountType, setDiscountType] = useState<DiscountType>('FIXED');
   const [discountInput, setDiscountInput] = useState('');
@@ -1410,15 +1436,15 @@ export default function MobilePosSalesPage() {
 
   const handleCustomerQueryChange = useCallback((val: string) => {
     setCustomerQuery(val);
+    setCustomerResults([]);
     if (val.trim().length < 2) {
-      setCustomerResults([]);
       setSearchingCustomers(false);
     }
   }, []);
 
   const filteredProducts = useMemo(
-    () => filterPosProducts(products, deferredSearch, selectedCategory, inStockOnly),
-    [products, selectedCategory, deferredSearch, inStockOnly],
+    () => filterPosProducts(products, deferredSearch, selectedCategory, inStockOnly, favorites.ids),
+    [products, selectedCategory, deferredSearch, inStockOnly, favorites.ids],
   );
 
   const productMap = useMemo(() => {
@@ -1491,7 +1517,11 @@ export default function MobilePosSalesPage() {
     });
   }, [cart, discountType, discountInput, checkoutMethod, selectedCustomer, customPaidInput, walkIn]);
 
-  const balance = useInvoiceBalance(totals.previousBalance, totals.netTotal, totals.amountPaid);
+  const balance = useInvoiceBalance(totals.previousBalance, totals.netTotal, totals.amountPaid, isAr);
+  const checkout = useSaleCheckout(locale, checkoutMethod, totals.amountPaid, balance);
+  const dirty = !!(cart.length || selectedCustomer || newCustomerName || newCustomerPhone || newCustomerGov ||
+    newCustomerAddress || checkout.tender || customPaidInput || discountInput);
+  const confirmDiscard = useUnsavedChanges(dirty && !completedInvoice, locale);
   const { reset: resetBalance } = balance;
   const resetOrderDraft = useCallback(() => {
     resetBalance();
@@ -1510,72 +1540,61 @@ export default function MobilePosSalesPage() {
     setCheckoutOpen(false);
   }, [resetBalance]);
 
-  const handleClearCart = useCallback(() => {
+  const handleClearCart = () => {
+    if (!confirmDiscard()) return;
+    checkout.reset();
     resetOrderDraft();
     showToast(isAr ? 'تم تفريغ السلة.' : 'Cart cleared.', 'info');
-  }, [isAr, resetOrderDraft, showToast]);
+  };
 
   const handleConfirmSale = async (paymentConfirmed = false) => {
-    if (cart.length === 0 || submitting) return;
-    if (walkIn && !paymentConfirmed) {
+    if (cart.length === 0 || checkout.saving || checkout.invalid || completedInvoice) return;
+    if (walkIn && !paymentConfirmed && !checkout.uncertain) {
       setConfirmWalkIn(true);
       return;
     }
     setConfirmWalkIn(false);
-    setSubmitting(true);
-    try {
-      const itemsPayload = cart.map((item) => ({
+    const buyer = buildSaleBuyerInfo({
+      selectedCustomer,
+      isNewCustomerMode,
+      newCustomerName,
+      newCustomerPhone,
+      newCustomerGov,
+      newCustomerAddress,
+    });
+    const invoice = await checkout.submit({
+      sellerId: user?.id,
+      items: cart.map(item => ({
         productId: item.productId,
         quantity: item.quantity,
         unitPrice: totals.effectiveUnitPrices[item.productId] ?? item.unitPrice,
-      }));
-      const buyerInfo = buildSaleBuyerInfo({
-        selectedCustomer,
-        isNewCustomerMode,
-        newCustomerName,
-        newCustomerPhone,
-        newCustomerGov,
-        newCustomerAddress,
-      });
+      })),
+      method: checkoutMethod,
+      buyer,
+      amountPaid: totals.amountPaid,
+      customerId: selectedCustomer?.id,
+      balanceCorrection: balance.correction,
+      balanceReason: balance.balanceReason,
+    });
+    if (!invoice) return;
 
-      const res = await processSale(
-        itemsPayload,
-        checkoutMethod,
-        buyerInfo,
-        user?.id,
-        user?.id,
-        totals.amountPaid,
-        selectedCustomer?.id,
-        balance.correction,
-      );
-
-      if (!res.success || !res.invoice) {
-        showToast(res.error || (isAr ? 'تعذر إتمام الأوردر.' : 'Failed to complete order.'), 'error');
-        return;
-      }
-
-      setCompletedInvoice({
-        id: res.invoice.id,
-        totalAmount: Number(res.invoice.totalAmount),
-        paymentMethod: checkoutMethod,
-        customerName: buyerInfo?.customerName ?? (isAr ? 'عميل نقدي' : 'Walk-in Customer'),
-        amountPaid: Number(res.invoice.amountPaid),
-        currentBalance: Number(res.invoice.currentBalance),
-      });
-
-      invalidatePosSaleCaches();
-      resetOrderDraft();
-      showToast(
-        isAr ? 'تم تسجيل الأوردر وخصم المخزون بنجاح.' : 'Order completed successfully.',
-        'success',
-      );
-      void refreshPosData();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : isAr ? 'حدث خطأ غير متوقع.' : 'Unexpected error.';
-      showToast(msg, 'error');
-    } finally {
-      setSubmitting(false);
-    }
+    setCompletedInvoice({
+      id: invoice.id,
+      totalAmount: Number(invoice.totalAmount),
+      paymentMethod: checkoutMethod,
+      customerName: buyer?.customerName ?? (isAr ? 'عميل نقدي' : 'Walk-in Customer'),
+      amountPaid: Number(invoice.amountPaid),
+      currentBalance: Number(invoice.currentBalance),
+      change: checkout.change,
+    });
+    invalidatePosSaleCaches();
+    checkout.reset();
+    resetOrderDraft();
+    showToast(
+      isAr ? 'تم تسجيل الأوردر وخصم المخزون بنجاح.' : 'Order completed successfully.',
+      'success',
+    );
+    void refreshPosData();
   };
 
   const handleNewCustomerField = useCallback(
@@ -1681,6 +1700,7 @@ export default function MobilePosSalesPage() {
         filteredProducts={filteredProducts}
         visibleCount={visibleCount}
         cartQtyMap={cartQtyMap}
+        favorites={favorites}
         isAr={isAr}
         locale={locale}
         onResetFilters={() => {
@@ -1712,7 +1732,7 @@ export default function MobilePosSalesPage() {
         cart={cart}
         productMap={productMap}
         totals={{ ...totals, previousBalance: balance.previous, currentBalance: balance.current }}
-        submitting={submitting}
+        checkout={checkout}
         walkIn={walkIn}
         paymentMethod={checkoutMethod}
         discountType={discountType}
@@ -1723,13 +1743,14 @@ export default function MobilePosSalesPage() {
         userRole={userRole}
         isAr={isAr}
         locale={locale}
-        onClose={() => setCheckoutOpen(false)}
+        onClose={() => { if (!checkout.locked) setCheckoutOpen(false); }}
         onClearCart={handleClearCart}
         onDecrement={decrementOrRemove}
         onIncrementByProduct={addOrIncrement}
         onUpdateUnitPrice={updateCartUnitPrice}
         onRemoveItem={removeCartItem}
         onSelectPaymentMethod={(m) => {
+          checkout.setTender('');
           setPaymentMethod(m);
           setCustomPaidInput('');
         }}

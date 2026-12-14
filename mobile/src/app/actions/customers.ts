@@ -1,28 +1,28 @@
 'use server';
 
-import getPrisma from '@/lib/prisma';
+import getPrisma, { getDatabaseTransportMode } from '@/lib/prisma';
+import { authorizedWrite } from '@/lib/write-actor';
+import { normalizeSearch, phoneSearchKey } from '@/lib/customer-search';
+import { createAdminClient } from '@/lib/supabase/server';
 import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
 import { revalidatePath } from 'next/cache';
 import { extractCustomerPaymentsFromAuditLogs } from '@/lib/customer-payments';
 
 export async function searchCustomers(query: string) {
-    if (!query || query.length < 2) return [];
-
-    const prisma = getPrisma();
-
-    // Search in Customers (New Model)
-    const customers = await prisma.customer.findMany({
-        where: {
-            OR: [
-                { name: { contains: query, mode: 'insensitive' } },
-                { phone: { contains: query, mode: 'insensitive' } }
-            ]
-        },
-        include: {
-            group: true
-        },
-        take: 10
-    });
+    const search = normalizeSearch(query || '');
+    if (search.length < 2 || search.length > 200) return [];
+    const phone = phoneSearchKey(search);
+    type Match = { id: string; name: string; phone: string | null; address: string | null; balance: unknown; group_name: string | null };
+    let customers: Match[];
+    if (getDatabaseTransportMode() === 'supabase-https') {
+        const admin = await createAdminClient();
+        const { data, error } = await admin.rpc('search_customer_records', { p_search: search, p_phone: phone });
+        if (error) throw error;
+        customers = data;
+    } else {
+        customers = await getPrisma().$queryRaw<Match[]>`
+            SELECT * FROM public.search_customer_records(${search}::text, ${phone}::text)`;
+    }
 
     return customers.map(c => ({
         id: c.id,
@@ -30,7 +30,7 @@ export async function searchCustomers(query: string) {
         phone: c.phone || 'N/A',
         address: c.address || 'N/A',
         balance: Number(c.balance),
-        group: c.group?.name || 'No Group',
+        group: c.group_name || 'No Group',
         type: 'CUSTOMER'
     }));
 }
@@ -127,10 +127,8 @@ export async function createCustomer(data: {
         return { success: false, error: 'Customer name must be at least 2 characters.' };
     }
 
-    const prisma = getPrisma();
-
     try {
-        const customer = await prisma.customer.create({
+        const customer = await authorizedWrite('customers', tx => tx.customer.create({
             data: {
                 name: data.name.trim(),
                 phone: data.phone?.trim() || null,
@@ -139,11 +137,11 @@ export async function createCustomer(data: {
                 groupId: data.groupId || null,
                 balance: 0,
             }
-        });
+        }));
 
         appCache.invalidateTags([CACHE_TAGS.CUSTOMERS, CACHE_TAGS.DEBTS, CACHE_TAGS.DASHBOARD]);
         revalidatePath('/customers');
-        return { success: true, customer };
+        return { success: true, customer: { ...customer, balance: Number(customer.balance) } };
     } catch (err: any) {
         // Handle unique constraint violation (name + phone combo)
         if (err?.code === 'P2002') {
@@ -169,11 +167,8 @@ export async function updateCustomer(
         return { success: false, error: 'Customer name must be at least 2 characters.' };
     }
 
-    const prisma = getPrisma();
-
     try {
-        // Use a transaction to update customer AND sync legacy invoice fields
-        const customer = await prisma.$transaction(async (tx) => {
+        const customer = await authorizedWrite('customers', async tx => {
             const updated = await tx.customer.update({
                 where: { id },
                 data: {
@@ -204,7 +199,7 @@ export async function updateCustomer(
         revalidatePath('/analytics');
         revalidatePath('/dashboard');
         revalidatePath('/profits');
-        return { success: true, customer };
+        return { success: true, customer: { ...customer, balance: Number(customer.balance) } };
     } catch (err: any) {
         if (err?.code === 'P2002') {
             return { success: false, error: 'A customer with this name and phone already exists.' };
@@ -232,7 +227,7 @@ export async function deleteCustomer(id: string) {
             };
         }
 
-        await prisma.customer.delete({ where: { id } });
+        await authorizedWrite('customers', tx => tx.customer.delete({ where: { id } }));
 
         appCache.invalidateTags([CACHE_TAGS.CUSTOMERS, CACHE_TAGS.DEBTS, CACHE_TAGS.DASHBOARD]);
         revalidatePath('/customers');

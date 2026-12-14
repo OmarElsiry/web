@@ -215,5 +215,6 @@ export const productInputSchema = z.object({
   lowestWholesalePrice: z.number().finite().min(0).optional(),
   unit: z.string().trim().min(1).max(32).optional(),
   image: z.string().trim().max(500).optional(),
+  lowStockThreshold: z.number().int().min(0).max(2147483647).optional(),
   initialQuantity: z.number().int().min(0).optional(),
 });

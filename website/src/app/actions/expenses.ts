@@ -1,45 +1,18 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 'use server';
 
+import { authorizedWrite } from '@/lib/write-actor';
 import getPrisma from '@/lib/prisma';
 import { parseDatabaseDate } from '@/lib/cairo-report-date';
 import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
 import { revalidatePath } from 'next/cache';
-import { getCurrentUser } from './auth';
+import { journal } from './journal';
 
 export async function createExpense(data: {
-    description: string;
-    amount: number;
-    userId: string;
-    category?: string;
-    date?: string;
+    requestId:string;description:string;amount:number;userId:string;category?:string;date?:string;
 }) {
-    const prisma = getPrisma();
-    const currentUser = await getCurrentUser();
-
-    if (!currentUser) throw new Error('Unauthorized');
-    if (!Number.isFinite(data.amount) || data.amount < 0.01) {
-        return { success: false, error: 'Enter a positive expense amount.' };
-    }
-
-    try {
-        await prisma.expense.create({
-            data: {
-                description: data.description,
-                amount: data.amount,
-                userId: data.userId,
-                category: data.category,
-                date: data.date ? new Date(data.date) : new Date(),
-                createdById: currentUser.id
-            }
-        });
-        appCache.invalidateTags([CACHE_TAGS.EXPENSES, CACHE_TAGS.DASHBOARD]);
-        revalidatePath('/expenses');
-        return { success: true };
-    } catch (error) {
-        console.error('Create Expense Error:', error);
-        return { success: false, error: 'Failed to create expense' };
-    }
+    const res=await journal('expense','',data);
+    return 'id' in res ? {success:true} : {success:false,error:'تعذر تسجيل المصروف / Could not save expense'};
 }
 
 export async function getExpenses(startDate?: string, endDate?: string) {
@@ -137,8 +110,7 @@ export async function getSalaryReport(startDate: string, endDate: string) {
 }
 
 export async function deleteExpense(id: string) {
-    const prisma = getPrisma();
-    await prisma.expense.delete({ where: { id } });
+    await authorizedWrite('expenses', tx => tx.expense.delete({ where: { id } }));
     appCache.invalidateTags([CACHE_TAGS.EXPENSES, CACHE_TAGS.DASHBOARD]);
     revalidatePath('/expenses');
     return { success: true };

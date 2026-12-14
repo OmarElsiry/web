@@ -541,6 +541,7 @@
       "ROOT": "Root Owner"
     },
     "permissions": {
+      "adjust_balances": "Adjust balances",
       "dashboard": "Dashboard Access",
       "sales": "POS Terminal",
       "stocktake": "Stock Count (Inventory)",

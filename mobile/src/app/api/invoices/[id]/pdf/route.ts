@@ -1,13 +1,20 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextRequest, NextResponse } from 'next/server';
 import PDFDocument from 'pdfkit';
-import getPrisma from '@/lib/prisma';
+import QRCode from 'qrcode';
+import { loadInvoiceDocument } from '@/lib/invoice-settlements';
+import { cairoTime, invoiceFinancials, invoiceLink, invoiceStatus } from '@/lib/invoice-summary';
 import { jsonErrorResponse, NotFoundError, ValidationError } from '@/lib/errors';
 import { checkApiRateLimit, requireApiAuth } from '@/lib/security';
 import path from 'path';
 import fs from 'fs';
 
 export const dynamic = 'force-dynamic';
+
+// Keep Arabic phrases together so PDFKit shapes and orders the entire RTL run.
+function shapeArabic(text: string) {
+    return text.replace(/([\p{Script=Arabic}\p{M}]) +(?=\p{Script=Arabic})/gu, '$1\u00a0');
+}
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const rateLimit = checkApiRateLimit(request, 'invoices:pdf');
@@ -23,23 +30,18 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     try {
         const { id } = await params;
         const cleanId = id?.trim();
-        if (!cleanId || cleanId.length > 80 || !/^[a-zA-Z0-9_-]+$/.test(cleanId)) {
+        if (!cleanId || cleanId.length > 150 || !/^[a-zA-Z0-9_-]+$/.test(cleanId)) {
             throw new ValidationError('Invalid invoice ID.');
         }
 
-        const prisma = getPrisma();
-        const invoice = await prisma.invoice.findUnique({
-            where: { id: cleanId },
-            include: {
-                items: { include: { product: true } },
-                refunds: { select: { totalAmount: true, debtApplied: true } },
-                user: { select: { name: true, username: true, phone: true, address: true } },
-            },
-        });
+        const invoice = await loadInvoiceDocument(auth.userId, cleanId);
+        if (!invoice) throw new NotFoundError('Invoice not found.');
+        if (invoice.cancelled) return NextResponse.json({ error: 'Invoice cancelled.' }, { status: 410 });
 
-        if (!invoice) {
-            throw new NotFoundError('Invoice not found.');
-        }
+        const locale = request.cookies.get('NEXT_LOCALE')?.value || 'en';
+        const url = invoiceLink(request.nextUrl.origin, cleanId, locale);
+        const qr = await QRCode.toBuffer(url, { margin: 4, scale: 6 });
+        const status = invoiceStatus(invoice, false);
 
         // Generate PDF
         const buffer = await new Promise<Buffer>((resolve, reject) => {
@@ -72,26 +74,25 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             const headingFont = hasArabicFont ? fontPath : 'Helvetica-Bold';
             const invoiceNumber = invoice.id.slice(0, 8).toUpperCase();
             const money = (value: Parameters<typeof Number>[0]) => Number(value).toFixed(2);
-            const date = new Intl.DateTimeFormat('en-GB', {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-                timeZone: 'Africa/Cairo',
-            }).format(new Date(invoice.date));
+            const date = cairoTime(invoice.date);
 
+            doc.image(qr, right - 94, 40, { width: 94, link: url });
+            doc.font(font).fontSize(9).text('Staff sign-in required', right - 118, 135, { width: 142, align: 'center' });
             doc.font(headingFont).fontSize(20).fillColor('#444444').text('ZONE', titleX, 57);
-            doc.fillColor('#000000').text('INVOICE', left, 130);
+            doc.fillColor('#000000').text(hasArabicFont ? shapeArabic('INVOICE / فاتورة مبيعات') : 'INVOICE', left, 118);
             doc.font(font).fontSize(10)
-                .text(`Invoice Number: ${invoiceNumber}`, left, 164)
-                .text(`Date & Time: ${date} (Cairo)`, left, 182)
+                .text(`Invoice Number: ${invoiceNumber}`, left, 152)
+                .text(`Issued: ${date} (Cairo)    ·    ${invoice.paymentMethod}`, left, 169)
+                .text(`Account as of: ${cairoTime(invoice.asOf)} (Cairo)    ·    ${status.settlement}    ·    ${status.returns}`, left, 186)
                 .moveDown();
 
             function contact(title: string, name: string, phone?: string | null, address?: string | null, username?: string | null) {
                 doc.font(headingFont).fontSize(12).text(title, left, doc.y);
                 doc.font(font).fontSize(10).text([
-                    `Name: ${name}`,
+                    `Name: ${shapeArabic(name)}`,
                     username && `Username: @${username}`,
                     phone && `Phone: ${phone}`,
-                    address && `Address: ${address}`,
+                    address && `Address: ${shapeArabic(address)}`,
                 ].filter(Boolean).join('    '), left, doc.y, { width: right - left });
                 doc.moveDown();
             }
@@ -123,40 +124,32 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
             let y = header(doc.y + 14);
             for (const item of invoice.items) {
-                const height = Math.max(18, doc.heightOfString(item.product.name, { width: itemWidth }) + 6);
+                const name = shapeArabic(item.productName);
+                const height = Math.max(18, doc.heightOfString(name, { width: itemWidth }) + 6);
                 if (y + height > bottom()) {
                     doc.addPage();
                     doc.font(headingFont).fontSize(11).text(`Invoice ${invoiceNumber} (continued)`, left);
                     y = header(doc.y + 12);
                 }
-                row([item.product.name, String(item.quantity), money(item.unitPrice), money(item.subtotal)], y);
+                row([name, String(item.quantity), money(item.unitPrice), money(item.subtotal)], y);
                 y += height;
             }
 
-            const totals: Array<[string, string]> = [
-                ['Grand Total', money(invoice.totalAmount)],
-                ['Amount Paid', money(invoice.amountPaid)],
-                ['Previous Balance', money(invoice.previousBalance)],
-                ['Invoice Due at Issue', money(Math.max(0, Number(invoice.totalAmount) - Number(invoice.amountPaid)))],
-                ['Customer Balance at Issue', money(invoice.currentBalance)],
-            ];
-            if (invoice.refunds.length) {
-                totals.push(['Returns', money(invoice.refunds.reduce((sum, r) => sum + Number(r.totalAmount), 0))]);
-                if (invoice.refunds.every(r => r.debtApplied != null)) {
-                    totals.push(['Debt Reduction', money(invoice.refunds.reduce((sum, r) => sum + Number(r.debtApplied), 0))]);
-                }
-            }
-            if (y + 16 * totals.length + 16 > bottom()) {
+            const totals = invoiceFinancials(invoice);
+            const lineHeight = 19;
+            if (y + lineHeight * (totals.length + 1) > bottom()) {
                 doc.addPage();
                 doc.font(headingFont).fontSize(11).text(`Invoice ${invoiceNumber} (continued)`, left);
                 y = doc.y + 12;
             }
             separator(y + 4);
             doc.font(headingFont).fontSize(10);
-            for (const [label, amount] of totals) {
-                y += 16;
-                doc.text(label, right - 225, y, { width: 145, align: 'right' });
-                doc.text(`EGP ${amount}`, right - 80, y, { width: 80, align: 'right' });
+            for (const [label, arabic, value] of totals) {
+                y += lineHeight;
+                if (hasArabicFont) doc.text(shapeArabic(arabic), left, y, { width: 175, align: 'right' });
+                doc.text(label, right - 284, y, { width: 145, align: 'right' });
+                const amount = value == null ? 'Needs review' : `EGP ${money(value)}`;
+                doc.text(amount, right - 135, y, { width: 135, align: 'right' });
             }
 
             doc.end();
@@ -167,7 +160,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
                 ...rateLimit.headers,
                 'Content-Type': 'application/pdf',
                 'Content-Disposition': `inline; filename="invoice-${cleanId}.pdf"`,
-                'Cache-Control': 'private, max-age=300',
+                'Cache-Control': 'private, no-store',
             },
         });
     } catch (error) {

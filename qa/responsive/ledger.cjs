@@ -1,0 +1,97 @@
+const assert = require('node:assert/strict');
+const {randomUUID} = require('node:crypto');
+const {chromium, expect} = require('@playwright/test');
+const {start, path, origins} = require('./runtime.cjs');
+
+async function check(runtime,browser,app){
+  const id=randomUUID(), name='Ledger '+id.slice(0,8);
+  const db=runtime.db;
+  for(const table of ['Customer','Supplier']) await db.query('INSERT INTO "'+table+'"(id,name,balance,"updatedAt") VALUES($1,$2,2000,now())',[id,name]);
+  const mobile=app==='mobile';
+  const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},serviceWorkers:'block'});
+  await ctx.addCookies([runtime.cookie(app,'ROOT')]);
+  await ctx.route('**/*',r=>new URL(r.request().url()).origin===origins[app]?r.continue():r.abort());
+  const page=await ctx.newPage();
+  page.setDefaultTimeout(6500);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('dialog',async dialog=>dialog.accept());
+  const panel=page.getByTestId('account-ledger');
+  const click=(label,section=panel)=>section.getByRole('button',{name:label,exact:true}).first().click();
+  const value=async(table)=>(await db.query('SELECT balance::float FROM "'+table+'" WHERE id=$1',[id])).rows[0].balance;
+  async function save(table,target){
+    await click('Save entry');
+    await expect.poll(()=>value(table)).toBe(target);
+    await expect(panel.getByText('Entry saved')).toBeVisible();
+    await expect(panel.getByTestId('adjust-balance')).toBeVisible();
+  }
+  try{
+    await page.goto(path(app,mobile?'/customers':'/customers/profile?id='+id));
+    if(mobile) {
+      await page.getByRole('textbox').first().fill(name);
+      await page.getByText(name,{exact:true}).first().click();
+    }
+    await click('Adjust balance');
+    await panel.getByLabel('Amount',{exact:true}).fill('٢٠٠');
+    await panel.getByLabel('Reason').selectOption('1');
+    await panel.getByLabel('Notes').fill('Credit agreement');
+    await save('Customer',200);
+    await expect(panel.getByText(/Credit agreement/)).toBeVisible();
+    await click('Reverse adjustment');
+    await panel.getByText(/2,000.00/).first().waitFor();
+    await db.query('INSERT INTO "Invoice"(id,date,"customerId","totalAmount","amountPaid","paymentMethod","previousBalance","currentBalance") VALUES($1,now(),$1,500,0,\'CREDIT\',200,700)',[id]);
+    await db.query('UPDATE "Customer" SET balance=balance+500 WHERE id=$1',[id]);
+    await click('Save entry');
+    await expect(panel.getByText(/Balance changed/)).toBeVisible();
+    assert.equal(await value('Customer'),700);
+    await click('Reverse adjustment');
+    await save('Customer',2500);
+    if(mobile){
+      await click('Record payment');
+      await panel.getByLabel('Amount',{exact:true}).fill('100');
+      await save('Customer',2400);
+      await expect(panel.getByText('Payment',{exact:true})).toBeVisible();
+    }
+    await click('Adjust balance');
+    await panel.getByLabel('Adjustment mode').selectOption('zero');
+    await save('Customer',0);
+    await page.goto(path(app,'/suppliers/'+id));
+    await click('Adjust balance');
+    await panel.getByLabel('Adjustment mode').selectOption('subtract');
+    await panel.getByLabel('Amount',{exact:true}).fill('١٢٫٢٥');
+    await save('Supplier',1987.75);
+    await click('Reverse adjustment');
+    await save('Supplier',2000);
+    await page.goto(path(app,'/logs'));
+    const logs=page.getByTestId('changes');
+    await click('Changes & adjustments +',logs);
+    await logs.getByPlaceholder('Name, ID or operator').fill(id);
+    await logs.getByLabel('Direction').selectOption('zero');
+    await click('Show history',logs);
+    await expect(logs.locator('details')).toHaveCount(1);
+    await logs.locator('summary').click();
+    await expect(logs).toContainText(id);
+    await click('Edit a value',logs);
+    await logs.getByLabel('Entity').selectOption('Supplier');
+    await logs.getByPlaceholder('Name, ID or operator').fill(id);
+    await click('Search',logs);
+    await logs.getByLabel('Record',{exact:true}).selectOption(id);
+    await logs.getByLabel('Field',{exact:true}).selectOption('name');
+    await logs.getByLabel('New value').fill(name+' corrected');
+    await logs.getByLabel('Reason').fill('spelling');
+    await click('Save change',logs);
+    await expect(logs.getByText(/Saved. Select/)).toBeVisible();
+    assert.equal((await db.query('SELECT name FROM "Supplier" WHERE id=$1',[id])).rows[0].name,name+' corrected');
+    assert.deepEqual(errors,[]);
+    console.log(app,'balance set, undo, race, clear, supplier, changes filter and correction passed');
+  }catch(e){console.error((await page.locator('body').innerText()).slice(-900));throw e}
+  finally{await ctx.close()}
+}
+(async()=>{
+ const runtime=await start();
+ let browser;
+ try{
+  browser=await chromium.launch({executablePath:process.env.ZONE_QA_CHROME||'/opt/google/chrome/chrome'});
+  for(const app of ['website','mobile'])await check(runtime,browser,app);
+ }finally{await browser?.close();await runtime.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

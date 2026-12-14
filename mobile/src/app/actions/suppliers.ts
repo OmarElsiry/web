@@ -7,6 +7,7 @@ import getPrisma, { getDatabaseTransportMode } from '@/lib/prisma';
 import { appCache, CACHE_TAGS } from '@/lib/cache';
 import { normalizePaymentMethod, roundCurrency } from '@/lib/customer-payments';
 import { getDefaultPermissions } from '@/lib/permissions';
+import { getWriteActor, writeAs } from '@/lib/write-actor';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { supplierReceiptCorrectionSchema, type SupplierReceiptSnapshot } from '@/lib/supplier-receipt-correction';
 import { supplierReceiptStockSchema, type SupplierReceiptStock } from '@/lib/supplier-receipt-stock';
@@ -178,7 +179,7 @@ function summarizeSupplier(supplier: SupplierRecord, entries: SupplierLedgerEntr
     phone: supplier.phone,
     address: supplier.address,
     balance,
-    totalBilled: Math.max(summary.totalBilled, roundCurrency(summary.totalPaid + balance)),
+    totalBilled: summary.totalBilled,
     totalPaid: summary.totalPaid,
     suppliesCount: summary.suppliesCount,
     paymentsCount: summary.paymentsCount,
@@ -271,17 +272,17 @@ export async function createOrUpdateSupplier(input: {
   if (!name) return failure(errors.missingName);
 
   try {
-    if (!(await getSupplierActor())) return failure(errors.forbidden);
+    const actor = await getWriteActor('movements');
+    if (!actor) return failure(errors.forbidden);
 
     const data = {
       name,
       phone: input.phone?.trim().slice(0, 60) || null,
       address: input.address?.trim().slice(0, 300) || null,
     };
-    const prisma = getPrisma();
-    const supplier = input.id
-      ? await prisma.supplier.update({ where: { id: input.id }, data })
-      : await prisma.supplier.create({ data });
+    const supplier = await writeAs(actor.id, tx => input.id
+      ? tx.supplier.update({ where: { id: input.id }, data })
+      : tx.supplier.create({ data }));
 
     invalidateSupplierViews();
     return { success: true, supplierId: supplier.id };
@@ -335,17 +336,16 @@ async function writeSupplierEntry(
     if (error) throw new Error(error.message);
     result = data;
   } else {
-    const prisma = getPrisma();
     const json = JSON.stringify(payload);
-    const [row] = payload.stock
-      ? await prisma.$queryRaw<{ entry: unknown }[]>`
+    const [row] = await writeAs(actor, tx => payload.stock
+      ? tx.$queryRaw<{ entry: unknown }[]>`
           SELECT public.record_supplier_stock_receipt(
             ${actor}::text, ${entryId}::text, ${kind}::text, ${json}::jsonb
           ) AS entry`
-      : await prisma.$queryRaw<{ entry: unknown }[]>`
+      : tx.$queryRaw<{ entry: unknown }[]>`
           SELECT public.record_supplier_ledger_entry(
             ${actor}::text, ${entryId}::text, ${kind}::text, ${json}::jsonb
-          ) AS entry`;
+          ) AS entry`);
     result = row?.entry;
   }
 
@@ -354,10 +354,15 @@ async function writeSupplierEntry(
   const entry = parseSupplierLedgerMetadata(JSON.stringify(result));
   if (!entry || entry.kind !== kind) return failure(errors.save);
 
+  invalidateSupplierEntry(entry, Boolean(payload.stock));
+  return entry;
+}
+
+function invalidateSupplierEntry(entry: SupplierLedgerMetadata, hasStock: boolean) {
   const tags: string[] = [CACHE_TAGS.AUDIT, CACHE_TAGS.DASHBOARD];
   if (entry.kind === 'SUPPLIER_SUPPLY' && entry.transactionId) {
     tags.push(CACHE_TAGS.TRANSACTIONS, CACHE_TAGS.INVENTORY, CACHE_TAGS.PRODUCTS);
-    if (payload.stock) {
+    if (hasStock) {
       tags.push(CACHE_TAGS.CATEGORIES, CACHE_TAGS.LOCATIONS);
       revalidatePath('/[locale]/(dashboard)/products', 'page');
     }
@@ -367,7 +372,6 @@ async function writeSupplierEntry(
   }
   appCache.invalidateTags(tags);
   invalidateSupplierViews();
-  return entry;
 }
 
 async function readReceivingStock(input: {
@@ -544,8 +548,8 @@ export async function correctSupplierReceipt(entryId: string, input?: unknown): 
       result = data;
     } else {
       const payload = parsed ? JSON.stringify(parsed.data) : null;
-      const [row] = await getPrisma().$queryRaw<{ result: Result }[]>`
-        SELECT public.correct_supplier_receipt(${actor}::text, ${entryId}::text, ${payload}::jsonb) AS result`;
+      const [row] = await writeAs(actor, tx => tx.$queryRaw<{ result: Result }[]>`
+        SELECT public.correct_supplier_receipt(${actor}::text, ${entryId}::text, ${payload}::jsonb) AS result`);
       result = row.result;
     }
 

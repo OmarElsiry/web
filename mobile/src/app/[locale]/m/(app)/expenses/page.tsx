@@ -1,5 +1,6 @@
 'use client';
 
+import { useIntent } from '@/lib/use-intent';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'next-intl';
 import {
@@ -544,6 +545,7 @@ export default function MobileExpensesPage() {
     return expenses.filter((e) => (e.category || 'OTHER').toUpperCase() === catFilter);
   }, [expenses, catFilter]);
 
+  const expenseIntent=useIntent();
   const handleAdd = async () => {
     const val = Number(amount);
     const targetUserId = staffId || user?.id || staff[0]?.id;
@@ -554,6 +556,7 @@ export default function MobileExpensesPage() {
     setSaving(true);
     try {
       const res = await createExpense({
+        requestId:expenseIntent.id([description,val,category,expenseDate,targetUserId]),
         description: description.trim(),
         amount: val,
         category,
@@ -565,6 +568,7 @@ export default function MobileExpensesPage() {
         return;
       }
       mobileCache.invalidateTags([MOBILE_CACHE_TAGS.EXPENSES, MOBILE_CACHE_TAGS.DASHBOARD]);
+      expenseIntent.done();
       setSheetOpen(false);
       setDescription('');
       setAmount('');

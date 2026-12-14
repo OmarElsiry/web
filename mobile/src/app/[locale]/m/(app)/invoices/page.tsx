@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { Link } from '@/i18n/routing';
 import {
@@ -22,7 +22,9 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { getCurrentInvoiceReportDue, getInvoices } from '@/app/actions/invoices';
+import { CancelledInvoices } from '@/components/CancelledInvoices';
 import { OrderEditing } from '@/components/orders/OrderEditing';
+import { RefundPreview, useRefundPreview } from '@/components/RefundPreview';
 import { createRefund, getRefunds } from '@/app/actions/refunds';
 import { getProducts } from '@/app/actions/sales';
 import {
@@ -34,12 +36,14 @@ import {
   type RefundDraftLine,
 } from '@/lib/mobile-erp';
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
-import { roundCurrency } from '@/lib/customer-payments';
+import { InvoiceStatus, InvoiceSettlementDetail } from '@/components/InvoiceStatus';
+import type { InvoiceSettlement } from '@/lib/invoice-summary';
 import { printHtmlDocument } from '@/components/ui/PrintExport';
 import { BottomSheet } from '@/components/mobile/BottomSheet';
 import { canManageInvoices } from '@/lib/permissions';
 import { useMobileSession } from '@/components/mobile/MobileShell';
 import { useMobileToast } from '@/components/mobile/ToastProvider';
+import { RefundCorrections, useRefundCorrections, type ReplacementInvoice } from '@/components/RefundCorrections';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { getAndroidExport, openAndroidInvoicePdf } from '@/lib/android-export';
 
@@ -53,7 +57,7 @@ interface InvoiceItemRow {
   product?: { name: string; sku: string } | null;
 }
 
-interface InvoiceRecord {
+interface InvoiceRecord extends InvoiceSettlement {
   refundedAmount: number;
   debtApplied: number | null;
   id: string;
@@ -133,6 +137,7 @@ function buildInvoicesReportHtml(
   isAr: boolean,
   locale: string,
 ): string {
+  const reportTitle = isAr ? 'تقرير الفواتير — ZONE ERP' : 'Invoices Report — ZONE ERP';
   const totalSales = filteredInvoices.reduce((s, i) => s + i.totalAmount, 0);
   const invoiceDueAtIssue = (inv: InvoiceRecord) => Math.max(0, Math.round(inv.totalAmount * 100) - Math.round(inv.amountPaid * 100));
   const totalAtIssue = filteredInvoices.reduce((sum, inv) => sum + invoiceDueAtIssue(inv), 0) / 100;
@@ -157,7 +162,7 @@ function buildInvoicesReportHtml(
     <html dir="${isAr ? 'rtl' : 'ltr'}">
       <head>
         <meta charset="utf-8" />
-        <title>${isAr ? 'تقرير الفواتير - ZONE ERP' : 'Invoices Report - ZONE ERP'}</title>
+        <title>${reportTitle}</title>
         <style>
           body { font-family: Arial, sans-serif; padding: 28px; color: #111; }
           h1 { font-size: 20px; margin-bottom: 6px; }
@@ -168,7 +173,7 @@ function buildInvoicesReportHtml(
         </style>
       </head>
       <body>
-        <h1>${isAr ? 'تقرير الفواتير — ZONE ERP' : 'Invoices Report — ZONE ERP'}</h1>
+        <h1>${reportTitle}</h1>
         <p>${isAr ? 'عدد الفواتير:' : 'Count:'} ${filteredInvoices.length} · ${isAr ? 'الإجمالي:' : 'Total:'} ${formatEgp(totalSales, locale)} · ${isAr ? 'إجمالي متبقي الفواتير وقت الإصدار:' : 'Invoice due at issue:'} ${formatEgp(totalAtIssue, locale)} · ${isAr ? 'المستحق الحالي للعملاء الظاهرين:' : 'Current due for listed customers:'} ${formatEgp(totalDue, locale)}</p>
         <table>
           <thead>
@@ -190,27 +195,6 @@ function buildInvoicesReportHtml(
   `;
 }
 
-const invoicePaymentBadgeStyles = {
-  paid: 'bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20',
-  partiallyPaid: 'bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30',
-  unpaid: 'bg-neutral-500/10 text-neutral-700 dark:text-neutral-300 border-neutral-300 dark:border-neutral-700',
-};
-
-function InvoicePaymentBadge({ totalAmount, amountPaid }: Pick<InvoiceRecord, 'totalAmount' | 'amountPaid'>) {
-  const t = useTranslations('Invoices');
-  const paid = roundCurrency(amountPaid);
-  const total = roundCurrency(totalAmount);
-  let status: keyof typeof invoicePaymentBadgeStyles = 'unpaid';
-  if (paid >= total) status = 'paid';
-  else if (paid > 0) status = 'partiallyPaid';
-
-  return (
-    <span className={clsx('rounded-lg border px-2 py-0.5 text-[11px] font-bold', invoicePaymentBadgeStyles[status])}>
-      {t(`paymentBadge.${status}`)}
-    </span>
-  );
-}
-
 function InvoiceCard({
   inv,
   isAr,
@@ -222,8 +206,6 @@ function InvoiceCard({
   locale: string;
   onSelect: (inv: InvoiceRecord) => void;
 }) {
-  const refundableUnits = inv.items.reduce((sum, it) => sum + (it.refundableQuantity || 0), 0);
-
   return (
     <div className="cv-auto p-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 hover:border-[#EA580C]/50 transition-colors space-y-2">
       <div className="flex items-start justify-between gap-2">
@@ -263,12 +245,7 @@ function InvoiceCard({
       >
         <span className="text-muted-foreground dark:text-neutral-400">
           {inv.items.length} {isAr ? 'أصناف' : 'items'}
-          {refundableUnits === 0 && (
-            <span className="text-amber-800 dark:text-amber-400 font-semibold">
-              {' · '}
-              {isAr ? 'مسترجعة بالكامل' : 'Fully refunded'}
-            </span>
-          )}
+
         </span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {inv.currentBalance > 0 && (
@@ -276,8 +253,7 @@ function InvoiceCard({
               {isAr ? 'الرصيد وقت البيع' : 'Balance at issue'} {formatEgp(inv.currentBalance, locale)}
             </span>
           )}
-          {inv.refundedAmount > 0 && <span>{isAr ? 'مرتجع' : 'Returned'} {formatEgp(inv.refundedAmount, locale)}</span>}
-          {refundableUnits > 0 && <InvoicePaymentBadge totalAmount={inv.totalAmount - inv.refundedAmount} amountPaid={inv.amountPaid} />}
+          <InvoiceStatus invoice={inv} ar={isAr} />
         </span>
       </button>
     </div>
@@ -442,6 +418,9 @@ function InvoicesTabView({
 }
 
 function RefundsTabView({
+  refunds,
+  onReversed,
+  onReplace,
   loading,
   filteredRefunds,
   visibleCount,
@@ -452,12 +431,16 @@ function RefundsTabView({
 }: {
   loading: boolean;
   filteredRefunds: RefundRecord[];
+  refunds: RefundRecord[];
+  onReversed: () => void;
+  onReplace: (invoice: ReplacementInvoice) => void;
   visibleCount: number;
   isAr: boolean;
   locale: string;
   onOpenStandalone?: () => void;
   onLoadMore: () => void;
 }) {
+  const corrections = useRefundCorrections(refunds);
   const visible = useMemo(
     () => sliceVisibleItems(filteredRefunds, visibleCount),
     [filteredRefunds, visibleCount],
@@ -465,6 +448,7 @@ function RefundsTabView({
 
   return (
     <div className="space-y-3">
+      <RefundCorrections state={corrections} onReversed={onReversed} onReplace={onReplace} onDirect={onOpenStandalone} />
       <div className="flex justify-end">
         {onOpenStandalone && <button
           type="button"
@@ -520,6 +504,10 @@ function RefundsTabView({
                 {isAr ? 'خصم من المديونية ' : 'Debt reduction '}{formatEgp(ref.debtApplied, locale)} ·
                 {isAr ? ' يُردّ للعميل ' : ' Reimburse '}{formatEgp(ref.totalAmount - ref.debtApplied, locale)}
               </p>}
+              {corrections.history && ref.debtApplied != null && <button type="button" onClick={() => corrections.setSelected(ref)}
+                className="min-h-11 rounded-xl border border-red-300 px-3 text-xs font-bold text-red-700 dark:text-red-300">
+                {isAr ? 'عكس المرتجع' : 'Reverse refund'}
+              </button>}
               {ref.reason && (
                 <p className="text-xs text-neutral-600 dark:text-neutral-300 bg-[#F8F9FA] dark:bg-[#0F1115] px-3 py-2 rounded-xl">
                   {isAr ? 'السبب:' : 'Reason:'} {ref.reason}
@@ -581,11 +569,7 @@ function InvoiceAmounts({ invoice, locale, isAr }: { invoice: InvoiceRecord; loc
         <span className="text-muted-foreground">{isAr ? 'إجمالي الفاتورة' : 'Invoice Total'}</span>
         <span className="font-bold m3-num">{formatEgp(invoice.totalAmount, locale)}</span>
       </div>
-      {invoice.refundedAmount > 0 && <div>
-        {isAr ? 'مرتجعات ' : 'Returns '}{formatEgp(invoice.refundedAmount, locale)} ·
-        {invoice.debtApplied == null ? (isAr ? 'راجع الرصيد السابق' : 'Review prior balance') :
-          <>{isAr ? ' خصم من المديونية ' : ' Debt reduction '}{formatEgp(invoice.debtApplied, locale)}</>}
-      </div>}
+      <InvoiceSettlementDetail invoice={invoice} ar={isAr} />
       {invoice.previousBalance !== 0 && (
         <div className="flex justify-between">
           <span className="text-muted-foreground">{isAr ? 'رصيد سابق' : 'Previous Balance'}</span>
@@ -889,6 +873,8 @@ function RefundProcessSheet({
   refundLines,
   refundReason,
   refundValidation,
+  preview,
+  onFindInvoice,
   submittingRefund,
   isAr,
   locale,
@@ -907,6 +893,8 @@ function RefundProcessSheet({
   refundLines: RefundDraftLine[];
   refundReason: string;
   refundValidation: ReturnType<typeof validateRefundDraft>;
+  preview: ReturnType<typeof useRefundPreview>;
+  onFindInvoice: () => void;
   submittingRefund: boolean;
   isAr: boolean;
   locale: string;
@@ -917,8 +905,9 @@ function RefundProcessSheet({
   onReasonChange: (v: string) => void;
   onSubmit: () => void;
 }) {
+  const label = (arabic: string, english: string) => isAr ? arabic : english;
   const subtitle = refundInvoiceId
-    ? `${isAr ? 'مرتبط بالفاتورة' : 'Linked to'} #${refundInvoiceId.slice(0, 8)}`
+    ? `${label('مرتبط بالفاتورة', 'Linked to')} #${refundInvoiceId.slice(0, 8)}`
     : isAr
       ? 'مرتجع مباشر للمخزون أو التالف'
       : 'Direct return to stock or defective';
@@ -930,19 +919,19 @@ function RefundProcessSheet({
     <BottomSheet
       open={open}
       onClose={onClose}
-      title={isAr ? 'تنفيذ مرتجع أصناف' : 'Process Item Refund'}
+      title={label('تنفيذ مرتجع أصناف', 'Process Item Refund')}
       subtitle={subtitle}
       footer={
         <div className="space-y-2.5">
           <div className="flex items-center justify-between text-xs">
             <span className="text-muted-foreground">{summaryCounts}</span>
             <span className="text-base font-extrabold text-red-700 dark:text-red-400 m3-num">
-              {formatEgp(refundValidation.totalAmount, locale)}
+              {formatEgp(preview.quote?.total ?? refundValidation.totalAmount, locale)}
             </span>
           </div>
           <button
             type="button"
-            disabled={!refundValidation.valid || submittingRefund}
+            disabled={!refundValidation.valid || submittingRefund || Boolean(refundInvoiceId && !preview.quote)}
             onClick={onSubmit}
             className="w-full h-12 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-50"
           >
@@ -951,7 +940,7 @@ function RefundProcessSheet({
             ) : (
               <>
                 <CheckCircle2 size={18} />
-                <span>{isAr ? 'تأكيد المرتجع وتحديث المخزون' : 'Confirm Refund & Update Stock'}</span>
+                <span>{label('تأكيد المرتجع وتحديث المخزون', 'Confirm Refund & Update Stock')}</span>
               </>
             )}
           </button>
@@ -959,6 +948,16 @@ function RefundProcessSheet({
       }
     >
       <div className="space-y-4">
+        {!refundInvoiceId && (
+          <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+            {isAr
+              ? 'المرتجع المباشر لا يخصم من مديونية أي عميل. لخصم المديونية، ابدأ المرتجع من فاتورة البيع.'
+              : 'A direct refund leaves customer debt unchanged. To reduce debt, start the return from the original invoice.'}
+            <button type="button" onClick={onFindInvoice} disabled={submittingRefund} className="block min-h-11 font-bold underline">
+              {label('ابحث عن الفاتورة', 'Find the invoice')}
+            </button>
+          </div>
+        )}
         {!refundInvoiceId && (
           <StandaloneRefundPicker
             loadingCatalog={loadingCatalog}
@@ -992,17 +991,18 @@ function RefundProcessSheet({
 
         <div className="space-y-1.5">
           <label htmlFor="m-refund-reason" className="text-xs font-bold text-muted-foreground">
-            {isAr ? 'سبب المرتجع (اختياري)' : 'Refund Reason (Optional)'}
+            {label('سبب المرتجع (اختياري)', 'Refund Reason (Optional)')}
           </label>
           <input
             id="m-refund-reason"
             type="text"
             value={refundReason}
             onChange={(e) => onReasonChange(e.target.value)}
-            placeholder={isAr ? 'مثال: تبديل صنف أو عبوة تالفة' : 'e.g. Damaged packaging or exchange'}
+            placeholder={label('مثال: تبديل صنف أو عبوة تالفة', 'e.g. Damaged packaging or exchange')}
             className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
           />
         </div>
+        {refundInvoiceId && refundValidation.valid && <RefundPreview preview={preview} isAr={isAr} />}
       </div>
     </BottomSheet>
   );
@@ -1250,7 +1250,7 @@ export default function MobileInvoicesAndRefundsPage() {
     setVisibleCount(40);
   }, []);
 
-  const openInvoiceRefundSheet = (inv: InvoiceRecord) => {
+  const openInvoiceRefundSheet = (inv: Pick<InvoiceRecord, 'id' | 'items'>) => {
     const lines: RefundDraftLine[] = inv.items
       .filter((it) => it.refundableQuantity > 0)
       .map((it) => ({
@@ -1301,8 +1301,11 @@ export default function MobileInvoicesAndRefundsPage() {
 
   const refundValidation = useMemo(() => validateRefundDraft(refundLines), [refundLines]);
 
+  const preview = useRefundPreview(refundOpen ? refundInvoiceId : undefined, refundValidation.selectedItems);
+
+  const missingQuote = refundInvoiceId && !preview.quote;
   const handleSubmitRefund = async () => {
-    if (!allowInvoiceChanges || !refundValidation.valid || submittingRefund) return;
+    if (!allowInvoiceChanges || !refundValidation.valid || submittingRefund || missingQuote) return;
     if (!user?.id) {
       showToast(isAr ? 'يرجى تسجيل الدخول أولاً.' : 'User session required.', 'error');
       return;
@@ -1311,6 +1314,7 @@ export default function MobileInvoicesAndRefundsPage() {
     try {
       const request = {
         invoiceId: refundInvoiceId,
+        expectedQuote: preview.quote,
         items: refundValidation.selectedItems,
         reason: refundReason.trim() || undefined,
       };
@@ -1319,7 +1323,8 @@ export default function MobileInvoicesAndRefundsPage() {
       const res = await createRefund({ ...request, requestId: refundRequest.current.id });
 
       if (!res.success) {
-        showToast(res.error || (isAr ? 'تعذر تنفيذ المرتجع.' : 'Refund failed.'), 'error');
+        if (res.code === 'refund_quote_changed') preview.refresh();
+        showToast(isAr ? 'تعذّر تنفيذ المرتجع. راجع الرصيد والكميات ثم أعد التأكيد.' : res.error, 'error');
         return;
       }
 
@@ -1380,6 +1385,7 @@ export default function MobileInvoicesAndRefundsPage() {
         onRefresh={() => void refreshData()}
       />
 
+      {activeTab === 'invoices' && <CancelledInvoices ar={isAr} />}
       <OrderEditing kind="sale" orderId={editingOrderId} onClose={() => setEditingOrderId(null)} onChanged={refreshData} />
 
       {activeTab === 'invoices' ? (
@@ -1428,6 +1434,9 @@ export default function MobileInvoicesAndRefundsPage() {
         />
       ) : (
         <RefundsTabView
+          refunds={refunds}
+          onReversed={refreshData}
+          onReplace={openInvoiceRefundSheet}
           loading={loading}
           filteredRefunds={filteredRefunds}
           visibleCount={visibleCount}
@@ -1460,10 +1469,19 @@ export default function MobileInvoicesAndRefundsPage() {
         refundLines={refundLines}
         refundReason={refundReason}
         refundValidation={refundValidation}
+        preview={preview}
+        onFindInvoice={() => {
+          setRefundOpen(false);
+          setActiveTab('invoices');
+          handleSearchChange('');
+          setMethodFilter('ALL');
+          setStartDate('');
+          setEndDate('');
+        }}
         submittingRefund={submittingRefund}
         isAr={isAr}
         locale={locale}
-        onClose={() => setRefundOpen(false)}
+        onClose={() => { if (!submittingRefund) setRefundOpen(false); }}
         onSelectStandalone={setStandaloneProductId}
         onAddStandalone={addStandaloneRefundProduct}
         onUpdateLine={(productId, updater) =>

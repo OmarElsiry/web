@@ -1,5 +1,6 @@
 'use server';
 
+import type { SaleRequest } from '@/lib/sale-checkout';
 import getPrisma from '@/lib/prisma';
 import { findDefaultWarehouse } from '@/lib/default-warehouse';
 import { appCache, buildCacheKey, CACHE_TAGS } from '@/lib/cache';
@@ -34,6 +35,7 @@ export async function getProducts() {
         baseSellingPrice: Number(p.baseSellingPrice),
         costPrice: Number(p.costPrice),
         categoryId: p.categoryId,
+        lowStockThreshold: p.lowStockThreshold,
         category: p.category,
         stock: stockMap.get(p.id) || 0
     }));
@@ -68,20 +70,15 @@ export async function getStaffList() {
     return value;
 }
 
-export async function processSale(
-    items: { productId: string, quantity: number, unitPrice?: number }[],
-    paymentMethod: 'CASH' | 'CREDIT' | 'INSTAPAY',
-    buyerInfo?: { customerName?: string, customerPhone?: string, customerAddress?: string },
-    _userId?: string,
-    _staffId?: string,
-    amountPaid?: number,
-    customerId?: string,
-    balanceCorrection?: { expected: number; value: number },
-) {
+export async function processSale(request: SaleRequest) {
     try {
         const actor = await getCurrentUser();
-        if (!actor) return { success: false, error: 'Sign in to complete an order.' };
+        if (!actor || actor.id !== request.sellerId) return { success: false as const, error: 'sign_in' };
 
+        const { requestId, items, method, amountPaid, customerId, buyer, balanceCorrection, balanceReason } = request;
+        if (!requestId || (balanceCorrection && (!balanceReason?.trim() || balanceReason.length > 300))) {
+            return { success: false as const, error: 'invalid_order' };
+        }
         const result = await runOrderRpc<{
             id: string;
             totalAmount: number;
@@ -92,23 +89,13 @@ export async function processSale(
         }>({
             p_actor: actor.id,
             p_payload: {
-                items, customerId, amountPaid, balanceCorrection, method: paymentMethod,
-                name: buyerInfo?.customerName, phone: buyerInfo?.customerPhone, address: buyerInfo?.customerAddress,
+                items, customerId, amountPaid, balanceCorrection, balanceReason, requestId, method, origin: 'mobile',
+                name: buyer?.customerName, phone: buyer?.customerPhone, address: buyer?.customerAddress,
             },
         });
 
-        if ('error' in result) {
-            const errors: Record<string, string> = {
-                balance_changed: 'رصيد العميل اتغيّر. اختار العميل من جديد وراجع الرصيد. / Balance changed. Reselect the customer and review the balance.',
-                forbidden: 'You do not have permission to record sales.',
-                insufficient_stock: 'Insufficient stock for this order. Refresh the available quantities and try again.',
-                invalid_order: 'Check the products, quantities, prices and payment.',
-                walk_in_requires_full_payment: 'A sale without a customer must be paid in full. Select a customer to sell on credit.',
-                contact_missing: 'The selected customer no longer exists.',
-                contact_exists: 'A customer with this name and phone already exists.',
-            };
-            return { success: false, error: errors[result.error] ?? 'Unable to complete the sale.' };
-        }
+        if ('error' in result) return { success: false as const, error: result.error };
+        if (!result.id) return { success: false as const, error: 'uncertain' };
 
         appCache.invalidateTags([
             CACHE_TAGS.INVENTORY,
@@ -121,9 +108,9 @@ export async function processSale(
             CACHE_TAGS.AUDIT,
         ]);
         revalidatePath('/[locale]', 'layout');
-        return { success: true, invoice: result };
+        return { success: true as const, invoice: result };
     } catch (error) {
         console.error('Sale processing failed', error);
-        return { success: false, error: 'Unable to complete the sale.' };
+        return { success: false as const, error: 'uncertain' };
     }
 }

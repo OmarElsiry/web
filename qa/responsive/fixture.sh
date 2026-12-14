@@ -42,7 +42,7 @@ $$;
 GRANT USAGE ON SCHEMA auth TO authenticated, anon, service_role;
 SQL
 psql_fixture < qa/responsive/schema.sql
-for ordinal in 001 002 004 005 006 007 008 009 010 013 014 015 016 017 018 019 021 022 023; do
+for ordinal in 001 002 004 005 006 007 008 009 010 013 014 015 016 017 018 019 021 022 023 024 025 026 027 028 029; do
   psql_fixture < supabase/migrations/"$ordinal"*.sql
 done
 podman run --pull=never --detach --rm --name "$rest" --network host \
