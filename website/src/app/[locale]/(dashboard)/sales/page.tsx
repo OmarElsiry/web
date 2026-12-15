@@ -1523,7 +1523,7 @@ export default function SalesPage() {
                         className="w-full rounded-lg border border-orange-500 bg-orange-50 px-3 py-3 text-base text-gray-900 placeholder:text-gray-700 focus-visible:outline-orange-700"
                       />
                       {showProductDropdown && searchQuery && (
-                        <div className="absolute top-full start-0 w-full min-w-[240px] max-w-[420px] mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-[100] max-h-[300px] overflow-y-auto">
+                        <div className="relative w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-[100] max-h-[300px] overflow-y-auto">
                           {filteredProducts.map((p) => {
                             function handleAddToCart2() {
                               return addToCart(p);
