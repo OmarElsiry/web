@@ -1,5 +1,7 @@
 'use client';
 
+import { generateSku } from '@/lib/sku';
+import { LoadingRows, LoadError } from '@/components/LoadState';
 import { localizedText } from '@/lib/localized-text';
 import styles from './catalog.module.css';
 import { Modal } from '@/components/ui/Modal';
@@ -87,6 +89,7 @@ export default function ProductsPage() {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -130,14 +133,14 @@ export default function ProductsPage() {
   });
 
   const fetchData = useCallback(async () => {
+    setFailed(false);
     setLoading(true);
     try {
       const [prods, cats] = await Promise.all([getUnifiedProducts(), getCategories()]);
       setProducts(prods);
       setCategories(cats);
     } catch {
-      setProducts([]);
-      setCategories([]);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -153,8 +156,7 @@ export default function ProductsPage() {
       })
       .catch(() => {
         if (cancelled) return;
-        setProducts([]);
-        setCategories([]);
+        setFailed(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -339,7 +341,7 @@ export default function ProductsPage() {
     [],
   );
   const handleFormSkuChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => setFormData((prev) => ({ ...prev, sku: e.target.value })),
+    (sku: string) => setFormData((prev) => ({ ...prev, sku })),
     [],
   );
   const handleFormCategoryChange = useCallback(
@@ -784,10 +786,10 @@ export default function ProductsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {loading ? (
+                {loading || failed ? (
                   <tr>
                     <td colSpan={11} className="px-6 py-12 text-center text-muted-foreground">
-                      <Loader2 className="animate-spin mx-auto" />
+                      {loading ? <LoadingRows /> : <LoadError retry={fetchData} />}
                     </td>
                   </tr>
                 ) : (
@@ -1005,7 +1007,7 @@ function ProductFormModal({
   onClose: () => void;
   onSubmit: (e: React.FormEvent) => void;
   onNameChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onSkuChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onSkuChange: (sku: string) => void;
   onCategoryChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   onUnitChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   onCostChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -1013,6 +1015,8 @@ function ProductFormModal({
   onThresholdChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onQtyChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }) {
+  function fillSku() { onSkuChange(generateSku()); }
+  function changeSku(e: React.ChangeEvent<HTMLInputElement>) { onSkuChange(e.target.value); }
   const isAr = useLocale() === 'ar';
   function resolveIsEditMode() {
     if (isEditMode) return <Check size={16} />;
@@ -1068,8 +1072,13 @@ function ProductFormModal({
                 className="w-full p-2.5 text-sm rounded-xl border border-border bg-background"
                 required
                 value={formData.sku}
-                onChange={onSkuChange}
+                onChange={changeSku}
               />
+              {!isEditMode && !formData.sku && (
+                <button type="button" className="text-xs font-bold text-primary py-2" onClick={fillSku}>
+                  {isAr ? 'توليد كود تلقائي' : 'Generate SKU'}
+                </button>
+              )}
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">

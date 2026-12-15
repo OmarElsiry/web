@@ -1,4 +1,6 @@
 'use client';
+import { generateSku } from '@/lib/sku';
+import { LoadingRows, LoadError } from '@/components/LoadState';
 import { localizedText } from '@/lib/localized-text';
 import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 
@@ -514,11 +516,7 @@ function InventoryProductsTab({
       </div>
 
       {loadingProducts ? (
-        <div className="space-y-2.5">
-          {[1, 2, 3, 4].map((k) => (
-            <div key={k} className="h-24 rounded-2xl bg-white dark:bg-[#181B21]" />
-          ))}
-        </div>
+        <LoadingRows />
       ) : (
         <div className="space-y-2.5">
           {visible.items.map((p) => (
@@ -1109,6 +1107,7 @@ function ProductMetaInputs({
   function handleNameChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
     return onChangeField('name', e.target.value);
   }
+  function fillSku() { onChangeField('sku', generateSku()); }
   function handleSkuChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
     return onChangeField('sku', e.target.value);
   }
@@ -1148,6 +1147,11 @@ function ProductMetaInputs({
             onChange={handleSkuChange}
             className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm m3-mono"
           />
+          {!fields.sku && (
+            <button type="button" className="py-2 text-xs font-bold text-primary" onClick={fillSku}>
+              {isAr ? 'توليد كود تلقائي' : 'Generate SKU'}
+            </button>
+          )}
         </div>
         <div className="space-y-1">
           <label htmlFor="m-prod-unit" className="text-xs font-bold text-muted-foreground">
@@ -1981,6 +1985,7 @@ export default function MobileInventoryHubPage() {
   const [savingIncoming, setSavingIncoming] = useState(false);
 
   const movKey = `inv:movements:${movementsPage}:${movementTypeFilter}:${movStartDate}:${movEndDate}`;
+  const [failedTab, setFailedTab] = useState<string>();
   const loadingProducts = !productsLoaded && !mobileCache.peek('inv:products');
   const loadingStocktake = !stocktakeLoaded && !mobileCache.peek('inv:stocktake');
   const loadingMovements = loadedMovKey !== movKey && !mobileCache.peek(movKey);
@@ -2027,7 +2032,9 @@ export default function MobileInventoryHubPage() {
         if (cancelled) return;
         setProducts(prods);
         setCategories(cats);
+        setFailedTab(tab => tab === 'products' ? undefined : tab);
       })
+      .catch(() => { if (!cancelled) setFailedTab('products'); })
       .finally(() => {
         if (!cancelled) setProductsLoaded(true);
       });
@@ -2041,8 +2048,12 @@ export default function MobileInventoryHubPage() {
     let cancelled = false;
     fetchStocktakeList(false)
       .then((items) => {
-        if (!cancelled) setStocktakeItems(items);
+        if (!cancelled) {
+          setStocktakeItems(items);
+          setFailedTab(tab => tab === 'stocktake' ? undefined : tab);
+        }
       })
+      .catch(() => { if (!cancelled) setFailedTab('stocktake'); })
       .finally(() => {
         if (!cancelled) setStocktakeLoaded(true);
       });
@@ -2069,21 +2080,25 @@ export default function MobileInventoryHubPage() {
         if (res.incData) setIncoming(res.incData);
         setWarehouse(res.warehouseData);
         setLoadedMovKey(res.movKey);
+        setFailedTab(tab => tab === 'movements' ? undefined : tab);
       })
       .catch(() => {
-        if (!cancelled) setLoadedMovKey(movKey);
+        if (!cancelled) { setFailedTab('movements'); setLoadedMovKey(movKey); }
       });
     return () => {
       cancelled = true;
     };
   }, [activeTab, movementsPage, movementTypeFilter, movStartDate, movEndDate, movementsSub, movKey]);
 
-  const handleRefreshCurrent = async () => {
+  async function handleRefreshCurrent() {
     setRefreshing(true);
     try {
       if (activeTab === 'stocktake') await reloadStocktake(true);
       else if (activeTab === 'movements') await reloadMovements(true);
       else await reloadProducts(true);
+      setFailedTab(undefined);
+    } catch {
+      setFailedTab(activeTab);
     } finally {
       setRefreshing(false);
     }
@@ -2426,6 +2441,7 @@ export default function MobileInventoryHubPage() {
   }
   return (
     <div className="workspace-content space-y-4">
+      {failedTab === activeTab && <LoadError retry={handleRefreshCurrent} />}
       <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-neutral-200/75 dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 overflow-x-auto no-scrollbar">
         {tabs.map((tab) => {
           function selectTab() {

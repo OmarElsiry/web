@@ -1,4 +1,5 @@
 'use client';
+import { LoadingRows, LoadError } from '@/components/LoadState';
 import { localizedText } from '@/lib/localized-text';
 import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 
@@ -430,14 +431,7 @@ function InvoicesTabView({
       </div>
 
       {loading ? (
-        <div className="space-y-3">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="h-24 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800"
-            />
-          ))}
-        </div>
+        <LoadingRows />
       ) : (
         resolveFilteredInvoices()
       )}
@@ -597,14 +591,7 @@ function RefundsTabView({
       </div>
 
       {loading ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="h-24 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800"
-            />
-          ))}
-        </div>
+        <LoadingRows />
       ) : (
         resolveFilteredRefunds()
       )}
@@ -1233,6 +1220,7 @@ export default function MobileInvoicesAndRefundsPage() {
   const [refunds, setRefunds] = useState<RefundRecord[]>(cachedRefunds ?? []);
   const [catalog, setCatalog] = useState<CatalogProduct[]>(cachedCatalog ?? []);
   const [loadingCatalog, setLoadingCatalog] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(() => !cachedInvoices);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -1268,9 +1256,11 @@ export default function MobileInvoicesAndRefundsPage() {
     setRefreshing(true);
     try {
       const { invList, refList } = await fetchInvoicesBundle(true);
+      setFailed(false);
       setInvoices(invList);
       setRefunds(refList);
     } catch {
+      setFailed(true);
       showToast(isAr ? 'تعذر تحميل الفواتير والمرتجعات.' : 'Failed to load invoices & refunds.', 'error');
     } finally {
       setLoading(false);
@@ -1292,6 +1282,7 @@ export default function MobileInvoicesAndRefundsPage() {
       })
       .catch(() => {
         if (!cancelled) {
+          setFailed(true);
           showToast(isAr ? 'تعذر تحميل الفواتير والمرتجعات.' : 'Failed to load invoices & refunds.', 'error');
         }
       })
@@ -1548,6 +1539,7 @@ export default function MobileInvoicesAndRefundsPage() {
         onSelect={handleInvoicesRefundsTabSwitchSelect}
       />
 
+      {failed && <LoadError retry={handleRefreshData} />}
       <InvoicesSearchHeader
         activeTab={activeTab}
         search={search}

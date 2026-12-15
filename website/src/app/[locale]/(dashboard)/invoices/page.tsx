@@ -1,10 +1,12 @@
 'use client';
 
+import { InvoiceArchive } from '@/components/InvoiceArchive';
+import { LoadingRows, LoadError } from '@/components/LoadState';
 import { Modal } from '@/components/ui/Modal';
 import { useState, useEffect, useCallback, useMemo, useDeferredValue, memo } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations, useLocale } from 'next-intl';
-import { FileText, Calendar, Loader2, X, Printer, RefreshCcw, Pencil, Eye, EyeOff } from 'lucide-react';
+import { FileText, Calendar, X, Printer, RefreshCcw, Pencil, Eye, EyeOff } from 'lucide-react';
 import { getInvoices } from '@/app/actions/invoices';
 import { CancelledInvoices } from '@/components/CancelledInvoices';
 import { OrderEditing } from '@/components/orders/OrderEditing';
@@ -117,6 +119,9 @@ export default function InvoicesPage() {
   const router = useRouter();
   const isRtl = locale === 'ar';
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  function retry() { setLoading(true); setFailed(false); setAttempt(n => n + 1); }
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const deferredSearch = useDeferredValue(searchQuery);
@@ -148,7 +153,7 @@ export default function InvoicesPage() {
         if (!cancelled) setInvoices(data as unknown as Invoice[]);
       })
       .catch(() => {
-        if (!cancelled) setInvoices([]);
+        if (!cancelled) setFailed(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -156,7 +161,7 @@ export default function InvoicesPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const handlePrintReport = useCallback(() => {
     const dateRangeStr =
@@ -267,6 +272,7 @@ export default function InvoicesPage() {
     return setVisibleCount((c) => c + INVOICES_PAGE_SIZE);
   }
   function resolveFilteredInvoices() {
+    if (failed) return <LoadError retry={retry} />;
     if (filteredInvoices.length === 0)
       return (
         <div className="text-center p-10 text-muted-foreground font-medium bg-card rounded-xl border border-border/50">
@@ -366,6 +372,7 @@ export default function InvoicesPage() {
             <Calendar size={14} />
             {t('dateRange')}
           </button>
+          <InvoiceArchive ar={isRtl} start={startDate} end={endDate} />
           <button
             onClick={handlePrintReport}
             disabled={loading || filteredInvoices.length === 0}
@@ -428,9 +435,7 @@ export default function InvoicesPage() {
       {/* List */}
       <div className="space-y-3">
         {loading ? (
-          <div className="flex justify-center p-10 text-muted-foreground">
-            <Loader2 className="animate-spin mr-2" size={28} />
-          </div>
+          <LoadingRows />
         ) : (
           resolveFilteredInvoices()
         )}

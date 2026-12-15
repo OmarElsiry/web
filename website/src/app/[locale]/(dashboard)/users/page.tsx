@@ -1,5 +1,7 @@
 'use client';
 
+import { BusinessBackup } from '@/components/BusinessBackup';
+import { getCurrentUser } from '@/app/actions/permissions';
 import { localizedText } from '@/lib/localized-text';
 import { Modal } from '@/components/ui/Modal';
 import { useState, useEffect, useCallback } from 'react';
@@ -63,6 +65,7 @@ export default function UsersPage() {
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [pendingDeleteUserId, setPendingDeleteUserId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [owner, setOwner] = useState(false);
   const [canResetSystem, setCanResetSystem] = useState(false);
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const router = useRouter();
@@ -82,6 +85,7 @@ export default function UsersPage() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchUsers(false);
+    void getCurrentUser().then(user => setOwner(user?.role === 'ROOT')).catch(() => setOwner(false));
     void getCanAccessSystemResetAction()
       .then((res) => setCanResetSystem(Boolean(res?.allowed)))
       .catch(() => setCanResetSystem(false));
@@ -704,6 +708,7 @@ export default function UsersPage() {
         </Modal>
       )}
 
+      {owner && <BusinessBackup ar={locale === 'ar'} />}
       {canResetSystem && (
         <section
           id="data-maintenance"
