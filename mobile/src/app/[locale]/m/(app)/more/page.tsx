@@ -1,5 +1,6 @@
 'use client';
 
+import { FontSizeControls } from '@/components/FontSizeControls';
 import { localizedText } from '@/lib/localized-text';
 import React from 'react';
 import { Link, useRouter, usePathname } from '@/i18n/routing';
@@ -298,6 +299,7 @@ function AppPreferencesSection({
         {isAr ? 'إعدادات التطبيق' : 'App Preferences'}
       </h2>
       <div className="rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800 overflow-hidden">
+        <FontSizeControls isAr={isAr} />
         <button
           type="button"
           onClick={onToggleTheme}

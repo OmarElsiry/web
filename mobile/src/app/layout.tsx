@@ -3,6 +3,12 @@ import { getLocale } from 'next-intl/server';
 import { routing } from '@/i18n/routing';
 import './globals.css';
 
+const fontSizeScript = {
+  __html: `try {
+    document.documentElement.dataset.fontSize = localStorage.getItem('zone_font_size') || '100';
+  } catch {}`,
+};
+
 const GOOGLE_FONTS_HREF =
   'https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap';
 
@@ -62,6 +68,7 @@ export default async function RootLayout({
   return (
     <html lang={locale} dir={direction} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={fontSizeScript} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link rel="stylesheet" href={GOOGLE_FONTS_HREF} />
