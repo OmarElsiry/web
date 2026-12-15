@@ -1,7 +1,8 @@
 'use client';
 
 import { Minus, Plus } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
+import { fontSizeKey, minFontSize, maxFontSize } from '@/lib/font-size';
+import { useRef, useSyncExternalStore } from 'react';
 
 function subscribe(listener: () => void) {
   window.addEventListener('zone-font-change', listener);
@@ -9,23 +10,24 @@ function subscribe(listener: () => void) {
 }
 
 function currentSize() {
-  const value = Number(document.documentElement.dataset.fontSize);
-  return value === 80 || value === 90 ? value : 100;
+  const scale = document.documentElement.style.getPropertyValue('--screen-font-scale');
+  return scale ? Math.round(Number(scale) * 100) : 100;
 }
 
-function adjustSize(delta: number) {
-  const next = String(Math.min(100, Math.max(80, currentSize() + delta)));
-  document.documentElement.dataset.fontSize = next;
+function applySize(value: number) {
+  if (!Number.isInteger(value)) return;
+  const next = Math.max(minFontSize, Math.min(maxFontSize, value));
+  document.documentElement.style.setProperty('--screen-font-scale', String(next / 100));
   window.dispatchEvent(new Event('zone-font-change'));
   try {
-    localStorage.setItem('zone_font_size', next);
+    localStorage.setItem(fontSizeKey, String(next));
   } catch {
     // The selection still applies until the page reloads.
   }
 }
 
-const decrease = () => adjustSize(-10);
-const increase = () => adjustSize(10);
+const decrease = () => applySize(currentSize() - 5);
+const increase = () => applySize(currentSize() + 5);
 const buttonStyle = 'h-[42px] w-[36px] sm:w-[42px] flex items-center justify-center rounded-xl hover:bg-secondary disabled:opacity-35 disabled:cursor-default disabled:hover:bg-transparent';
 
 export function FontSizeControls({ isAr }: { isAr: boolean }) {
@@ -34,19 +36,57 @@ export function FontSizeControls({ isAr }: { isAr: boolean }) {
   const smaller = isAr ? 'تصغير الخط' : 'Decrease font size';
   const larger = isAr ? 'تكبير الخط' : 'Increase font size';
 
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  function edit() {
+    if (!input.current || !dialog.current) return;
+    input.current.value = String(size);
+    dialog.current.showModal();
+    input.current.select();
+  }
+  function reset() {
+    applySize(100);
+    dialog.current?.close();
+  }
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (input.current) applySize(input.current.valueAsNumber);
+    dialog.current?.close();
+  }
+  function close() { dialog.current?.close(); }
+
   return (
     <div role="group" aria-label={label} className="rounded-xl border border-border bg-background">
       <div dir="ltr" className="flex items-center">
         <button type="button" className={buttonStyle} onClick={decrease}
-          disabled={size === 80} aria-label={smaller} title={smaller}>
+          disabled={size === minFontSize} aria-label={smaller} title={smaller}>
           <Minus size={18} />
         </button>
-        <output className="sr-only">{size}%</output>
+        <button type="button" onClick={edit} title={label} aria-label={label + ' ' + size + '%'}
+          className="h-[42px] min-w-[44px] rounded-lg font-semibold tabular-nums hover:bg-secondary">
+          <span aria-live="polite" className="[font-size:13px]">{size}%</span>
+        </button>
         <button type="button" className={buttonStyle} onClick={increase}
-          disabled={size === 100} aria-label={larger} title={larger}>
+          disabled={size === maxFontSize} aria-label={larger} title={larger}>
           <Plus size={18} />
         </button>
       </div>
+      <dialog ref={dialog} aria-label={label} dir={isAr ? 'rtl' : 'ltr'}
+        className="fixed inset-0 m-auto w-[320px] max-w-[94vw] rounded-2xl border border-border bg-card p-[20px] text-foreground backdrop:bg-black/50">
+        <form onSubmit={submit} className="grid gap-[16px] [font-size:16px]">
+          <label className="grid gap-[8px] font-bold">
+            {label} ({minFontSize}% – {maxFontSize}%)
+            <input ref={input} type="number" inputMode="numeric" dir="ltr" required
+              min={minFontSize} max={maxFontSize} step={1}
+              className="w-full rounded-lg border border-border bg-background p-[10px]" />
+          </label>
+          <div className="flex flex-wrap items-center justify-between gap-[8px]">
+            <button type="submit" className="rounded-lg bg-primary px-[14px] py-[10px] text-primary-foreground">{isAr ? 'تطبيق' : 'Apply'}</button>
+            <button type="button" onClick={reset}>{isAr ? 'رجوع لـ 100%' : 'Reset 100%'}</button>
+            <button type="button" onClick={close}>{isAr ? 'إلغاء' : 'Cancel'}</button>
+          </div>
+        </form>
+      </dialog>
     </div>
   );
 }

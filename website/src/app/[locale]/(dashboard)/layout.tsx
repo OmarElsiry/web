@@ -611,7 +611,7 @@ function DashboardTopHeader({
       data-testid="dashboard-top-header"
       className="border-b border-border bg-white dark:bg-card pt-safe shrink-0 z-20"
     >
-      <div className="min-h-[56px] sm:min-h-[64px] px-2 sm:px-4 lg:px-6 flex max-[410px]:flex-wrap max-[410px]:py-1 items-center justify-between gap-1.5 sm:gap-3">
+      <div className="min-h-[56px] sm:min-h-[64px] px-2 sm:px-4 lg:px-6 flex flex-wrap py-1 items-center justify-between gap-1.5 sm:gap-3">
         <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink">
           <button
             type="button"
@@ -656,7 +656,7 @@ function DashboardTopHeader({
           </kbd>
         </button>
 
-        <div className="flex items-center max-[410px]:w-full max-[410px]:justify-between gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex flex-wrap items-center max-[480px]:w-full max-[480px]:justify-between gap-1.5 sm:gap-2 max-w-full">
           <button
             type="button"
             onClick={onOpenPalette}

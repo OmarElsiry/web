@@ -570,8 +570,7 @@ html.zone-viewport-locked body {
 }
 
 @media screen {
-  html[data-font-size="90"] { --font-scale: 0.9; }
-  html[data-font-size="80"] { --font-scale: 0.8; }
+  html { --font-scale: var(--screen-font-scale, 1); }
 
   /* Keep fixed-size Tailwind captions in sync with rem-based text. */
   @layer utilities {
