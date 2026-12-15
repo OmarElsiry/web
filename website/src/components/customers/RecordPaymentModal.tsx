@@ -1,15 +1,9 @@
 'use client';
 
+import { localizedText } from '@/lib/localized-text';
+import { Modal } from '@/components/ui/Modal';
 import { useState, useCallback, useMemo } from 'react';
-import {
-  X,
-  Banknote,
-  AlertCircle,
-  CheckCircle2,
-  Loader2,
-  ArrowDownRight,
-  Wallet,
-} from 'lucide-react';
+import { X, Banknote, AlertCircle, CheckCircle2, Loader2, ArrowDownRight, Wallet } from 'lucide-react';
 import clsx from 'clsx';
 import { runPayment } from '@/app/actions/ledger-payment';
 import { useIntent } from '@/lib/use-intent';
@@ -95,9 +89,7 @@ function PaymentSuccessView({
           data-testid="payment-success-remaining"
           className={clsx(
             'font-extrabold m3-num text-base',
-            remainingBalance > 0
-              ? 'text-red-700 dark:text-red-400'
-              : 'text-emerald-800 dark:text-emerald-400',
+            remainingBalance > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-800 dark:text-emerald-400',
           )}
         >
           {remainingBalance.toLocaleString(locale)} {currency}
@@ -157,18 +149,10 @@ function BalancePreviewCard({
               data-testid="payment-preview-remaining"
               className={clsx(
                 'font-extrabold text-base m3-num',
-                preview.isFullSettlement
-                  ? 'text-emerald-800 dark:text-emerald-400'
-                  : 'text-foreground',
+                preview.isFullSettlement ? 'text-emerald-800 dark:text-emerald-400' : 'text-foreground',
               )}
             >
-              {formatRemainingPreview(
-                preview.remainingBalance,
-                preview.isFullSettlement,
-                locale,
-                currency,
-                isAr,
-              )}
+              {formatRemainingPreview(preview.remainingBalance, preview.isFullSettlement, locale, currency, isAr)}
             </span>
           </div>
         </>
@@ -193,21 +177,27 @@ function PaymentMethodSelector({
         {isAr ? 'طريقة الدفع' : 'Payment Method'}
       </span>
       <div className="grid grid-cols-2 gap-2">
-        {PAYMENT_METHODS.map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => onSelect(m)}
-            className={clsx(
-              'h-9 px-3 rounded-xl border text-xs font-bold transition-colors text-center',
-              method === m
-                ? 'bg-emerald-500/12 border-emerald-500 text-emerald-700 dark:text-emerald-300'
-                : 'bg-background border-border text-muted-foreground hover:text-foreground hover:bg-secondary/60',
-            )}
-          >
-            {getPaymentMethodLabel(m, isAr)}
-          </button>
-        ))}
+        {PAYMENT_METHODS.map((m) => {
+          function handleOnSelect() {
+            return onSelect(m);
+          }
+          return (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={method === m}
+              onClick={handleOnSelect}
+              className={clsx(
+                'min-h-[44px] px-3 rounded-xl border text-sm font-bold transition-colors text-center',
+                method === m
+                  ? 'bg-emerald-500/12 border-emerald-500 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-background border-border text-muted-foreground hover:text-foreground hover:bg-secondary/60',
+              )}
+            >
+              {getPaymentMethodLabel(m, isAr)}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -276,7 +266,7 @@ function PaymentFormBody({
         {inlineError && (
           <div
             role="alert"
-            className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-700 dark:text-red-400 text-xs font-semibold flex items-center gap-2"
+            className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-700 dark:text-red-400 text-sm font-semibold flex items-center gap-2"
           >
             <AlertCircle size={15} className="shrink-0" />
             <span>{inlineError}</span>
@@ -284,31 +274,31 @@ function PaymentFormBody({
         )}
 
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <label htmlFor="customer-payment-amount" className="text-xs font-bold text-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="customer-payment-amount" className="text-sm font-bold text-foreground">
               {isAr ? 'مبلغ الدفعة' : 'Payment Amount'} ({currency})
             </label>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleFill25}
-                className="px-2 py-0.5 rounded-md bg-secondary hover:bg-primary/10 hover:text-primary text-[11px] font-bold transition-colors"
+                className="min-h-[44px] min-w-[48px] px-3 rounded-xl bg-secondary hover:bg-primary/10 hover:text-primary text-sm font-bold transition-colors"
               >
                 25%
               </button>
               <button
                 type="button"
                 onClick={handleFill50}
-                className="px-2 py-0.5 rounded-md bg-secondary hover:bg-primary/10 hover:text-primary text-[11px] font-bold transition-colors"
+                className="min-h-[44px] min-w-[48px] px-3 rounded-xl bg-secondary hover:bg-primary/10 hover:text-primary text-sm font-bold transition-colors"
               >
                 50%
               </button>
               <button
                 type="button"
                 onClick={handleFillFull}
-                className="px-2 py-0.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold transition-colors"
+                className="min-h-[44px] min-w-[48px] px-3 rounded-xl bg-secondary hover:bg-primary/10 hover:text-primary text-sm font-bold transition-colors"
               >
-                {isAr ? 'سداد كامل' : 'Full'}
+                {isAr ? 'املأ المبلغ بالكامل' : 'Fill full amount'}
               </button>
             </div>
           </div>
@@ -323,7 +313,7 @@ function PaymentFormBody({
             placeholder={isAr ? 'مثال: 200' : 'e.g. 200'}
             value={amountInput}
             onChange={handleAmountInput}
-            autoFocus
+            data-initial-focus
             className="w-full h-11 px-3.5 bg-background border border-border rounded-xl text-base font-extrabold text-foreground outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 transition-colors m3-num"
           />
         </div>
@@ -331,19 +321,17 @@ function PaymentFormBody({
         <PaymentMethodSelector method={method} isAr={isAr} onSelect={onMethodSelect} />
 
         <div className="space-y-1.5">
-          <label htmlFor="customer-payment-notes" className="text-xs font-bold text-foreground">
+          <label htmlFor="customer-payment-notes" className="text-sm font-bold text-foreground">
             {isAr ? 'ملاحظات (اختياري)' : 'Notes (Optional)'}
           </label>
           <input
             id="customer-payment-notes"
             type="text"
             maxLength={300}
-            placeholder={
-              isAr ? 'مثال: دفعة نقدية / رقم التحويل' : 'e.g. Cash receipt / Transfer reference'
-            }
+            placeholder={isAr ? 'مثال: دفعة نقدية / رقم التحويل' : 'e.g. Cash receipt / Transfer reference'}
             value={notes}
             onChange={handleNotesInput}
-            className="w-full h-10 px-3.5 bg-background border border-border rounded-xl text-xs font-medium text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition-colors"
+            className="w-full min-h-[44px] px-3.5 bg-background border border-border rounded-xl text-sm font-medium text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition-colors"
           />
         </div>
       </div>
@@ -353,7 +341,7 @@ function PaymentFormBody({
           type="button"
           onClick={onClose}
           disabled={submitting}
-          className="h-10 px-4 bg-card border border-border rounded-xl font-semibold text-xs text-foreground hover:bg-secondary transition-colors"
+          className="min-h-[44px] px-4 bg-card border border-border rounded-xl font-semibold text-sm text-foreground hover:bg-secondary transition-colors"
         >
           {isAr ? 'إلغاء' : 'Cancel'}
         </button>
@@ -361,7 +349,7 @@ function PaymentFormBody({
           type="submit"
           data-testid="payment-submit-btn"
           disabled={!canSubmit}
-          className="h-10 px-5 rounded-xl font-bold text-xs bg-emerald-700 text-white hover:bg-emerald-700 transition-colors disabled:opacity-50 inline-flex items-center gap-2 shadow-sm"
+          className="min-h-[44px] px-5 rounded-xl font-bold text-sm bg-emerald-700 text-white hover:bg-emerald-700 transition-colors disabled:bg-secondary disabled:text-foreground disabled:cursor-not-allowed inline-flex items-center gap-2 shadow-sm"
         >
           {submitting ? (
             <Loader2 size={15} className="animate-spin" />
@@ -379,17 +367,11 @@ function PaymentFormBody({
 
 const stopPropagation = (e: React.MouseEvent) => e.stopPropagation();
 
-export function RecordPaymentModal({
-  customer,
-  locale,
-  currency,
-  onClose,
-  onSuccess,
-}: RecordPaymentModalProps) {
+export function RecordPaymentModal({ customer, locale, currency, onClose, onSuccess }: RecordPaymentModalProps) {
   const isAr = locale === 'ar';
   const currentBalance = Math.max(0, roundCurrency(Number(customer.balance) || 0));
 
-  const intent=useIntent();
+  const intent = useIntent();
   const [amountInput, setAmountInput] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('CASH');
   const [notes, setNotes] = useState('');
@@ -453,18 +435,24 @@ export function RecordPaymentModal({
 
       try {
         const result = await runPayment({
-          previousBalance:currentBalance, requestId:intent.id([customer.id,currentBalance,checked]),
+          previousBalance: currentBalance,
+          requestId: intent.id([customer.id, currentBalance, checked]),
           customerId: customer.id,
           amount: checked.normalizedAmount,
           method: checked.method,
           notes: checked.notes || undefined,
         });
 
-        const res='error' in result?{success:false,error:result.error==='balance_changed'?(isAr?'تغير الرصيد، راجع الحساب':'Balance changed. Refresh the account.'):''}:{success:true,payment:result};
+        function resolveResult() {
+          if ('error' in result && result.error === 'balance_changed')
+            return localizedText(isAr, 'تغير الرصيد، راجع الحساب', 'Balance changed. Refresh the account.');
+          return '';
+        }
+        const res =
+          'error' in result ? { success: false, error: resolveResult() } : { success: true, payment: result };
         if (!res.success || !res.payment) {
           setServerError(
-            res.error ||
-              (isAr ? 'تعذر تسجيل الدفعة. يرجى المحاولة مرة أخرى.' : 'Failed to record payment.'),
+            res.error || (isAr ? 'تعذر تسجيل الدفعة. يرجى المحاولة مرة أخرى.' : 'Failed to record payment.'),
           );
           return;
         }
@@ -488,20 +476,20 @@ export function RecordPaymentModal({
           remainingBalance: res.payment.remainingBalance,
         });
       } catch {
-        setServerError(
-          isAr ? 'حدث خطأ غير متوقع أثناء تسجيل الدفعة.' : 'Unexpected error recording payment.',
-        );
+        setServerError(isAr ? 'حدث خطأ غير متوقع أثناء تسجيل الدفعة.' : 'Unexpected error recording payment.');
       } finally {
         setSubmitting(false);
       }
     },
-    [currentBalance, numericAmount, method, notes, isAr, customer.id, onSuccess,intent],
+    [currentBalance, numericAmount, method, notes, isAr, customer.id, onSuccess, intent],
   );
 
+  function handleModalDismiss() {
+    return !submitting && onClose();
+  }
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <Modal
+      onDismiss={handleModalDismiss}
       aria-labelledby="record-payment-title"
       data-testid="record-payment-modal"
       dir={isAr ? 'rtl' : 'ltr'}
@@ -521,14 +509,14 @@ export function RecordPaymentModal({
               <h3 id="record-payment-title" className="text-base font-extrabold text-foreground leading-tight">
                 {isAr ? 'تسجيل دفعة من عميل' : 'Record Customer Payment'}
               </h3>
-              <p className="text-xs text-muted-foreground truncate mt-0.5">{customer.name}</p>
+              <p className="text-sm text-muted-foreground wrap-anywhere mt-0.5">{customer.name}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={isAr ? 'إغلاق نافذة تسجيل الدفعة' : 'Close record payment modal'}
-            className="h-8 w-8 rounded-lg inline-flex items-center justify-center text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors shrink-0"
+            className="size-[44px] rounded-lg inline-flex items-center justify-center text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors shrink-0"
           >
             <X size={18} />
           </button>
@@ -568,6 +556,6 @@ export function RecordPaymentModal({
           />
         )}
       </div>
-    </div>
+    </Modal>
   );
 }

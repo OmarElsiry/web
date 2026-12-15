@@ -100,62 +100,66 @@ function DashboardQuickOps({
 
   return (
     <section aria-label={isAr ? 'إجراءات سريعة' : 'Quick actions'} className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
-      {sales && (<Link
-        href="/sales"
-        className="p-2 sm:p-2.5 rounded-xl bg-card border border-border hover:border-primary/40 transition-colors flex flex-col items-center justify-center gap-1 text-center min-w-0 group"
-      >
-        <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0">
-          <ShoppingCart size={14} />
-        </span>
-        <span className="text-[clamp(10px,1.1cqw+6px,12.5px)] font-bold text-foreground leading-tight truncate max-w-full">
-          {t('actions.newSale')}
-        </span>
-      </Link>)}
+      {sales && (
+        <Link
+          href="/sales"
+          className="p-2 sm:p-2.5 rounded-xl bg-primary text-primary-foreground border border-primary hover:border-primary/40 transition-colors flex flex-col items-center justify-center gap-1 text-center min-w-0 group"
+        >
+          <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-white/20 text-primary-foreground flex items-center justify-center shrink-0">
+            <ShoppingCart size={14} />
+          </span>
+          <span className="text-[clamp(10px,1.1cqw+6px,12.5px)] font-bold text-primary-foreground leading-tight truncate max-w-full">
+            {t('actions.newSale')}
+          </span>
+        </Link>
+      )}
 
-      {incoming && (<Link
-        href="/incoming"
-        className="p-2 sm:p-2.5 rounded-xl bg-card border border-border hover:border-primary/40 transition-colors flex flex-col items-center justify-center gap-1 text-center min-w-0 group"
-      >
-        <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-secondary text-foreground flex items-center justify-center shrink-0">
-          <Download size={14} />
-        </span>
-        <span className="text-[clamp(10px,1.1cqw+6px,12.5px)] font-bold text-foreground leading-tight truncate max-w-full">
-          {t('actions.addStock')}
-        </span>
-      </Link>)}
+      {incoming && (
+        <Link
+          href="/incoming"
+          className="p-2 sm:p-2.5 rounded-xl bg-card border border-border hover:border-primary/40 transition-colors flex flex-col items-center justify-center gap-1 text-center min-w-0 group"
+        >
+          <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-secondary text-foreground flex items-center justify-center shrink-0">
+            <Download size={14} />
+          </span>
+          <span className="text-[clamp(10px,1.1cqw+6px,12.5px)] font-bold text-foreground leading-tight truncate max-w-full">
+            {t('actions.addStock')}
+          </span>
+        </Link>
+      )}
 
-      {stocktake && (<Link
-        href="/stocktake"
-        className="p-2 sm:p-2.5 rounded-xl bg-card border border-border hover:border-primary/40 transition-colors flex flex-col items-center justify-center gap-1 text-center min-w-0 group"
-      >
-        <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-secondary text-foreground flex items-center justify-center shrink-0">
-          <ClipboardCheck size={14} />
-        </span>
-        <span className="text-[clamp(10px,1.1cqw+6px,12.5px)] font-bold text-foreground leading-tight truncate max-w-full">
-          {isAr ? 'جرد المخزون' : 'Stocktake'}
-        </span>
-      </Link>)}
+      {stocktake && (
+        <Link
+          href="/stocktake"
+          className="p-2 sm:p-2.5 rounded-xl bg-card border border-border hover:border-primary/40 transition-colors flex flex-col items-center justify-center gap-1 text-center min-w-0 group"
+        >
+          <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-secondary text-foreground flex items-center justify-center shrink-0">
+            <ClipboardCheck size={14} />
+          </span>
+          <span className="text-[clamp(10px,1.1cqw+6px,12.5px)] font-bold text-foreground leading-tight truncate max-w-full">
+            {isAr ? 'جرد المخزون' : 'Stocktake'}
+          </span>
+        </Link>
+      )}
 
-      {refunds && (<Link
-        href="/refunds"
-        className="p-2 sm:p-2.5 rounded-xl bg-card border border-border hover:border-primary/40 transition-colors flex flex-col items-center justify-center gap-1 text-center min-w-0 group"
-      >
-        <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-secondary text-foreground flex items-center justify-center shrink-0">
-          <RefreshCcw size={14} />
-        </span>
-        <span className="text-[clamp(10px,1.1cqw+6px,12.5px)] font-bold text-foreground leading-tight truncate max-w-full">
-          {isAr ? 'المرتجعات' : 'Refunds'}
-        </span>
-      </Link>)}
+      {refunds && (
+        <Link
+          href="/refunds"
+          className="p-2 sm:p-2.5 rounded-xl bg-card border border-border hover:border-primary/40 transition-colors flex flex-col items-center justify-center gap-1 text-center min-w-0 group"
+        >
+          <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-secondary text-foreground flex items-center justify-center shrink-0">
+            <RefreshCcw size={14} />
+          </span>
+          <span className="text-[clamp(10px,1.1cqw+6px,12.5px)] font-bold text-foreground leading-tight truncate max-w-full">
+            {isAr ? 'المرتجعات' : 'Refunds'}
+          </span>
+        </Link>
+      )}
     </section>
   );
 }
 
-export default async function DashboardPage({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}) {
+export default async function DashboardPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const isAr = locale === 'ar';
   const [{ stats, recentLogs, totalDebts, debtorCount }, t, ts, user] = await Promise.all([
@@ -181,16 +185,16 @@ export default async function DashboardPage({
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
           {canViewInventoryReport(user) && (
-          <ReportDownloadButton
-            url="/api/reports/inventory/pdf"
-            fallbackFilename="inventory-valuation.pdf"
-            label={isAr ? 'تقرير المخزون PDF' : 'Inventory PDF'}
-            icon={<FileDown size={13} className="text-primary shrink-0" />}
-            className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg bg-card border border-border hover:bg-secondary text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
-          />
+            <ReportDownloadButton
+              url="/api/reports/inventory/pdf"
+              fallbackFilename="inventory-valuation.pdf"
+              label={isAr ? 'تقرير المخزون PDF' : 'Inventory PDF'}
+              icon={<FileDown size={13} className="text-primary shrink-0" />}
+              className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg bg-card border border-border hover:bg-secondary text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+            />
           )}
           <Link
-            href={'/reports/debts' as any}
+            href={'/reports/debts'}
             className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg bg-card border border-border hover:bg-secondary text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
           >
             <FileText size={13} className="text-amber-800" />
@@ -222,7 +226,9 @@ export default async function DashboardPage({
             {Number(stats.salesToday).toLocaleString(locale)}{' '}
             <span className="text-[10px] sm:text-xs font-semibold text-muted-foreground">{currency}</span>
           </div>
-          <p className="hidden @[480px]:block text-[11px] text-muted-foreground truncate">{t('metrics.fromMidnight')}</p>
+          <p className="hidden @[480px]:block text-[11px] text-muted-foreground truncate">
+            {t('metrics.fromMidnight')}
+          </p>
         </div>
 
         {/* Lifetime Revenue */}
@@ -239,7 +245,9 @@ export default async function DashboardPage({
             {Number(stats.revenue).toLocaleString(locale)}{' '}
             <span className="text-[10px] sm:text-xs font-semibold text-muted-foreground">{currency}</span>
           </div>
-          <p className="hidden @[480px]:block text-[11px] text-muted-foreground truncate">{t('metrics.lifetime')}</p>
+          <p className="hidden @[480px]:block text-[11px] text-muted-foreground truncate">
+            {t('metrics.lifetime')}
+          </p>
         </div>
 
         {/* Active Inventory + Vehicles */}
@@ -305,9 +313,7 @@ export default async function DashboardPage({
             </div>
             <div className="text-end shrink-0">
               <div className="text-sm sm:text-base font-extrabold text-primary m3-num">
-                {stats.weeklyData
-                  .reduce((s, d) => s + Number(d.amount || 0), 0)
-                  .toLocaleString(locale)}{' '}
+                {stats.weeklyData.reduce((s, d) => s + Number(d.amount || 0), 0).toLocaleString(locale)}{' '}
                 <span className="text-xs font-semibold text-muted-foreground">{currency}</span>
               </div>
               <div className="text-[11px] text-muted-foreground">{t('sections.salesLegend')}</div>
@@ -319,19 +325,32 @@ export default async function DashboardPage({
               const amount = Number(day.amount || 0);
               const heightPercent = (Math.abs(amount) / maxWeekly) * (hasNegative ? 50 : 100);
               const label = isAr ? DAY_LABELS_AR[day.day] || day.day : day.day;
+              function resolveHasNegative() {
+                if (hasNegative) return '50%';
+                return '0';
+              }
+              function getStyle() {
+                return {
+                  height: `${heightPercent}%`,
+                  ...(amount < 0 ? { top: '50%' } : { bottom: resolveHasNegative() }),
+                };
+              }
               return (
-                <div key={`${day.day}-${i}`} className="flex flex-col items-center gap-1 h-full justify-end group min-w-0">
-                  <span dir="ltr" className="max-w-full break-all text-center text-[10px] sm:text-[11px] font-semibold text-muted-foreground m3-num">
+                <div
+                  key={`${day.day}-${i}`}
+                  className="flex flex-col items-center gap-1 h-full justify-end group min-w-0"
+                >
+                  <span
+                    dir="ltr"
+                    className="max-w-full break-all text-center text-[10px] sm:text-[11px] font-semibold text-muted-foreground m3-num"
+                  >
                     {amount.toLocaleString(locale)}
                   </span>
                   <div className="relative h-[108px] w-full" aria-hidden="true">
                     {hasNegative && <div className="absolute inset-x-0 top-1/2 border-t border-border" />}
                     <div
                       className={`absolute inset-x-0 mx-auto w-full max-w-[34px] ${amount < 0 ? 'rounded-b bg-red-700 dark:bg-red-400' : 'rounded-t bg-primary/85'}`}
-                      style={{
-                        height: `${heightPercent}%`,
-                        ...(amount < 0 ? { top: '50%' } : { bottom: hasNegative ? '50%' : '0' }),
-                      }}
+                      style={getStyle()}
                     />
                   </div>
                   <span className="text-[10px] sm:text-[11px] font-semibold text-muted-foreground">{label}</span>
@@ -368,8 +387,7 @@ export default async function DashboardPage({
                 >
                   <div className="min-w-0">
                     <p className="text-xs sm:text-sm font-bold text-foreground truncate">
-                      {sale.customerName ||
-                        `${isAr ? 'فاتورة' : 'Invoice'} #${sale.id.slice(0, 8).toUpperCase()}`}
+                      {sale.customerName || `${isAr ? 'فاتورة' : 'Invoice'} #${sale.id.slice(0, 8).toUpperCase()}`}
                     </p>
                     <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
                       <span className="m3-mono">#{sale.id.slice(0, 8).toUpperCase()}</span>

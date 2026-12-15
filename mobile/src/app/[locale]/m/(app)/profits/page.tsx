@@ -1,16 +1,9 @@
 'use client';
 
+import { localizedText } from '@/lib/localized-text';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'next-intl';
-import {
-  TrendingUp,
-  Loader2,
-  RefreshCw,
-  Printer,
-  X,
-  ChevronDown,
-  ChevronUp,
-} from 'lucide-react';
+import { TrendingUp, Loader2, RefreshCw, Printer, X, ChevronDown, ChevronUp } from 'lucide-react';
 import clsx from 'clsx';
 import { getInvoices } from '@/app/actions/invoices';
 import { getInventory } from '@/app/actions/inventory';
@@ -49,20 +42,16 @@ function escapeHtml(value: string): string {
 
 async function fetchProfitsBundle(force: boolean) {
   return Promise.all([
-    mobileCache.getOrFetch(
-      'invoices:list',
-      async () => (await getInvoices()) as InvoiceLite[],
-      { ttlMs: 25_000, tags: [MOBILE_CACHE_TAGS.INVOICES, MOBILE_CACHE_TAGS.PROFITS], force },
-    ),
-    mobileCache.getOrFetch(
-      'profits:inventory',
-      async () => (await getInventory()) as StockCostItem[],
-      {
-        ttlMs: 30_000,
-        tags: [MOBILE_CACHE_TAGS.INVENTORY, MOBILE_CACHE_TAGS.PRODUCTS, MOBILE_CACHE_TAGS.PROFITS],
-        force,
-      },
-    ),
+    mobileCache.getOrFetch('invoices:list', async () => (await getInvoices()) as InvoiceLite[], {
+      ttlMs: 25_000,
+      tags: [MOBILE_CACHE_TAGS.INVOICES, MOBILE_CACHE_TAGS.PROFITS],
+      force,
+    }),
+    mobileCache.getOrFetch('profits:inventory', async () => (await getInventory()) as StockCostItem[], {
+      ttlMs: 30_000,
+      tags: [MOBILE_CACHE_TAGS.INVENTORY, MOBILE_CACHE_TAGS.PRODUCTS, MOBILE_CACHE_TAGS.PROFITS],
+      force,
+    }),
   ]);
 }
 
@@ -72,10 +61,7 @@ function buildProfitPrintRowHtml(
   walkInLabel: string,
   locale: string,
 ): string {
-  const invCost = (inv.items || []).reduce(
-    (s, it) => s + (costMap.get(it.productId) || 0) * it.quantity,
-    0,
-  );
+  const invCost = (inv.items || []).reduce((s, it) => s + (costMap.get(it.productId) || 0) * it.quantity, 0);
   const rev = Number(inv.totalAmount);
   const prof = rev - invCost;
   const marginPct = rev > 0 ? ((prof / rev) * 100).toFixed(1) : '0.0';
@@ -108,13 +94,14 @@ function buildProfitsPrintHtml({
 }): string {
   const dir = isAr ? 'rtl' : 'ltr';
   const align = isAr ? 'right' : 'left';
-  const rangeLabel = startDate || endDate ? `${startDate || '...'} → ${endDate || '...'}` : isAr ? 'كل الفترات' : 'All Time';
+  const rangeLabel =
+    startDate || endDate
+      ? `${startDate || '...'} → ${endDate || '...'}`
+      : localizedText(isAr, 'كل الفترات', 'All Time');
   const walkInLabel = isAr ? 'عميل نقدي' : 'Walk-in';
   const title = isAr ? 'تقرير الأرباح والهوامش' : 'Profits & Margins Report';
 
-  const rows = filtered
-    .map((inv) => buildProfitPrintRowHtml(inv, costMap, walkInLabel, locale))
-    .join('');
+  const rows = filtered.map((inv) => buildProfitPrintRowHtml(inv, costMap, walkInLabel, locale)).join('');
 
   const periodLbl = isAr ? 'الفترة:' : 'Period:';
   const invLbl = isAr ? 'فاتورة' : 'invoices';
@@ -146,7 +133,7 @@ function buildProfitsPrintHtml({
       <div class="summary">
         <div class="box"><strong>${revLbl}:</strong> ${escapeHtml(formatEgp(metrics.revenue, locale))}</div>
         <div class="box"><strong>${costLbl}:</strong> ${escapeHtml(formatEgp(metrics.cost, locale))}</div>
-        <div class="box"><strong>${profLbl}</strong> ${escapeHtml(formatEgp(metrics.profit, locale))} (${metrics.margin.toFixed(1)}%)</div>
+        <div class="box"><strong>${profLbl}</strong> ${escapeHtml(formatEgp(metrics.profit, locale))} ($<bdi dir="ltr">{metrics.margin.toFixed(1)}%</bdi>)</div>
       </div>
       <table>
         <thead>
@@ -183,9 +170,9 @@ function ProfitLineItemRow({
     <div className="p-2.5 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-100 dark:border-neutral-800 flex items-center justify-between gap-2">
       <div className="min-w-0">
         <p className="font-bold truncate">{label}</p>
-        <p className="text-[11px] text-muted-foreground m3-num">
-          ×{item.quantity} · {isAr ? 'إيراد' : 'Rev'} {formatEgp(lineRev, locale)} ·{' '}
-          {isAr ? 'تكلفة' : 'Cost'} {formatEgp(lineCost, locale)}
+        <p className="text-sm text-muted-foreground m3-num">
+          ×{item.quantity} · {isAr ? 'إيراد' : 'Rev'} {formatEgp(lineRev, locale)} · {isAr ? 'تكلفة' : 'Cost'}{' '}
+          {formatEgp(lineCost, locale)}
         </p>
       </div>
       <div className="text-end shrink-0">
@@ -193,7 +180,7 @@ function ProfitLineItemRow({
           {lineProfit >= 0 ? '+' : ''}
           {formatEgp(lineProfit, locale)}
         </p>
-        <p className="text-[10px] text-muted-foreground m3-num">{lineMargin.toFixed(0)}%</p>
+        <p className="text-sm text-muted-foreground m3-num">{lineMargin.toFixed(0)}%</p>
       </div>
     </div>
   );
@@ -219,46 +206,37 @@ function ProfitInvoiceCard({
   const invRevenue = Number(inv.totalAmount);
   const invProfit = invRevenue - invCost;
   const invMargin = invRevenue > 0 ? (invProfit / invRevenue) * 100 : 0;
-  const profitColor =
-    invProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400';
+  const profitColor = invProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400';
 
   return (
-    <div className="cv-auto rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 overflow-hidden text-xs">
-      <button
-        type="button"
-        onClick={onToggle}
-        className="w-full p-4 flex items-center justify-between gap-2 text-start"
-      >
-        <div className="min-w-0">
-          <p className="text-sm font-bold truncate">
+    <div className="cv-auto rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 overflow-hidden text-sm">
+      <button type="button" onClick={onToggle} aria-expanded={isOpen} className="w-full p-4 space-y-3 text-start">
+        <span className="flex items-center justify-between gap-3">
+          <strong className="text-base wrap-anywhere" dir="auto">
             {inv.customerName || (isAr ? 'عميل نقدي' : 'Walk-in')}
-          </p>
-          <p className="text-muted-foreground mt-0.5">
-            <span className="m3-mono">#{inv.id.slice(0, 8)}</span> ·{' '}
-            {formatShortDate(inv.date, locale)} · {invMargin.toFixed(0)}%
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="text-end">
-            <p className={clsx('text-sm font-extrabold m3-num', profitColor)}>
-              {invProfit >= 0 ? '+' : ''}
-              {formatEgp(invProfit, locale)}
-            </p>
-            <p className="text-muted-foreground m3-num">
-              {isAr ? 'مبيعات:' : 'Rev:'} {formatEgp(invRevenue, locale)}
-            </p>
-          </div>
-          {isOpen ? (
-            <ChevronUp size={16} className="text-muted-foreground" />
-          ) : (
-            <ChevronDown size={16} className="text-muted-foreground" />
-          )}
-        </div>
+          </strong>
+          {isOpen ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+        </span>
+        <span className="flex flex-wrap gap-x-3 text-muted-foreground">
+          <bdi className="m3-mono" dir="ltr">
+            #{inv.id.length <= 12 ? inv.id : inv.id.slice(0, 8)}
+          </bdi>
+          <span>{formatShortDate(inv.date, locale)}</span>
+        </span>
+        <span className="flex flex-wrap justify-between gap-2 border-t border-border pt-3">
+          <span>
+            {isAr ? 'المبيعات' : 'Sales'} <bdi>{formatEgp(invRevenue, locale)}</bdi>
+          </span>
+          <strong className={profitColor}>
+            {isAr ? 'الربح' : 'Profit'} <bdi>{formatEgp(invProfit, locale)}</bdi> ·{' '}
+            <bdi dir="ltr">{invMargin.toFixed(0)}%</bdi>
+          </strong>
+        </span>
       </button>
 
       {isOpen && (
         <div className="px-4 pb-4 pt-2 border-t border-neutral-100 dark:border-neutral-800 bg-neutral-50/70 dark:bg-[#0F1115]/50 space-y-2">
-          <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground">
+          <div className="flex items-center justify-between text-sm font-bold text-muted-foreground">
             <span>{isAr ? 'تفصيل أرباح الأصناف' : 'Itemized Profit Breakdown'}</span>
             <span>
               {isAr ? 'التكلفة:' : 'COGS:'} {formatEgp(invCost, locale)}
@@ -316,22 +294,27 @@ function ProfitsInvoicesList({
   }
   return (
     <div className="space-y-2">
-      {visibleInvoices.items.map((inv) => (
-        <ProfitInvoiceCard
-          key={inv.id}
-          inv={inv}
-          costMap={costMap}
-          isOpen={expandedInvoiceId === inv.id}
-          onToggle={() => onToggleInvoice(inv.id)}
-          isAr={isAr}
-          locale={locale}
-        />
-      ))}
+      {visibleInvoices.items.map((inv) => {
+        function handleOnToggleInvoice() {
+          return onToggleInvoice(inv.id);
+        }
+        return (
+          <ProfitInvoiceCard
+            key={inv.id}
+            inv={inv}
+            costMap={costMap}
+            isOpen={expandedInvoiceId === inv.id}
+            onToggle={handleOnToggleInvoice}
+            isAr={isAr}
+            locale={locale}
+          />
+        );
+      })}
       {visibleInvoices.hasMore && (
         <button
           type="button"
           onClick={onLoadMore}
-          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
+          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-sm font-bold text-primary dark:text-[#FB923C]"
         >
           {isAr
             ? `عرض المزيد (${visibleInvoices.remainingCount} فاتورة متبقية)`
@@ -354,8 +337,7 @@ export default function MobileProfitsPage() {
   );
   const [loading, setLoading] = useState(
     () =>
-      !mobileCache.peek<InvoiceLite[]>('invoices:list') ||
-      !mobileCache.peek<StockCostItem[]>('profits:inventory'),
+      !mobileCache.peek<InvoiceLite[]>('invoices:list') || !mobileCache.peek<StockCostItem[]>('profits:inventory'),
   );
   const [refreshing, setRefreshing] = useState(false);
   const [startDate, setStartDate] = useState('');
@@ -408,28 +390,19 @@ export default function MobileProfitsPage() {
     });
   }, [invoices, startDate, endDate]);
 
-  const visibleInvoices = useMemo(
-    () => sliceVisibleItems(filtered, visibleCount),
-    [filtered, visibleCount],
-  );
+  const visibleInvoices = useMemo(() => sliceVisibleItems(filtered, visibleCount), [filtered, visibleCount]);
 
   const metrics = useMemo(() => {
     const revenue = filtered.reduce((s, inv) => s + Number(inv.totalAmount), 0);
     const cost = filtered.reduce((s, inv) => {
-      return (
-        s +
-        (inv.items || []).reduce(
-          (isum, it) => isum + (costMap.get(it.productId) || 0) * it.quantity,
-          0,
-        )
-      );
+      return s + (inv.items || []).reduce((isum, it) => isum + (costMap.get(it.productId) || 0) * it.quantity, 0);
     }, 0);
     const profit = revenue - cost;
     const margin = revenue > 0 ? (profit / revenue) * 100 : 0;
     return { revenue, cost, profit, margin };
   }, [filtered, costMap]);
 
-  const handlePrintProfits = () => {
+  function handlePrintProfits() {
     const html = buildProfitsPrintHtml({
       filtered,
       costMap,
@@ -440,32 +413,54 @@ export default function MobileProfitsPage() {
       locale,
     });
     printHtmlDocument(html);
-  };
+  }
 
   const hasDateFilter = Boolean(startDate || endDate);
 
+  function triggerForceRefresh() {
+    return void handleForceRefresh();
+  }
+  function handleSetStartDate(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    setStartDate(e.target.value);
+    setVisibleCount(40);
+  }
+  function handleSetEndDate(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    setEndDate(e.target.value);
+    setVisibleCount(40);
+  }
+  function clearDateRange() {
+    setStartDate('');
+    setEndDate('');
+    setVisibleCount(40);
+  }
+  function handleSetExpandedInvoiceId(id: string) {
+    return setExpandedInvoiceId((prev) => (prev === id ? null : id));
+  }
+  function handleSetVisibleCount() {
+    return setVisibleCount((prev) => prev + 40);
+  }
   return (
-    <div className="space-y-4">
+    <div className="workspace-content space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-bold text-muted-foreground">
+        <p className="text-sm font-bold text-muted-foreground">
           {filtered.length} {isAr ? 'فاتورة محتسبة' : 'invoices analyzed'}
         </p>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={handlePrintProfits}
-            className="min-h-[40px] px-3 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold flex items-center gap-1.5"
+            className="min-h-11 px-3 rounded-xl bg-brand text-white text-sm font-bold flex items-center gap-1.5"
           >
-            <Printer size={14} className="text-primary" />
-            <span>{isAr ? 'طباعة الأرباح' : 'Print'}</span>
+            <Printer size={18} />
+            <span>{isAr ? 'طباعة الأرباح' : 'Print profits'}</span>
           </button>
           <button
             type="button"
-            onClick={() => void handleForceRefresh()}
+            onClick={triggerForceRefresh}
             aria-label={isAr ? 'تحديث الأرباح' : 'Refresh profits'}
-            className="w-10 h-10 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center"
+            className="size-11 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center"
           >
-            <RefreshCw size={15} className={clsx(refreshing && 'animate-spin text-primary')} />
+            <RefreshCw size={18} className={clsx(refreshing && 'animate-spin text-primary')} />
           </button>
         </div>
       </div>
@@ -473,45 +468,57 @@ export default function MobileProfitsPage() {
       <div className="p-3.5 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 space-y-2.5">
         <div className="grid grid-cols-2 gap-2.5">
           <div className="space-y-1">
-            <label htmlFor="pf-start" className="text-[11px] font-bold text-muted-foreground">
+            <label htmlFor="pf-start" className="text-sm font-bold text-muted-foreground">
               {isAr ? 'من تاريخ' : 'From'}
             </label>
-            <input
-              id="pf-start"
-              type="date"
-              value={startDate}
-              onChange={(e) => {
-                setStartDate(e.target.value);
-                setVisibleCount(40);
-              }}
-              className="w-full h-10 px-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-xs"
-            />
+            <div className="relative">
+              <input
+                id="pf-start"
+                type="date"
+                value={startDate}
+                onChange={handleSetStartDate}
+                dir="ltr"
+                className="peer w-full h-12 px-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
+              />
+              {isAr && !startDate && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-1 left-1 right-8 flex items-center justify-center rounded-lg bg-[#F8F9FA] text-sm text-muted-foreground peer-focus:hidden dark:bg-[#0F1115]"
+                >
+                  اختر التاريخ
+                </span>
+              )}
+            </div>
           </div>
           <div className="space-y-1">
-            <label htmlFor="pf-end" className="text-[11px] font-bold text-muted-foreground">
+            <label htmlFor="pf-end" className="text-sm font-bold text-muted-foreground">
               {isAr ? 'إلى تاريخ' : 'To'}
             </label>
-            <input
-              id="pf-end"
-              type="date"
-              value={endDate}
-              onChange={(e) => {
-                setEndDate(e.target.value);
-                setVisibleCount(40);
-              }}
-              className="w-full h-10 px-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-xs"
-            />
+            <div className="relative">
+              <input
+                id="pf-end"
+                type="date"
+                value={endDate}
+                onChange={handleSetEndDate}
+                dir="ltr"
+                className="peer w-full h-12 px-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
+              />
+              {isAr && !endDate && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-1 left-1 right-8 flex items-center justify-center rounded-lg bg-[#F8F9FA] text-sm text-muted-foreground peer-focus:hidden dark:bg-[#0F1115]"
+                >
+                  اختر التاريخ
+                </span>
+              )}
+            </div>
           </div>
         </div>
         {hasDateFilter && (
           <button
             type="button"
-            onClick={() => {
-              setStartDate('');
-              setEndDate('');
-              setVisibleCount(40);
-            }}
-            className="w-full h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-xs font-bold text-neutral-600 dark:text-neutral-300 flex items-center justify-center gap-1"
+            onClick={clearDateRange}
+            className="w-full h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-sm font-bold text-neutral-600 dark:text-neutral-300 flex items-center justify-center gap-1"
           >
             <X size={13} />
             <span>{isAr ? 'مسح فلتر التاريخ' : 'Clear Dates'}</span>
@@ -522,7 +529,7 @@ export default function MobileProfitsPage() {
       <section className="p-5 rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 space-y-4">
         <div className="flex items-start justify-between">
           <div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {isAr ? 'صافي الربح التقديري' : 'Estimated Net Profit'}
             </p>
             <p className="text-3xl font-extrabold text-emerald-700 dark:text-emerald-400 m3-num mt-1">
@@ -535,18 +542,14 @@ export default function MobileProfitsPage() {
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 pt-3 border-t border-neutral-100 dark:border-neutral-800 text-xs">
+        <div className="grid grid-cols-2 gap-3 pt-3 border-t border-neutral-100 dark:border-neutral-800 text-sm">
           <div>
             <p className="text-muted-foreground">{isAr ? 'إجمالي المبيعات' : 'Total Revenue'}</p>
-            <p className="text-base font-extrabold m3-num mt-0.5">
-              {formatEgp(metrics.revenue, locale)}
-            </p>
+            <p className="text-base font-extrabold m3-num mt-0.5">{formatEgp(metrics.revenue, locale)}</p>
           </div>
           <div>
             <p className="text-muted-foreground">{isAr ? 'تكلفة البضاعة' : 'Estimated COGS'}</p>
-            <p className="text-base font-extrabold m3-num mt-0.5">
-              {formatEgp(metrics.cost, locale)}
-            </p>
+            <p className="text-base font-extrabold m3-num mt-0.5">{formatEgp(metrics.cost, locale)}</p>
           </div>
         </div>
       </section>
@@ -557,8 +560,8 @@ export default function MobileProfitsPage() {
         visibleInvoices={visibleInvoices}
         costMap={costMap}
         expandedInvoiceId={expandedInvoiceId}
-        onToggleInvoice={(id) => setExpandedInvoiceId((prev) => (prev === id ? null : id))}
-        onLoadMore={() => setVisibleCount((prev) => prev + 40)}
+        onToggleInvoice={handleSetExpandedInvoiceId}
+        onLoadMore={handleSetVisibleCount}
         isAr={isAr}
         locale={locale}
       />

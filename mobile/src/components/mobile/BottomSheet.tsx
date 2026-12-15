@@ -42,7 +42,7 @@ export function BottomSheet({
   subtitle,
   children,
   footer,
-  maxHeightClass = 'max-h-[88dvh]',
+  maxHeightClass = 'max-h-[95dvh]',
 }: BottomSheetProps) {
   const locale = useLocale();
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -64,7 +64,7 @@ export function BottomSheet({
 
     const isTopSheet = () => openSheets[openSheets.length - 1] === sheet;
     const handleKey = (event: KeyboardEvent) => {
-      if (!isTopSheet() || event.defaultPrevented) return;
+      if (!isTopSheet() || event.defaultPrevented || event.isComposing) return;
       if (event.key === 'Tab') trapTab(event, sheet, closeButton);
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -117,13 +117,13 @@ export function BottomSheet({
         </div>
 
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 px-5 py-3.5 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
+        <div className="flex items-start justify-between gap-3 px-4 py-2.5 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
           <div className="min-w-0">
-            <h2 className="text-base font-bold text-neutral-900 dark:text-neutral-50 truncate">
+            <h2 className="text-base font-bold text-neutral-900 dark:text-neutral-50 wrap-anywhere">
               {title}
             </h2>
             {subtitle && (
-              <p className="text-xs text-muted-foreground dark:text-neutral-400 mt-0.5 truncate">
+              <p className="text-xs text-muted-foreground dark:text-neutral-400 mt-0.5 wrap-anywhere">
                 {subtitle}
               </p>
             )}
@@ -133,18 +133,18 @@ export function BottomSheet({
             type="button"
             onClick={onClose}
             aria-label={locale === 'ar' ? 'إغلاق' : 'Close'}
-            className="min-h-[44px] min-w-[44px] -m-1.5 flex items-center justify-center rounded-full text-muted-foreground dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors shrink-0"
+            className="min-h-[44px] min-w-[44px] -m-1.5 flex items-center justify-center rounded-full bg-secondary text-foreground hover:bg-muted transition-colors shrink-0"
           >
-            <X size={20} />
+            <X size={22} aria-hidden />
           </button>
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="sheet-body min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-5">{children}</div>
 
         {/* Sticky Footer */}
         {footer && (
-          <div className="px-5 py-3.5 pb-safe border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#181B21] shrink-0">
+          <div className="px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#181B21] shrink-0">
             {footer}
           </div>
         )}

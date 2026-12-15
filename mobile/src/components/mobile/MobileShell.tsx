@@ -1,20 +1,12 @@
 'use client';
 
+import { localizedText } from '@/lib/localized-text';
+import Image from 'next/image';
 import { RouteAccess } from '@/components/RouteAccess';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Link, usePathname, useRouter } from '@/i18n/routing';
 import { useLocale } from 'next-intl';
-import {
-  LayoutDashboard,
-  ShoppingBag,
-  FileText,
-  Package,
-  LayoutGrid,
-  Sun,
-  Moon,
-  ArrowRight,
-  ArrowLeft,
-} from 'lucide-react';
+import { House, ShoppingBag, FileText, Package, LayoutGrid, Sun, Moon, ArrowRight, ArrowLeft } from 'lucide-react';
 import clsx from 'clsx';
 import { DEFAULT_PERMISSIONS } from '@/lib/permissions';
 import { buildMobileNavModel, type MobileNavTab } from '@/lib/mobile-erp';
@@ -53,7 +45,7 @@ export function useMobileSession() {
 }
 
 const TAB_ICONS: Record<MobileNavTab['id'], React.ElementType> = {
-  home: LayoutDashboard,
+  home: House,
   sales: ShoppingBag,
   invoices: FileText,
   inventory: Package,
@@ -144,11 +136,10 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     mobileCache
-      .getOrFetch<MobileUser | null>(
-        'shell:user',
-        () => loadMobileResource<MobileUser | null>(),
-        { ttlMs: 120_000, tags: [MOBILE_CACHE_TAGS.USER_SESSION] },
-      )
+      .getOrFetch<MobileUser | null>('shell:user', () => loadMobileResource<MobileUser | null>(), {
+        ttlMs: 120_000,
+        tags: [MOBILE_CACHE_TAGS.USER_SESSION],
+      })
       .then((u) => {
         if (!cancelled && u) {
           setUser(u);
@@ -172,10 +163,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
     return DEFAULT_PERMISSIONS[user.role] || [];
   }, [user]);
 
-  const navModel = useMemo(
-    () => buildMobileNavModel(permissions, user?.role),
-    [permissions, user?.role],
-  );
+  const navModel = useMemo(() => buildMobileNavModel(permissions, user?.role), [permissions, user?.role]);
 
   // Silent idle cache warmup so switching to POS or Invoices renders in 0ms
   useEffect(() => {
@@ -196,10 +184,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
       mobileCache.clear();
       window.location.assign(`/${locale}/m/login`);
     } catch {
-      showToast(
-        isAr ? 'تعذّر تسجيل الخروج. حاول مرة أخرى.' : 'Unable to sign out. Please try again.',
-        'error',
-      );
+      showToast(isAr ? 'تعذّر تسجيل الخروج. حاول مرة أخرى.' : 'Unable to sign out. Please try again.', 'error');
     }
   }, [isAr, locale, showToast]);
 
@@ -208,9 +193,11 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
     router.replace(pathname, { locale: nextLocale });
   }, [locale, pathname, router]);
 
-  const routeMeta = ROUTE_TITLES[pathname] || (pathname.startsWith('/m/suppliers/')
-    ? { ar: 'حساب المورد', en: 'Supplier Account', isRootTab: false }
-    : { ar: 'ZONE ERP', en: 'ZONE ERP', isRootTab: false });
+  const routeMeta =
+    ROUTE_TITLES[pathname] ||
+    (pathname.startsWith('/m/suppliers/')
+      ? { ar: 'حساب المورد', en: 'Supplier Account', isRootTab: false }
+      : { ar: 'ZONE ERP', en: 'ZONE ERP', isRootTab: false });
   const pageTitle = isAr ? routeMeta.ar : routeMeta.en;
   const isSubScreen = !routeMeta.isRootTab;
   const activeTabId = resolveActiveTabId(pathname);
@@ -218,8 +205,8 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
   const tabColsClass = TAB_COLS_CLASS[navModel.bottomTabs.length] ?? 'grid-cols-2';
   const themeToggleLabel =
     theme === 'dark'
-      ? (isAr ? 'الوضع الفاتح' : 'Light mode')
-      : (isAr ? 'الوضع الليلي' : 'Dark mode');
+      ? localizedText(isAr, 'الوضع الفاتح', 'Light mode')
+      : localizedText(isAr, 'الوضع الليلي', 'Dark mode');
 
   const sessionValue = useMemo(
     () => ({ user, loadingUser, permissions, navModel, signOut }),
@@ -236,6 +223,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
         <MobileTopAppBar
           isAr={isAr}
           isSubScreen={isSubScreen}
+          supplierAccount={pathname.startsWith('/m/suppliers/') && !ROUTE_TITLES[pathname]}
           pageTitle={pageTitle}
           theme={theme}
           themeToggleLabel={themeToggleLabel}
@@ -249,8 +237,10 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
           data-testid="mobile-app-main"
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain touch-scroll w-full"
         >
-          <div className="max-w-5xl mx-auto px-3 sm:px-5 pt-4 pb-[calc(88px+env(safe-area-inset-bottom))]">
-            <RouteAccess path={pathname} user={user} loading={loadingUser} ar={isAr}>{children}</RouteAccess>
+          <div className="max-w-5xl mx-auto px-3 sm:px-5 pt-4 pb-5">
+            <RouteAccess path={pathname} user={user} loading={loadingUser} ar={isAr}>
+              {children}
+            </RouteAccess>
           </div>
         </main>
 
@@ -265,9 +255,15 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+function backLabel(supplierAccount: boolean, isAr: boolean) {
+  if (supplierAccount) return isAr ? 'رجوع إلى الموردين' : 'Back to suppliers';
+  return isAr ? 'رجوع' : 'Back';
+}
+
 function MobileTopAppBar({
   isAr,
   isSubScreen,
+  supplierAccount,
   pageTitle,
   theme,
   themeToggleLabel,
@@ -276,6 +272,7 @@ function MobileTopAppBar({
 }: {
   isAr: boolean;
   isSubScreen: boolean;
+  supplierAccount: boolean;
   pageTitle: string;
   theme: string;
   themeToggleLabel: string;
@@ -283,20 +280,23 @@ function MobileTopAppBar({
   onToggleLocale: () => void;
 }) {
   return (
-    <header className="shrink-0 z-30 h-[52px] bg-white dark:bg-[#14171D] border-b border-neutral-200 dark:border-neutral-800">
-      <div className="max-w-5xl mx-auto h-full px-3 sm:px-5 flex items-center justify-between gap-2">
+    <header className="shrink-0 z-30 min-h-[52px] bg-white dark:bg-[#14171D] border-b border-neutral-200 dark:border-neutral-800">
+      <div className="max-w-5xl mx-auto min-h-[51px] px-3 sm:px-5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           {isSubScreen ? (
             <Link
-              href={'/m/more' as any}
-              aria-label={isAr ? 'رجوع' : 'Back'}
+              href={supplierAccount ? '/m/suppliers' : '/m/more'}
+              aria-label={backLabel(supplierAccount, isAr)}
               className="min-h-[44px] min-w-[44px] -ms-1.5 flex items-center justify-center rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 transition-colors shrink-0"
             >
               {isAr ? <ArrowRight size={20} /> : <ArrowLeft size={20} />}
             </Link>
           ) : (
-            <Link href={'/m' as any} className="flex items-center gap-2 shrink-0">
-              <img
+            <Link href={'/m'} className="flex items-center gap-2 shrink-0">
+              <Image
+                unoptimized
+                width={32}
+                height={32}
                 src="/zone-logo.png"
                 alt="ZONE ERP"
                 referrerPolicy="no-referrer"
@@ -304,7 +304,7 @@ function MobileTopAppBar({
               />
             </Link>
           )}
-          <h1 className="text-base font-bold tracking-tight text-neutral-900 dark:text-neutral-50 truncate whitespace-nowrap">
+          <h1 className="text-[16px] font-bold leading-snug text-neutral-900 dark:text-neutral-50 wrap-anywhere">
             {pageTitle}
           </h1>
         </div>
@@ -321,9 +321,10 @@ function MobileTopAppBar({
 
           <button
             type="button"
-            data-leave onClick={onToggleLocale}
+            data-leave
+            onClick={onToggleLocale}
             aria-label={isAr ? 'EN – Switch to English' : 'عربي – التبديل للعربية'}
-            className="min-h-[44px] px-2.5 flex items-center justify-center rounded-full text-xs font-bold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors whitespace-nowrap"
+            className="min-h-[44px] min-w-[48px] px-3 flex items-center justify-center rounded-xl bg-secondary text-sm font-bold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors whitespace-nowrap"
           >
             {isAr ? 'EN' : 'عربي'}
           </button>
@@ -348,22 +349,22 @@ function MobileBottomNavBar({
     <nav
       data-testid="mobile-app-bottom-nav"
       aria-label={isAr ? 'التنقل الرئيسي' : 'Primary navigation'}
-      className="fixed bottom-0 inset-x-0 z-40 transform-gpu bg-white dark:bg-[#14171D] border-t border-neutral-200 dark:border-neutral-800 pb-safe shadow-sm"
+      className="relative shrink-0 z-40 bg-white dark:bg-[#14171D] border-t border-neutral-200 dark:border-neutral-800 pb-safe shadow-sm"
     >
-      <div className={clsx('max-w-5xl mx-auto grid h-[64px] items-center', tabColsClass)}>
+      <div className={clsx('max-w-5xl mx-auto grid min-h-[64px] items-center', tabColsClass)}>
         {bottomTabs.map((tab) => {
           const Icon = TAB_ICONS[tab.id];
           const isActive = activeTabId === tab.id;
           return (
             <Link
               key={tab.id}
-              href={tab.href as any}
+              href={tab.href}
               aria-current={isActive ? 'page' : undefined}
               className={clsx(
                 'min-h-[52px] min-w-0 px-1 flex flex-col items-center justify-center gap-0.5 transition-colors select-none',
                 isActive
                   ? 'text-primary dark:text-[#FB923C]'
-                  : 'text-muted-foreground dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200',
+                  : 'text-neutral-600 dark:text-neutral-300 hover:text-neutral-800 dark:hover:text-neutral-200',
               )}
             >
               <span
@@ -374,7 +375,7 @@ function MobileBottomNavBar({
               >
                 <Icon size={20} strokeWidth={isActive ? 2.4 : 1.9} />
               </span>
-              <span className="text-[11px] font-bold leading-none whitespace-nowrap truncate max-w-full">
+              <span className="text-[13px] font-semibold leading-snug text-center max-w-full wrap-anywhere">
                 {isAr ? tab.labelAr : tab.labelEn}
               </span>
             </Link>

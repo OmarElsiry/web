@@ -44,6 +44,45 @@ async function declineBack(page) {
   await expect(page).toHaveURL(current);
 }
 
+// Use the checkout fixture so both languages exercise real prices and stock.
+async function checkCatalog(runtime, browser, locale) {
+  const ctx = await browser.newContext({ viewport: { width: 768, height: 1024 }, serviceWorkers: 'block' });
+  try {
+    await ctx.addCookies([runtime.cookie('website', 'ROOT')]);
+    await ctx.route('**/*', route => new URL(route.request().url()).origin === origins.website
+      ? route.continue() : route.abort());
+    const page = await ctx.newPage();
+    await page.goto(path('website', '/products', locale));
+    const ar = locale === 'ar';
+    const row = page.locator('tbody tr').filter({ hasText: product });
+    await expect(row).toBeVisible();
+    const sort = page.getByRole('combobox', { name: ar ? 'ترتيب حسب' : 'Sort by' });
+    await sort.selectOption('margin');
+    await expect(sort).toHaveValue('margin');
+    for (const [width, height] of [[768, 1024], [390, 844], [360, 800]]) {
+      await page.setViewportSize({ width, height });
+      await expect(row.locator('td[data-label]')).toHaveCount(8);
+      const clipped = await row.evaluate(element => {
+        const container = element.closest('table').parentElement;
+        return container.scrollWidth > container.clientWidth + 1 ||
+          Array.from(element.cells).some(cell => cell.scrollWidth > cell.clientWidth + 1);
+      });
+      assert.equal(clipped, false, locale + ' product values clipped at width ' + width);
+      const locations = row.locator('button[aria-expanded]');
+      await locations.click();
+      await expect(locations).toHaveAttribute('aria-expanded', 'true');
+      await locations.click();
+      await row.getByRole('button', { name: ar ? 'تعديل الصنف' : 'Edit product' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
+    }
+    console.log(locale, 'responsive catalog passed');
+  } finally {
+    await ctx.close();
+  }
+}
+
 async function checkout(runtime, browser, mode, count) {
   const app = mode === 'mobile' ? 'mobile' : 'website';
   const desktop = mode === 'desktop';
@@ -60,7 +99,10 @@ async function checkout(runtime, browser, mode, count) {
   const button = name => page.getByRole('button', { name, exact: true });
   const next = button('Next');
   const findCustomer = async () => {
-    await page.getByPlaceholder(desktop ? 'اكتب اسم العميل للبحث...' : 'Search customer name or phone...').fill(query);
+    const search = app === 'mobile'
+      ? page.getByRole('textbox', {name: 'Search customer', exact:true})
+      : page.getByPlaceholder(desktop ? 'Search customers by name' : 'Search customer name or phone...');
+    await search.fill(query);
     await page.getByRole('button', { name: new RegExp(phone) }).click();
   };
   try {
@@ -70,10 +112,16 @@ async function checkout(runtime, browser, mode, count) {
       await findCustomer();
       await next.click();
     }
-    const productSearch = desktop ? page.getByPlaceholder('ابحث عن صنف لإضافته للفاتورة...')
+    const productSearch = desktop ? page.getByPlaceholder('Search products to add')
       : page.getByPlaceholder(wizard ? 'Search by product name or SKU...' : 'Search product by name or SKU...');
+    if (desktop) {
+      await button('Add a product to start the invoice').click();
+      await expect(productSearch).toBeFocused();
+    }
     await productSearch.fill(sku.replace('501', '٥٠١').toLowerCase());
-    const favorite = button('Mark as favorite');
+    // Desktop also shows previously saved favorites outside the search results.
+    const results = desktop ? page.getByRole('cell').filter({ has: productSearch }) : page;
+    const favorite = results.getByRole('button', { name: 'Mark as favorite ' + product, exact: true });
     await expect(favorite).toHaveCount(1);
     if (desktop) {
       await expect(favorite).toHaveAttribute('aria-pressed', 'false');
@@ -82,15 +130,27 @@ async function checkout(runtime, browser, mode, count) {
     await expect(favorite.last()).toHaveAttribute('aria-pressed', 'true');
     if (!desktop) await button('Favorites').click();
     if (desktop) await productSearch.press('Tab');
-    await page.getByRole('button', { name: new RegExp(product) }).last().click();
+    await page.getByRole('button', { name: new RegExp(product) }).and(page.locator(':not([aria-pressed])')).last().click();
     if (wizard) await next.click();
     if (app === 'mobile') await page.getByRole('button', { name: /Review & Checkout/ }).waitFor();
     await declineBack(page);
     if (app === 'mobile') await page.getByRole('button', { name: /Review & Checkout/ }).click();
+    if (app === 'mobile') {
+      const price = page.getByLabel('Price (EGP)', { exact: true });
+      await price.fill('1234.75');
+      await price.press('Tab');
+      await expect(page.locator('#m-pos-paid')).toHaveValue('1,234.75');
+      await expect(price.locator('..').locator('span')).toHaveText('1,234.75');
+      await price.focus();
+      await expect(price).toHaveValue('1234.75');
+      await price.fill('80.25');
+      await price.press('Tab');
+      await expect(page.locator('#m-pos-paid')).toHaveValue('80.25');
+    }
     if (!wizard) await findCustomer();
 
     const paid = page.getByRole('spinbutton', { name: /Cash received/ });
-    const proceed = wizard ? next : button(desktop ? 'إصدار وطباعة الفاتورة' : 'Confirm Order & Issue Invoice');
+    const proceed = wizard ? next : button(desktop ? 'Issue and print invoice' : 'Confirm Order & Issue Invoice');
     await paid.fill('79');
     await expect(proceed).toBeDisabled();
     await paid.fill('100');
@@ -141,6 +201,7 @@ async function checkout(runtime, browser, mode, count) {
   try {
     await seed(runtime.db);
     browser = await chromium.launch({ executablePath: process.env.ZONE_QA_CHROME || '/opt/google/chrome/chrome' });
+    for (const locale of ['en', 'ar']) await checkCatalog(runtime, browser, locale);
     for (const [i, mode] of ['desktop', 'wizard', 'mobile'].entries()) {
       await checkout(runtime, browser, mode, i + 1);
     }

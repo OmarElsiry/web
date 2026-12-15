@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useLocale } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
@@ -9,6 +10,7 @@ import {
   Search,
   X,
   ZoomIn,
+  ZoomOut,
   Lightbulb,
   CheckCircle2,
   ChevronsUpDown,
@@ -39,30 +41,37 @@ function GuideScreenshotThumb({
 
   if (failed) return null;
 
+  function handleOnZoom() {
+    return onZoom(screenshot);
+  }
+  function handleSetFailed() {
+    return setFailed(true);
+  }
   return (
-    <figure className="mt-3 max-w-md">
+    <figure className="mt-3 max-w-3xl">
       <button
         type="button"
-        onClick={() => onZoom(screenshot)}
+        onClick={handleOnZoom}
         aria-label={isAr ? `تكبير الصورة: ${caption}` : `Zoom screenshot: ${caption}`}
         className="group relative block w-full overflow-hidden rounded-xl border border-border bg-secondary/30 text-start transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
-        <img
-          src={isAr ? screenshot.srcAr ?? screenshot.src : screenshot.src}
+        <Image
+          unoptimized
+          width={0}
+          height={0}
+          src={isAr ? (screenshot.srcAr ?? screenshot.src) : screenshot.src}
           alt={caption}
           loading="lazy"
           decoding="async"
-          onError={() => setFailed(true)}
+          onError={handleSetFailed}
           className="block h-auto w-full"
         />
-        <span className="absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-lg bg-black/70 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
-          <ZoomIn size={12} />
+        <span className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-foreground px-4 py-2 text-sm font-semibold text-white backdrop-blur-xs">
+          <ZoomIn size={18} />
           <span>{isAr ? 'تكبير' : 'Zoom'}</span>
         </span>
       </button>
-      <figcaption className="mt-1.5 text-[11px] text-muted-foreground font-medium">
-        {caption}
-      </figcaption>
+      <figcaption className="mt-1.5 text-[11px] text-muted-foreground font-medium">{caption}</figcaption>
     </figure>
   );
 }
@@ -85,6 +94,9 @@ function GuideAccordionCard({
   const steps = isAr ? item.stepsAr : item.stepsEn;
   const tip = isAr ? item.tipAr : item.tipEn;
 
+  function handleOnToggle() {
+    return onToggle(item.id);
+  }
   return (
     <article
       id={item.id}
@@ -98,13 +110,11 @@ function GuideAccordionCard({
         type="button"
         aria-expanded={isOpen}
         aria-controls={`guide-steps-${item.id}`}
-        onClick={() => onToggle(item.id)}
+        onClick={handleOnToggle}
         className="w-full px-4 sm:px-5 py-3.5 sm:py-4 flex items-start justify-between gap-3 text-start cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
       >
         <div className="min-w-0 space-y-1">
-          <h3 className="text-sm sm:text-[15px] font-bold text-foreground leading-snug">
-            {question}
-          </h3>
+          <h3 className="text-sm sm:text-[15px] font-bold text-foreground leading-snug">{question}</h3>
           <p className="text-xs text-muted-foreground leading-relaxed">{summary}</p>
         </div>
         <span
@@ -117,24 +127,40 @@ function GuideAccordionCard({
         </span>
       </button>
 
-      <div id={`guide-steps-${item.id}`} hidden={!isOpen} className="px-4 sm:px-5 pb-5 pt-1 border-t border-border/70 space-y-3.5 bg-background/40">
+      <div
+        id={`guide-steps-${item.id}`}
+        hidden={!isOpen}
+        className="px-4 sm:px-5 pb-5 pt-1 border-t border-border/70 space-y-3.5 bg-background/40"
+      >
         {item.href && (
-          <Link href={item.href} className="inline-flex min-h-10 items-center text-sm font-semibold text-primary hover:underline">
-            {isAr ? item.linkAr ?? 'افتح الشاشة' : item.linkEn ?? 'Open this screen'}
+          <Link
+            href={item.href}
+            className="inline-flex min-h-10 items-center text-sm font-semibold text-primary hover:underline"
+          >
+            {isAr ? (item.linkAr ?? 'افتح الشاشة') : (item.linkEn ?? 'Open this screen')}
           </Link>
         )}
 
         <ol className="space-y-2 pt-2">
           {steps.map((step, idx) => (
-            <li key={step} className="flex items-start gap-2.5 text-xs sm:text-sm text-foreground/90 leading-relaxed">
-              <span aria-hidden="true" className="mt-0.5 h-5 w-5 rounded-md bg-primary/12 text-primary font-extrabold text-[11px] flex items-center justify-center shrink-0 m3-num">
+            <li
+              key={step}
+              className="flex items-start gap-2.5 text-xs sm:text-sm text-foreground/90 leading-relaxed"
+            >
+              <span
+                aria-hidden="true"
+                className="mt-0.5 h-5 w-5 rounded-md bg-primary/12 text-primary font-extrabold text-[11px] flex items-center justify-center shrink-0 m3-num"
+              >
                 {idx + 1}
               </span>
               <div className="min-w-0 flex-1">
                 <p>{step}</p>
-                {isOpen && item.screenshots?.filter((shot) => shot.step === idx + 1).map((shot) => (
-                  <GuideScreenshotThumb key={shot.src} screenshot={shot} isAr={isAr} onZoom={onZoom} />
-                ))}
+                {isOpen &&
+                  item.screenshots
+                    ?.filter((shot) => shot.step === idx + 1)
+                    .map((shot) => (
+                      <GuideScreenshotThumb key={shot.src} screenshot={shot} isAr={isAr} onZoom={onZoom} />
+                    ))}
               </div>
             </li>
           ))}
@@ -147,9 +173,10 @@ function GuideAccordionCard({
           </div>
         )}
 
-        {isOpen && item.screenshots?.filter((shot) => shot.step === undefined).map((shot) => (
-          <GuideScreenshotThumb key={shot.src} screenshot={shot} isAr={isAr} onZoom={onZoom} />
-        ))}
+        {isOpen &&
+          item.screenshots
+            ?.filter((shot) => shot.step === undefined)
+            .map((shot) => <GuideScreenshotThumb key={shot.src} screenshot={shot} isAr={isAr} onZoom={onZoom} />)}
       </div>
     </article>
   );
@@ -167,43 +194,94 @@ function LightboxModal({
   const caption = isAr ? screenshot.captionAr : screenshot.captionEn;
 
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [zoom, setZoom] = useState(100);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
 
+  function handleDialogClick(event: React.MouseEvent<HTMLDialogElement, MouseEvent>) {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+  }
+  function handleSetZoom() {
+    return setZoom((value) => Math.max(100, value - 50));
+  }
+  function handleSetZoom2() {
+    return setZoom((value) => Math.min(300, value + 50));
+  }
+  function closePreview() {
+    return dialogRef.current?.close();
+  }
+  function getStyle() {
+    return { width: `${zoom}%` };
+  }
   return (
     <dialog
       ref={dialogRef}
       aria-label={caption}
       data-testid="guide-lightbox"
       onClose={onClose}
-      onKeyDown={(event) => {
-        if (event.key === 'Tab') event.preventDefault();
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) event.currentTarget.close();
-      }}
-      className="m-auto max-h-[92dvh] w-[calc(100%-2rem)] max-w-4xl overflow-y-auto rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/80"
+      onClick={handleDialogClick}
+      className="m-auto max-h-[94dvh] w-[calc(100%-1.5rem)] max-w-[1160px] overflow-hidden rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/80"
     >
-      <div>
-        <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border">
-          <p className="text-xs sm:text-sm font-bold text-foreground">{caption}</p>
+      <div className="flex max-h-[93dvh] flex-col">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-2 border-b border-border">
+          <div className="me-auto min-w-0">
+            <p className="text-base font-semibold text-foreground">{caption}</p>
+            <p className="text-sm text-muted-foreground">
+              {isAr ? 'كبّر الصورة ثم مرّر لعرض التفاصيل' : 'Zoom in, then scroll to explore the details'}
+            </p>
+          </div>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={zoom === 100}
+              onClick={handleSetZoom}
+              aria-label={isAr ? 'تصغير' : 'Zoom out'}
+              className="grid size-[44px] place-items-center rounded-xl bg-secondary disabled:opacity-50"
+            >
+              <ZoomOut size={18} />
+            </button>
+            <output dir="ltr" className="min-w-14 text-center text-sm font-semibold tabular-nums">
+              {zoom}%
+            </output>
+            <button
+              type="button"
+              disabled={zoom === 300}
+              onClick={handleSetZoom2}
+              aria-label={isAr ? 'تكبير' : 'Zoom in'}
+              className="grid size-[44px] place-items-center rounded-xl bg-secondary disabled:opacity-50"
+            >
+              <ZoomIn size={18} />
+            </button>
+          </div>
           <button
             type="button"
-            onClick={() => dialogRef.current?.close()}
+            onClick={closePreview}
             aria-label={isAr ? 'إغلاق الصورة' : 'Close image'}
             className="h-11 w-11 rounded-lg hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0"
           >
             <X size={18} />
           </button>
         </div>
-        <div className="bg-black/40 p-2 sm:p-3 flex items-center justify-center">
-          <img
-            src={isAr ? screenshot.srcAr ?? screenshot.src : screenshot.src}
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label={caption}
+          className="min-h-0 overflow-auto overscroll-contain bg-secondary p-2 sm:p-3 focus-visible:outline-primary"
+        >
+          <Image
+            unoptimized
+            width={0}
+            height={0}
+            src={isAr ? (screenshot.srcAr ?? screenshot.src) : screenshot.src}
             alt={caption}
-            className="max-h-[75vh] w-auto rounded-lg object-contain"
+            style={getStyle()}
+            className={clsx(
+              'block max-w-none rounded-lg object-contain',
+              zoom === 100 && 'max-h-[min(76dvh,calc(93dvh-11rem))] sm:max-h-[min(78dvh,calc(93dvh-6rem))]',
+            )}
           />
         </div>
       </div>
@@ -235,6 +313,9 @@ function GuideHeaderControls({
     expandAllLabel = isAr ? 'طي الكل' : 'Collapse All';
   }
 
+  function handleOnQueryChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onQueryChange(e.target.value);
+  }
   return (
     <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -273,7 +354,7 @@ function GuideHeaderControls({
           type="text"
           role="searchbox"
           value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
+          onChange={handleOnQueryChange}
           placeholder={
             isAr
               ? 'ابحث في الأسئلة... مثال: تسجيل دفعة، فاتورة، مرتجع، جرد، تحديث'
@@ -301,12 +382,15 @@ function GuideHeaderControls({
       >
         {GUIDE_CATEGORIES.map((cat) => {
           const active = category === cat.id;
+          function handleOnCategoryChange() {
+            return onCategoryChange(cat.id);
+          }
           return (
             <button
               key={cat.id}
               type="button"
               aria-pressed={active}
-              onClick={() => onCategoryChange(cat.id)}
+              onClick={handleOnCategoryChange}
               className={clsx(
                 'h-8 px-3 rounded-lg text-xs font-bold transition-colors border',
                 active
@@ -323,7 +407,16 @@ function GuideHeaderControls({
   );
 }
 
-function GuideTopicGroup({ category, items, isAr, expanded, openIds, onToggleGroup, onToggleItem, onZoom }: {
+function GuideTopicGroup({
+  category,
+  items,
+  isAr,
+  expanded,
+  openIds,
+  onToggleGroup,
+  onToggleItem,
+  onZoom,
+}: {
   category: GuideCategoryMeta;
   items: GuideFaqItem[];
   isAr: boolean;
@@ -335,6 +428,9 @@ function GuideTopicGroup({ category, items, isAr, expanded, openIds, onToggleGro
 }) {
   const panelId = `guide-group-${category.id}`;
 
+  function handleOnToggleGroup() {
+    return onToggleGroup(category.id);
+  }
   return (
     <section className="space-y-3 rounded-2xl border border-border bg-card/60 p-3 sm:p-4">
       <h2>
@@ -342,16 +438,27 @@ function GuideTopicGroup({ category, items, isAr, expanded, openIds, onToggleGro
           type="button"
           aria-expanded={expanded}
           aria-controls={panelId}
-          onClick={() => onToggleGroup(category.id)}
+          onClick={handleOnToggleGroup}
           className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 text-start text-sm font-bold hover:bg-secondary focus-visible:outline-primary"
         >
           {isAr ? category.labelAr : category.labelEn}
-          <ChevronDown aria-hidden="true" size={18} className={clsx('shrink-0 transition-transform', !expanded && '-rotate-90 rtl:rotate-90')} />
+          <ChevronDown
+            aria-hidden="true"
+            size={18}
+            className={clsx('shrink-0 transition-transform', !expanded && '-rotate-90 rtl:rotate-90')}
+          />
         </button>
       </h2>
       <div id={panelId} hidden={!expanded} className="space-y-2">
         {items.map((item) => (
-          <GuideAccordionCard key={item.id} item={item} isAr={isAr} isOpen={openIds.has(item.id)} onToggle={onToggleItem} onZoom={onZoom} />
+          <GuideAccordionCard
+            key={item.id}
+            item={item}
+            isAr={isAr}
+            isOpen={openIds.has(item.id)}
+            onToggle={onToggleItem}
+            onZoom={onZoom}
+          />
         ))}
       </div>
     </section>
@@ -377,10 +484,7 @@ export default function SystemGuidePage() {
   const [lightboxShot, setLightboxShot] = useState<GuideScreenshot | null>(null);
   const [linkedTopic, setLinkedTopic] = useState<{ id: string } | null>(null);
 
-  const filteredItems = useMemo(
-    () => filterGuideItems(GUIDE_FAQ_ITEMS, category, query),
-    [category, query],
-  );
+  const filteredItems = useMemo(() => filterGuideItems(GUIDE_FAQ_ITEMS, category, query), [category, query]);
 
   const groups = useMemo(() => {
     const matches = GUIDE_CATEGORIES.flatMap((section) => {
@@ -392,14 +496,17 @@ export default function SystemGuidePage() {
       : matches;
   }, [filteredItems, searching]);
 
-  const handleToggleGroup = useCallback((id: GuideCategoryId) => {
-    setVisibleClosedGroups((previous) => {
-      const next = new Set(previous);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, [setVisibleClosedGroups]);
+  const handleToggleGroup = useCallback(
+    (id: GuideCategoryId) => {
+      setVisibleClosedGroups((previous) => {
+        const next = new Set(previous);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+    },
+    [setVisibleClosedGroups],
+  );
 
   const handleToggleItem = useCallback((id: string) => {
     setOpenIds((prev) => {
@@ -410,8 +517,9 @@ export default function SystemGuidePage() {
     });
   }, []);
 
-  const allExpanded = filteredItems.length > 0
-    && filteredItems.every((item) => openIds.has(item.id) && !visibleClosedGroups.has(item.category));
+  const allExpanded =
+    filteredItems.length > 0 &&
+    filteredItems.every((item) => openIds.has(item.id) && !visibleClosedGroups.has(item.category));
 
   const handleToggleAll = useCallback(() => {
     setOpenIds((previous) => {
@@ -473,13 +581,8 @@ export default function SystemGuidePage() {
     article?.scrollIntoView({ block: 'start' });
   }, [linkedTopic]);
 
-
   return (
-    <div
-      data-testid="system-guide-page"
-      className="max-w-4xl mx-auto space-y-5 pb-10"
-      dir={isAr ? 'rtl' : 'ltr'}
-    >
+    <div data-testid="system-guide-page" className="max-w-4xl mx-auto space-y-5 pb-10" dir={isAr ? 'rtl' : 'ltr'}>
       <GuideHeaderControls
         isAr={isAr}
         query={query}
@@ -535,9 +638,7 @@ export default function SystemGuidePage() {
         </div>
       )}
 
-      {lightboxShot && (
-        <LightboxModal screenshot={lightboxShot} isAr={isAr} onClose={handleCloseLightbox} />
-      )}
+      {lightboxShot && <LightboxModal screenshot={lightboxShot} isAr={isAr} onClose={handleCloseLightbox} />}
     </div>
   );
 }

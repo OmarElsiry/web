@@ -1,7 +1,7 @@
 import { Banknote } from 'lucide-react';
 import { Link } from '@/i18n/routing';
 
-const paymentActionClass = 'inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-[14px] font-bold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600';
+const paymentActionClass = 'inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600';
 
 function PaymentActionContent({ isAr }: { isAr: boolean }) {
   return (

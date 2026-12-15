@@ -45,7 +45,11 @@ const labels = {
   },
 };
 
-export function BulkPriceForm({ isAr, onApplied, onCancel }: {
+export function BulkPriceForm({
+  isAr,
+  onApplied,
+  onCancel,
+}: {
   isAr: boolean;
   onApplied: (count: number, percent: number) => void;
   onCancel: () => void;
@@ -96,67 +100,111 @@ export function BulkPriceForm({ isAr, onApplied, onCancel }: {
     else onCancel();
   }
 
+  function handleSetValue2(event: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return setValue(event.target.value);
+  }
   return (
     <form onSubmit={submit} className="space-y-4 text-sm">
-      <p className="text-muted-foreground text-xs">
-        {copy.scope}
-      </p>
+      <p className="rounded-xl border-s-4 border-primary bg-secondary p-3 text-sm font-semibold leading-relaxed">{copy.scope}</p>
       {!preview ? (
         <fieldset disabled={busy} className="space-y-3">
           <div className="flex gap-2 flex-wrap">
-            {[5, 10, 15, -5, -10].map(preset => (
-              <button key={preset} type="button" dir="ltr" aria-pressed={percent === preset}
-                onClick={() => setValue(String(preset))}
-                className="rounded-xl border border-border px-3 min-h-10 font-bold aria-pressed:bg-primary aria-pressed:text-primary-foreground">
-                {preset > 0 ? '+' : ''}{preset}%
-              </button>
-            ))}
+            {[5, 10, 15, -5, -10].map((preset) => {
+              function handleSetValue() {
+                return setValue(String(preset));
+              }
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  dir="ltr"
+                  aria-pressed={percent === preset}
+                  onClick={handleSetValue}
+                  className="rounded-xl border border-border px-3 min-h-10 font-bold aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                >
+                  {preset > 0 ? '+' : ''}
+                  {preset}%
+                </button>
+              );
+            })}
           </div>
           <label className="block font-bold">
             {copy.percent}
-            <input id="bulk-pct" type="number" required min="-100" max="500" step="any" dir="ltr"
+            <input
+              id="bulk-pct"
+              type="number"
+              required
+              min="-100"
+              max="500"
+              step="any"
+              dir="ltr"
               className="mt-1 block w-full min-h-11 rounded-xl border border-border bg-background px-3"
-              value={value} onChange={event => setValue(event.target.value)} />
+              value={value}
+              onChange={handleSetValue2}
+            />
           </label>
-          <p className="text-xs text-muted-foreground">
-            {copy.range}
-          </p>
+          <p className="text-sm text-muted-foreground">{copy.range}</p>
+          <p className="text-sm leading-relaxed">{isAr ? 'الأساسي هو سعر البيع الافتراضي. كل المستويات تشمل التجزئة والجملة أيضًا.' : 'Base is the default selling price. All tiers also includes retail and wholesale.'}</p>
           <div className="grid grid-cols-2 gap-2">
-            {(['ALL', 'BASE'] as const).map(option => (
-              <button type="button" key={option} aria-pressed={tier === option} onClick={() => setTier(option)}
-                className="rounded-xl border border-border min-h-11 font-bold text-xs aria-pressed:bg-foreground aria-pressed:text-background">
-                {copy[option]}
-              </button>
-            ))}
+            {(['ALL', 'BASE'] as const).map((option) => {
+              function handleSetTier() {
+                return setTier(option);
+              }
+              return (
+                <button
+                  type="button"
+                  key={option}
+                  aria-pressed={tier === option}
+                  onClick={handleSetTier}
+                  className="rounded-xl border border-border min-h-11 font-bold text-sm aria-pressed:bg-foreground aria-pressed:text-background"
+                >
+                  {copy[option]}
+                </button>
+              );
+            })}
           </div>
         </fieldset>
       ) : (
         <section className="space-y-2" aria-live="polite">
           <h3 className="font-bold">
-            {copy.preview} · <bdi dir="ltr">{percent > 0 ? '+' : ''}{percent}%</bdi>
-            {' · '}{copy.count} {preview.changes.length}
+            {copy.preview} ·{' '}
+            <bdi dir="ltr">
+              {percent > 0 ? '+' : ''}
+              {percent}%
+            </bdi>
+            {' · '}
+            {copy.count} {preview.changes.length}
           </h3>
-          <p className="text-xs text-muted-foreground">
-            {copy[tier]}
-          </p>
-          {!preview.changes.length ? <p>{copy.unchanged}</p> : (
+          <p className="text-sm leading-relaxed">{copy[tier]}</p>
+          {!preview.changes.length ? (
+            <p>{copy.unchanged}</p>
+          ) : (
             <div className="max-h-[40dvh] overflow-auto rounded-xl border border-border">
               <table className="w-full text-xs text-start tabular-nums">
-                <thead className="sticky top-0 bg-card"><tr>
-                  <th className="p-2 text-start">{copy.product}</th>
-                  <th className="p-2 text-end">{copy.previous}</th>
-                  <th className="p-2 text-end">{copy.next}</th>
-                </tr></thead>
-                {preview.changes.map(item => (
+                <thead className="sticky top-0 bg-card">
+                  <tr>
+                    <th className="p-2 text-start">{copy.product}</th>
+                    <th className="p-2 text-end">{copy.previous}</th>
+                    <th className="p-2 text-end">{copy.next}</th>
+                  </tr>
+                </thead>
+                {preview.changes.map((item) => (
                   <tbody key={item.id} className="border-t border-border">
-                    <tr><th className="p-2 text-start break-all" colSpan={3}>{item.name} · <bdi>{item.sku}</bdi></th></tr>
-                    {item.next.map((after, index) => after !== item.previous[index] && (
-                      <tr key={index}>
-                        <td className="px-2 pb-2 text-muted-foreground">{tierLabels[index]}</td>
-                        <td className="px-2 pb-2 text-end">{item.previous[index].toFixed(2)}</td>
-                        <td className="px-2 pb-2 text-end font-bold">{after.toFixed(2)}</td>
-                      </tr>
-                    ))}
+                    <tr>
+                      <th className="p-2 text-start break-all" colSpan={3}>
+                        {item.name} · <bdi>{item.sku}</bdi>
+                      </th>
+                    </tr>
+                    {item.next.map(
+                      (after, index) =>
+                        after !== item.previous[index] && (
+                          <tr key={index}>
+                            <td className="px-2 pb-2 text-muted-foreground">{tierLabels[index]}</td>
+                            <td className="px-2 pb-2 text-end">{item.previous[index].toFixed(2)}</td>
+                            <td className="px-2 pb-2 text-end font-bold">{after.toFixed(2)}</td>
+                          </tr>
+                        ),
+                    )}
                   </tbody>
                 ))}
               </table>
@@ -164,14 +212,25 @@ export function BulkPriceForm({ isAr, onApplied, onCancel }: {
           )}
         </section>
       )}
-      {error && <p role="alert" className="text-red-600 dark:text-red-400">{error}</p>}
+      {error && (
+        <p role="alert" className="text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
       <div className="flex gap-2">
-        <button type="button" disabled={busy} onClick={cancel}
-          className="min-h-11 rounded-xl border border-border px-4 font-bold">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={cancel}
+          className="min-h-11 rounded-xl border border-border px-4 font-bold"
+        >
           {preview ? copy.edit : copy.cancel}
         </button>
-        <button type="submit" disabled={busy || !valid || preview?.changes.length === 0}
-          className="flex-1 min-h-11 rounded-xl bg-primary text-primary-foreground font-bold disabled:opacity-50">
+        <button
+          type="submit"
+          disabled={busy || !valid || preview?.changes.length === 0}
+          className="flex-1 min-h-11 rounded-xl bg-primary text-primary-foreground font-bold disabled:opacity-50"
+        >
           {busy ? '…' : submitText}
         </button>
       </div>

@@ -7,7 +7,10 @@ import type { SupplierOverviewItem } from '@/app/actions/suppliers';
 import { supplierCopy } from './supplier-copy';
 
 export function normalizeSupplierSearch(value: string, locale: string) {
-  return value.trim().normalize('NFKD').replace(/\p{M}/gu, '')
+  return value
+    .trim()
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
     .replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) % 16))
     .toLocaleLowerCase(locale);
 }
@@ -17,7 +20,9 @@ export function matchesSupplier(supplier: SupplierOverviewItem, search: string, 
   if (normalizeSupplierSearch(supplier.name, locale).includes(search)) return true;
   const phone = normalizeSupplierSearch(supplier.phone ?? '', locale);
   const phoneSearch = search.replace(/[^\d]/g, '');
-  return Boolean(phoneSearch && /^[\d\s()+.-]+$/.test(search) && phone.replace(/[^\d]/g, '').includes(phoneSearch));
+  return Boolean(
+    phoneSearch && /^[\d\s()+.-]+$/.test(search) && phone.replace(/[^\d]/g, '').includes(phoneSearch),
+  );
 }
 
 const avatarColors = [
@@ -28,17 +33,33 @@ const avatarColors = [
 ];
 
 export function SupplierAvatar({ supplier }: { supplier: Pick<SupplierOverviewItem, 'id' | 'name'> }) {
-  const initials = supplier.name.trim().split(/\s+/u).slice(0, 2).map((word) => Array.from(word)[0]).join('').toUpperCase();
-  const color = avatarColors[Array.from(supplier.id).reduce((total, char) => total + char.charCodeAt(0), 0) % avatarColors.length];
+  const initials = supplier.name
+    .trim()
+    .split(/\s+/u)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0])
+    .join('')
+    .toUpperCase();
+  const color =
+    avatarColors[
+      Array.from(supplier.id).reduce((total, char) => total + char.charCodeAt(0), 0) % avatarColors.length
+    ];
 
   return (
-    <span aria-hidden="true" className={`grid size-9 shrink-0 place-items-center rounded-xl text-xs font-bold ${color}`}>
+    <span
+      aria-hidden="true"
+      className={`grid size-9 shrink-0 place-items-center rounded-xl text-xs font-bold ${color}`}
+    >
       {initials || <Truck size={16} />}
     </span>
   );
 }
 
-export function SupplierSearchToolbar({ query, onSearch, onAdd }: {
+export function SupplierSearchToolbar({
+  query,
+  onSearch,
+  onAdd,
+}: {
   query: string;
   onSearch: (value: string) => void;
   onAdd: () => void;
@@ -47,6 +68,9 @@ export function SupplierSearchToolbar({ query, onSearch, onAdd }: {
   const isAr = locale === 'ar';
   const copy = supplierCopy(locale);
 
+  function handleOnSearch(event: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onSearch(event.target.value);
+  }
   return (
     <div className="flex items-stretch gap-2">
       <label className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-xl border border-neutral-300 bg-white px-2.5 focus-within:border-orange-700 focus-within:ring-1 focus-within:ring-orange-700 dark:border-neutral-700 dark:bg-neutral-900">
@@ -55,12 +79,16 @@ export function SupplierSearchToolbar({ query, onSearch, onAdd }: {
         <input
           type="search"
           value={query}
-          onChange={(event) => onSearch(event.target.value)}
+          onChange={handleOnSearch}
           placeholder={isAr ? 'بحث عن مورد' : 'Search suppliers'}
           className="w-full min-w-0 bg-transparent text-sm outline-none"
         />
       </label>
-      <button type="button" onClick={onAdd} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-orange-700 px-2.5 text-xs font-bold text-white hover:bg-orange-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700">
+      <button
+        type="button"
+        onClick={onAdd}
+        className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-2.5 text-sm font-semibold text-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
+      >
         <Plus aria-hidden size={16} />
         {isAr ? 'إضافة مورد جديد' : 'Add supplier'}
       </button>
@@ -68,7 +96,11 @@ export function SupplierSearchToolbar({ query, onSearch, onAdd }: {
   );
 }
 
-export function ReceiptSupplierPicker({ suppliers, onSelect, onAdd }: {
+export function ReceiptSupplierPicker({
+  suppliers,
+  onSelect,
+  onAdd,
+}: {
   suppliers: SupplierOverviewItem[];
   onSelect: (supplier: SupplierOverviewItem) => void;
   onAdd: () => void;
@@ -91,23 +123,39 @@ export function ReceiptSupplierPicker({ suppliers, onSelect, onAdd }: {
       </div>
 
       {matching.length ? (
-        <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
-          {matching.map((supplier) => (
-            <li key={supplier.id}>
-              <button
-                type="button"
-                onClick={() => onSelect(supplier)}
-                className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-md px-1.5 py-2 text-start hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-orange-700 dark:hover:bg-neutral-800"
-              >
-                <SupplierAvatar supplier={supplier} />
-                <span className={`min-w-0 flex-1 ${isAr ? 'text-right' : 'text-left'}`}>
-                  <span dir="auto" className="block break-words text-sm font-bold">{supplier.name}</span>
-                  {supplier.phone && <span dir="auto" className="block break-words text-xs text-neutral-600 dark:text-neutral-400">{supplier.phone}</span>}
-                </span>
-                <Arrow aria-hidden size={16} className="shrink-0 text-muted-foreground" />
-              </button>
-            </li>
-          ))}
+        <ul className="mt-3 space-y-2">
+          {matching.map((supplier) => {
+            function handleOnSelect() {
+              return onSelect(supplier);
+            }
+            return (
+              <li key={supplier.id}>
+                <button
+                  type="button"
+                  onClick={handleOnSelect}
+                  className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-xl border border-border bg-secondary/40 px-3 py-3 text-start hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-orange-700 dark:hover:bg-neutral-800"
+                >
+                  <SupplierAvatar supplier={supplier} />
+                  <span className={`min-w-0 flex-1 ${isAr ? 'text-right' : 'text-left'}`}>
+                    <span dir="auto" className="block break-words text-base font-bold">
+                      {supplier.name}
+                    </span>
+                    {supplier.phone && (
+                      <span
+                        dir="auto"
+                        className="block break-words text-xs text-neutral-600 dark:text-neutral-400"
+                      >
+                        {supplier.phone}
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl bg-brand px-3 text-sm font-bold text-white">
+                    {isAr ? 'اختيار' : 'Select'} <Arrow aria-hidden size={16} />
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <p role="status" className="py-5 text-sm text-neutral-600 dark:text-neutral-300">

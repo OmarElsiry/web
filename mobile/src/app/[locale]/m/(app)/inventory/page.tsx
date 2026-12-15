@@ -1,4 +1,5 @@
 'use client';
+import { localizedText } from '@/lib/localized-text';
 import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 
 import { Link } from '@/i18n/routing';
@@ -43,11 +44,7 @@ import {
 } from '@/app/actions/inventory';
 import { getStocktakeItems, reconcileStock } from '@/app/actions/stocktake';
 import { getStockMovements } from '@/app/actions/transactions';
-import {
-  getIncomingTransactions,
-  getIncomingWarehouse,
-  createIncomingStock,
-} from '@/app/actions/incoming';
+import { getIncomingTransactions, getIncomingWarehouse, createIncomingStock } from '@/app/actions/incoming';
 import { formatEgp, formatShortDate, sliceVisibleItems } from '@/lib/mobile-erp';
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import { BottomSheet } from '@/components/mobile/BottomSheet';
@@ -131,6 +128,13 @@ interface IncomingWarehouse {
   name: string;
 }
 
+const arabicUnits: Record<string, string> = {
+  piece: 'قطعة',
+  kg: 'كجم',
+  carton: 'كرتونة',
+  liter: 'لتر',
+};
+
 function calcMarginPct(cost: number, sell: number): number {
   if (sell <= 0) return 0;
   return ((sell - cost) / sell) * 100;
@@ -148,10 +152,7 @@ function sortProductsList(list: UnifiedProduct[], sortMode: SortMode): UnifiedPr
     if (sortMode === 'stock_desc') return b.totalStock - a.totalStock;
     if (sortMode === 'price_desc') return b.baseSellingPrice - a.baseSellingPrice;
     if (sortMode === 'margin_desc') {
-      return (
-        calcMarginPct(b.costPrice, b.baseSellingPrice) -
-        calcMarginPct(a.costPrice, a.baseSellingPrice)
-      );
+      return calcMarginPct(b.costPrice, b.baseSellingPrice) - calcMarginPct(a.costPrice, a.baseSellingPrice);
     }
     return a.name.localeCompare(b.name);
   });
@@ -171,9 +172,7 @@ function invalidateAllInventory() {
   ]);
 }
 
-async function fetchProductsBundle(
-  force: boolean,
-): Promise<{ prods: UnifiedProduct[]; cats: CategoryItem[] }> {
+async function fetchProductsBundle(force: boolean): Promise<{ prods: UnifiedProduct[]; cats: CategoryItem[] }> {
   const [prods, cats] = await Promise.all([
     mobileCache.getOrFetch<UnifiedProduct[]>(
       'inv:products',
@@ -231,11 +230,11 @@ async function fetchMovementsBundle(params: {
           { ttlMs: 25_000, tags: [MOBILE_CACHE_TAGS.INCOMING, MOBILE_CACHE_TAGS.MOVEMENTS], force },
         )
       : Promise.resolve(mobileCache.peek<IncomingRow[]>('inv:incoming') ?? null),
-    mobileCache.getOrFetch<IncomingWarehouse | null>(
-      'inv:incoming-warehouse',
-      getIncomingWarehouse,
-      { ttlMs: 60_000, tags: [MOBILE_CACHE_TAGS.LOCATIONS], force },
-    ),
+    mobileCache.getOrFetch<IncomingWarehouse | null>('inv:incoming-warehouse', getIncomingWarehouse, {
+      ttlMs: 60_000,
+      tags: [MOBILE_CACHE_TAGS.LOCATIONS],
+      force,
+    }),
   ]);
   return { movData, incData, warehouseData, movKey };
 }
@@ -259,62 +258,85 @@ function InventoryProductCard({
 }) {
   const marginPct = calcMarginPct(product.costPrice, product.baseSellingPrice);
 
+  function handleOnToggleExpand() {
+    return onToggleExpand(product.id);
+  }
+  function handleOnEdit() {
+    return onEdit(product);
+  }
+  function handleOnDelete() {
+    return onDelete(product);
+  }
   return (
     <div className="cv-auto p-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 space-y-2.5">
       <div className="flex items-start justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => onToggleExpand(product.id)}
-          className="min-w-0 flex-1 text-start"
-        >
-          <p className="text-sm font-bold text-neutral-900 dark:text-neutral-50 truncate">
-            {product.name}
-          </p>
+        <button type="button" onClick={handleOnToggleExpand} className="min-w-0 flex-1 text-start">
+          <p className="text-sm font-bold text-neutral-900 dark:text-neutral-50 wrap-anywhere">{product.name}</p>
           <p className="text-xs text-muted-foreground dark:text-neutral-400 mt-0.5">
-            <span className="m3-mono">{product.sku}</span> · {product.categoryName} · {product.unit}
+            <span className="m3-mono">{product.sku}</span> · {product.categoryName} ·{' '}
+            {isAr ? (arabicUnits[product.unit] ?? product.unit) : product.unit}
           </p>
         </button>
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => onEdit(product)}
-            aria-label={`Edit ${product.name}`}
-            className="w-10 h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-700 dark:text-neutral-200"
+            onClick={handleOnEdit}
+            aria-label={`${isAr ? 'تعديل' : 'Edit'} ${product.name}`}
+            className="size-[44px] rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-700 dark:text-neutral-200"
           >
             <Edit3 size={15} />
           </button>
           <button
             type="button"
-            onClick={() => onDelete(product)}
-            aria-label={`Archive ${product.name}`}
-            className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/40 flex items-center justify-center text-red-700 dark:text-red-400"
+            onClick={handleOnDelete}
+            aria-label={`${isAr ? 'أرشفة' : 'Archive'} ${product.name}`}
+            className="size-[44px] rounded-xl bg-red-50 dark:bg-red-950/40 flex items-center justify-center text-red-700 dark:text-red-400"
           >
             <Trash2 size={15} />
           </button>
         </div>
       </div>
 
-      <div className="flex items-center justify-between text-xs pt-2 border-t border-neutral-100 dark:border-neutral-800">
-        <span className="text-muted-foreground dark:text-neutral-400 m3-num">
-          {isAr ? 'التكلفة:' : 'Cost:'} {formatEgp(product.costPrice, locale)} ·{' '}
-          <strong className="text-neutral-900 dark:text-neutral-50">
-            {isAr ? 'البيع:' : 'Sell:'} {formatEgp(product.baseSellingPrice, locale)}
-          </strong>
-          {' · '}
-          <span className="text-emerald-700 dark:text-emerald-400 font-bold">
+      <div className="space-y-2 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+        <dl className="grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <dt className="text-muted-foreground">{isAr ? 'التكلفة' : 'Cost'}</dt>
+            <dd className="font-semibold tabular-nums">
+              <bdi>{formatEgp(product.costPrice, locale)}</bdi>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">{isAr ? 'سعر البيع' : 'Sell price'}</dt>
+            <dd className="font-semibold tabular-nums">
+              <bdi>{formatEgp(product.baseSellingPrice, locale)}</bdi>
+            </dd>
+          </div>
+        </dl>
+        <p className="text-sm text-muted-foreground">
+          {isAr ? 'هامش الربح' : 'Margin'}{' '}
+          <bdi dir="ltr" className="font-semibold text-foreground">
             {marginPct.toFixed(0)}%
-          </span>
-        </span>
+          </bdi>
+        </p>
         <button
           type="button"
-          onClick={() => onToggleExpand(product.id)}
-          className={clsx('font-extrabold m3-num flex items-center gap-1', getStockBadgeClass(product))}
+          onClick={handleOnToggleExpand}
+          aria-expanded={isExpanded}
+          className={clsx(
+            'min-h-12 rounded-xl bg-secondary px-3 w-full justify-between font-extrabold m3-num flex items-center gap-1',
+            getStockBadgeClass(product),
+          )}
         >
           <span>
             {product.totalStock} {isAr ? 'متاح' : 'stock'}
-            <span className="text-[11px]">{isAr ? '· حد التنبيه' : '· Alert at'} {product.lowStockThreshold}</span>
+            <span className="ms-2 text-xs font-medium">
+              {isAr ? '· حد التنبيه' : '· Alert at'} {product.lowStockThreshold}
+            </span>
           </span>
-          {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          <span className="flex items-center gap-1 text-sm text-foreground">
+            {isAr ? 'التفاصيل' : 'Details'}
+            {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+          </span>
         </button>
       </div>
 
@@ -398,13 +420,19 @@ function InventoryProductsTab({
     [filteredProducts, visibleCount],
   );
 
+  function handleALLChange() {
+    return onSelectCategory('ALL');
+  }
+  function handleOnSortChange(e: React.ChangeEvent<HTMLSelectElement, HTMLSelectElement>) {
+    return onSortChange(e.target.value as SortMode);
+  }
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         <button
           type="button"
           onClick={onOpenNewProduct}
-          className="min-h-[44px] px-4 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          className="col-span-2 min-h-[44px] px-4 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
         >
           <Plus size={16} />
           <span>{isAr ? 'صنف جديد' : 'New Product'}</span>
@@ -412,7 +440,7 @@ function InventoryProductsTab({
         <button
           type="button"
           onClick={onOpenCategories}
-          className="min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          className="min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
         >
           <FolderPlus size={15} />
           <span>
@@ -422,7 +450,7 @@ function InventoryProductsTab({
         <a
           href="/api/reports/inventory/pdf"
           download
-          className="min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          className="min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
         >
           <FileDown size={15} />
           <span>{isAr ? 'تقرير الجرد PDF' : 'Stock PDF'}</span>
@@ -432,7 +460,7 @@ function InventoryProductsTab({
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
         <button
           type="button"
-          onClick={() => onSelectCategory('ALL')}
+          onClick={handleALLChange}
           className={clsx(
             'min-h-[38px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0',
             selectedCategory === 'ALL'
@@ -442,21 +470,26 @@ function InventoryProductsTab({
         >
           {isAr ? 'الكل' : 'All'} ({productsCount})
         </button>
-        {categories.map((cat) => (
-          <button
-            key={cat.id}
-            type="button"
-            onClick={() => onSelectCategory(cat.id)}
-            className={clsx(
-              'min-h-[38px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0',
-              selectedCategory === cat.id
-                ? 'bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900'
-                : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300',
-            )}
-          >
-            {cat.name}
-          </button>
-        ))}
+        {categories.map((cat) => {
+          function handleOnSelectCategory2() {
+            return onSelectCategory(cat.id);
+          }
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={handleOnSelectCategory2}
+              className={clsx(
+                'min-h-[38px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0',
+                selectedCategory === cat.id
+                  ? 'bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900'
+                  : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300',
+              )}
+            >
+              {cat.name}
+            </button>
+          );
+        })}
       </div>
 
       <div className="flex items-center justify-between gap-2">
@@ -467,7 +500,7 @@ function InventoryProductsTab({
           <ArrowUpDown size={13} className="text-muted-foreground shrink-0 pointer-events-none" />
           <select
             value={sortMode}
-            onChange={(e) => onSortChange(e.target.value as SortMode)}
+            onChange={handleOnSortChange}
             aria-label={isAr ? 'ترتيب الأصناف' : 'Sort products'}
             className="bg-transparent text-xs font-bold outline-none cursor-pointer"
           >
@@ -542,13 +575,13 @@ function InventoryPricingTab({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-bold text-muted-foreground">
+        <p className="text-sm font-bold text-muted-foreground">
           {filteredProducts.length} {isAr ? 'صنف مسعّر' : 'priced items'}
         </p>
         <button
           type="button"
           onClick={onOpenBulk}
-          className="min-h-[42px] px-4 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-bold flex items-center gap-1.5"
+          className="min-h-[42px] px-4 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-bold flex items-center gap-1.5"
         >
           <Percent size={15} />
           <span>{isAr ? 'تعديل جماعي %' : 'Bulk % Adjust'}</span>
@@ -558,6 +591,9 @@ function InventoryPricingTab({
       <div className="space-y-2.5">
         {visible.items.map((p) => {
           const marginPct = calcMarginPct(p.costPrice, p.baseSellingPrice);
+          function handleOnEdit2() {
+            return onEdit(p);
+          }
           return (
             <div
               key={p.id}
@@ -566,7 +602,7 @@ function InventoryPricingTab({
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-sm font-bold truncate">{p.name}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
+                  <p className="text-sm text-muted-foreground mt-0.5">
                     <span className="m3-mono">{p.sku}</span> ·{' '}
                     <span className="font-bold text-emerald-700 dark:text-emerald-400 m3-num">
                       {isAr ? 'الهامش:' : 'Margin:'} {marginPct.toFixed(1)}%
@@ -575,26 +611,26 @@ function InventoryPricingTab({
                 </div>
                 <button
                   type="button"
-                  onClick={() => onEdit(p)}
-                  className="min-h-[40px] px-3 rounded-xl bg-orange-50 dark:bg-orange-500/15 text-primary dark:text-[#FB923C] text-xs font-bold flex items-center gap-1 shrink-0"
+                  onClick={handleOnEdit2}
+                  className="min-h-[40px] px-3 rounded-xl bg-orange-50 dark:bg-orange-500/15 text-primary dark:text-[#FB923C] text-sm font-bold flex items-center gap-1 shrink-0"
                 >
                   <Tags size={14} />
                   <span>{isAr ? 'تعديل الأسعار' : 'Edit Prices'}</span>
                 </button>
               </div>
-              <div className="grid grid-cols-3 gap-2 text-xs">
-                <div className="p-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115]">
-                  <p className="text-[11px] text-muted-foreground">{isAr ? 'التكلفة' : 'Cost'}</p>
+              <div className="grid grid-cols-3 gap-2 text-sm">
+                <div className="p-2 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115]">
+                  <p className="text-sm font-medium text-foreground">{isAr ? 'التكلفة' : 'Cost'}</p>
                   <p className="font-bold m3-num mt-0.5">{formatEgp(p.costPrice, locale)}</p>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115]">
-                  <p className="text-[11px] text-muted-foreground">{isAr ? 'قطاعي' : 'Retail'}</p>
+                <div className="p-2 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115]">
+                  <p className="text-sm font-medium text-foreground">{isAr ? 'قطاعي' : 'Retail'}</p>
                   <p className="font-bold m3-num mt-0.5">
                     {formatEgp(p.retailPrice || p.baseSellingPrice, locale)}
                   </p>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115]">
-                  <p className="text-[11px] text-muted-foreground">{isAr ? 'جملة' : 'Wholesale'}</p>
+                <div className="p-2 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115]">
+                  <p className="text-sm font-medium text-foreground">{isAr ? 'جملة' : 'Wholesale'}</p>
                   <p className="font-bold m3-num mt-0.5">{formatEgp(p.wholesalePrice, locale)}</p>
                 </div>
               </div>
@@ -649,17 +685,18 @@ function InventoryStocktakeTab({
     [filteredStocktake, visibleCount],
   );
 
+  function handleOnReasonChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onReasonChange(e.target.value);
+  }
   return (
     <div className="space-y-3 pb-20">
       <div className="flex items-center gap-2">
         <input
           type="text"
           value={stocktakeReason}
-          onChange={(e) => onReasonChange(e.target.value)}
-          placeholder={
-            isAr ? 'ملاحظة الجرد (مثال: جرد أسبوعي مخزن رئيسي)' : 'Stocktake note (e.g. Weekly count)'
-          }
-          className="flex-1 h-11 px-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-sm"
+          onChange={handleOnReasonChange}
+          placeholder={isAr ? 'ملاحظة الجرد (مثال: جرد أسبوعي مخزن رئيسي)' : 'Stocktake note (e.g. Weekly count)'}
+          className="min-w-0 flex-1 h-11 px-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-sm"
         />
         {pendingCount > 0 && (
           <button
@@ -674,6 +711,14 @@ function InventoryStocktakeTab({
         )}
       </div>
 
+      {pendingCount === 0 && (
+        <p className="text-sm font-medium text-muted-foreground">
+          {isAr
+            ? 'عدّل الكمية الفعلية لمراجعة الفروق قبل اعتماد الجرد.'
+            : 'Change a count to review and reconcile the difference.'}
+        </p>
+      )}
+
       {loadingStocktake ? (
         <div className="py-10 flex justify-center">
           <Loader2 size={24} className="animate-spin text-primary" />
@@ -683,6 +728,15 @@ function InventoryStocktakeTab({
           {visible.items.map((item) => {
             const actual = countedMap[item.id] ?? item.stock;
             const diff = actual - item.stock;
+            function handleOnCountChange() {
+              return onCountChange(item.id, Math.max(0, actual - 1));
+            }
+            function handleOnCountChange2(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+              return onCountChange(item.id, Math.max(0, Number(e.target.value) || 0));
+            }
+            function handleOnCountChange3() {
+              return onCountChange(item.id, actual + 1);
+            }
             return (
               <div
                 key={item.id}
@@ -699,9 +753,7 @@ function InventoryStocktakeTab({
                       <span
                         className={clsx(
                           'font-bold',
-                          diff > 0
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : 'text-red-700 dark:text-red-400',
+                          diff > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400',
                         )}
                       >
                         {' · '}
@@ -714,9 +766,9 @@ function InventoryStocktakeTab({
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    onClick={() => onCountChange(item.id, Math.max(0, actual - 1))}
+                    onClick={handleOnCountChange}
                     aria-label={`Decrease count for ${item.name}`}
-                    className="w-10 h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center"
+                    className="size-11 rounded-xl bg-secondary text-foreground flex items-center justify-center"
                   >
                     <Minus size={15} />
                   </button>
@@ -725,14 +777,14 @@ function InventoryStocktakeTab({
                     min={0}
                     aria-label={`Actual count for ${item.name}`}
                     value={actual}
-                    onChange={(e) => onCountChange(item.id, Math.max(0, Number(e.target.value) || 0))}
+                    onChange={handleOnCountChange2}
                     className="w-16 h-10 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-center text-sm font-bold m3-num"
                   />
                   <button
                     type="button"
-                    onClick={() => onCountChange(item.id, actual + 1)}
+                    onClick={handleOnCountChange3}
                     aria-label={`Increase count for ${item.name}`}
-                    className="w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center"
+                    className="size-11 rounded-xl bg-secondary text-foreground flex items-center justify-center"
                   >
                     <Plus size={15} />
                   </button>
@@ -807,6 +859,18 @@ function MovementsLedgerView({
   onTypeChange: (t: string) => void;
   onPageChange: (p: number) => void;
 }) {
+  function handleOnStartDateChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onStartDateChange(e.target.value);
+  }
+  function handleOnEndDateChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onEndDateChange(e.target.value);
+  }
+  function handleOnPageChange() {
+    return onPageChange(Math.max(1, movementsPage - 1));
+  }
+  function handleOnPageChange2() {
+    return onPageChange(Math.min(movementsTotalPages, movementsPage + 1));
+  }
   return (
     <>
       {showMovDates && (
@@ -815,14 +879,14 @@ function MovementsLedgerView({
             <input
               type="date"
               value={movStartDate}
-              onChange={(e) => onStartDateChange(e.target.value)}
+              onChange={handleOnStartDateChange}
               aria-label={isAr ? 'من تاريخ' : 'From date'}
               className="h-10 px-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-xs"
             />
             <input
               type="date"
               value={movEndDate}
-              onChange={(e) => onEndDateChange(e.target.value)}
+              onChange={handleOnEndDateChange}
               aria-label={isAr ? 'إلى تاريخ' : 'To date'}
               className="h-10 px-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-xs"
             />
@@ -840,22 +904,29 @@ function MovementsLedgerView({
         </div>
       )}
 
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-        {['ALL', 'SALE', 'IN', 'OUT', 'REFUND_RESTOCK', 'REFUND_DEFECTIVE'].map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => onTypeChange(t)}
-            className={clsx(
-              'min-h-[38px] px-3 rounded-xl text-[11px] font-bold whitespace-nowrap shrink-0',
-              movementTypeFilter === t
-                ? 'bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900'
-                : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300',
-            )}
-          >
-            {t}
-          </button>
-        ))}
+      <div className="grid grid-cols-4 gap-2" role="group" aria-label={isAr ? 'نوع الحركة' : 'Movement type'}>
+        {['ALL', 'SALE', 'IN', 'OUT', 'REFUND_RESTOCK', 'REFUND_DEFECTIVE'].map((t) => {
+          function handleOnTypeChange() {
+            return onTypeChange(t);
+          }
+          return (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={movementTypeFilter === t}
+              onClick={handleOnTypeChange}
+              className={clsx(
+                'min-h-[44px] rounded-xl px-2 py-1.5 text-sm font-semibold',
+                t.startsWith('REFUND_') && 'col-span-2',
+                movementTypeFilter === t
+                  ? 'bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900'
+                  : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300',
+              )}
+            >
+              {movementLabels[t]?.[isAr ? 0 : 1] ?? t}
+            </button>
+          );
+        })}
       </div>
 
       {loadingMovements ? (
@@ -865,6 +936,13 @@ function MovementsLedgerView({
       ) : (
         <>
           <div className="space-y-2.5">
+            {movements.length === 0 && (
+              <p role="status" className="py-6 text-center text-sm">
+                {isAr
+                  ? 'لا توجد حركات مطابقة. جرّب تغيير النوع أو التاريخ.'
+                  : 'No matching movements. Try another type or date range.'}
+              </p>
+            )}
             {movements.map((m) => (
               <div
                 key={m.id}
@@ -899,7 +977,7 @@ function MovementsLedgerView({
               <button
                 type="button"
                 disabled={movementsPage <= 1}
-                onClick={() => onPageChange(Math.max(1, movementsPage - 1))}
+                onClick={handleOnPageChange}
                 className="min-h-[44px] px-4 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold disabled:opacity-40"
               >
                 {isAr ? 'السابق' : 'Previous'}
@@ -910,7 +988,7 @@ function MovementsLedgerView({
               <button
                 type="button"
                 disabled={movementsPage >= movementsTotalPages}
-                onClick={() => onPageChange(Math.min(movementsTotalPages, movementsPage + 1))}
+                onClick={handleOnPageChange2}
                 className="min-h-[44px] px-4 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold disabled:opacity-40"
               >
                 {isAr ? 'التالي' : 'Next'}
@@ -960,12 +1038,8 @@ function MovementsIncomingView({
             </p>
           </div>
           <div className="text-end shrink-0">
-            <p className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 m3-num">
-              +{row.quantity}
-            </p>
-            <p className="text-[11px] text-muted-foreground m3-num">
-              {formatEgp(row.costPrice, locale)}
-            </p>
+            <p className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 m3-num">+{row.quantity}</p>
+            <p className="text-[11px] text-muted-foreground m3-num">{formatEgp(row.costPrice, locale)}</p>
           </div>
         </div>
       ))}
@@ -997,6 +1071,9 @@ function ProductNumberField({
   bold?: boolean;
   onChange: (val: string) => void;
 }) {
+  function handleOnChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onChange(e.target.value);
+  }
   return (
     <div className="space-y-1">
       <label htmlFor={id} className="text-xs font-bold text-muted-foreground">
@@ -1004,10 +1081,11 @@ function ProductNumberField({
       </label>
       <input
         id={id}
+        required={id === 'm-prod-threshold'}
         type="number"
         min={0}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={handleOnChange}
         className={clsx(
           'w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm m3-num',
           bold && 'font-bold',
@@ -1028,17 +1106,30 @@ function ProductMetaInputs({
   isAr: boolean;
   onChangeField: (key: string, val: string) => void;
 }) {
+  function handleNameChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onChangeField('name', e.target.value);
+  }
+  function handleSkuChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onChangeField('sku', e.target.value);
+  }
+  function handleUnitChange(e: React.ChangeEvent<HTMLSelectElement, HTMLSelectElement>) {
+    return onChangeField('unit', e.target.value);
+  }
+  function handleCategoryIdChange(e: React.ChangeEvent<HTMLSelectElement, HTMLSelectElement>) {
+    return onChangeField('categoryId', e.target.value);
+  }
   return (
     <>
       <div className="space-y-1">
         <label htmlFor="m-prod-name" className="text-xs font-bold text-muted-foreground">
-          {isAr ? 'اسم الصنف' : 'Product Name'}
+          {isAr ? 'اسم الصنف' : 'Product Name'} <span aria-hidden="true">*</span>
         </label>
         <input
           id="m-prod-name"
+          required
           type="text"
           value={fields.name}
-          onChange={(e) => onChangeField('name', e.target.value)}
+          onChange={handleNameChange}
           className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
         />
       </div>
@@ -1046,14 +1137,15 @@ function ProductMetaInputs({
       <div className="grid grid-cols-2 gap-2.5">
         <div className="space-y-1">
           <label htmlFor="m-prod-sku" className="text-xs font-bold text-muted-foreground">
-            SKU
+            SKU <span aria-hidden="true">*</span>
           </label>
           <input
             id="m-prod-sku"
+            required
             type="text"
             dir="ltr"
             value={fields.sku}
-            onChange={(e) => onChangeField('sku', e.target.value)}
+            onChange={handleSkuChange}
             className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm m3-mono"
           />
         </div>
@@ -1064,7 +1156,7 @@ function ProductMetaInputs({
           <select
             id="m-prod-unit"
             value={fields.unit}
-            onChange={(e) => onChangeField('unit', e.target.value)}
+            onChange={handleUnitChange}
             className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
           >
             <option value="piece">{isAr ? 'قطعة' : 'Piece'}</option>
@@ -1077,12 +1169,13 @@ function ProductMetaInputs({
 
       <div className="space-y-1">
         <label htmlFor="m-prod-cat" className="text-xs font-bold text-muted-foreground">
-          {isAr ? 'الفئة' : 'Category'}
+          {isAr ? 'الفئة' : 'Category'} <span aria-hidden="true">*</span>
         </label>
         <select
           id="m-prod-cat"
+          required
           value={fields.categoryId}
-          onChange={(e) => onChangeField('categoryId', e.target.value)}
+          onChange={handleCategoryIdChange}
           className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
         >
           {categories.map((c) => (
@@ -1132,13 +1225,48 @@ function ProductFormSheet({
 }) {
   const addTitle = isAr ? 'إضافة صنف جديد' : 'Add New Product';
   const editTitle = isAr ? 'تعديل الصنف والأسعار' : 'Edit Product & Pricing';
-  const title = editingProduct ? editTitle : addTitle;
+  const saveLabel = editingProduct
+    ? localizedText(isAr, 'حفظ التغييرات', 'Save changes')
+    : localizedText(isAr, 'حفظ الصنف', 'Save Product');
+  const { title, maxHeightClass, spacing, grid } = editingProduct
+    ? { title: editTitle, maxHeightClass: 'max-h-[98dvh]', spacing: 'space-y-2', grid: 'grid grid-cols-2 gap-x-2.5 gap-y-1.5' }
+    : {
+        title: addTitle,
+        maxHeightClass: 'max-h-[98dvh]',
+        spacing: 'space-y-2',
+        grid: 'grid grid-cols-2 gap-x-2.5 gap-y-1.5',
+      };
 
+  function handleCostChange(v: string) {
+    return onChangeField('cost', v);
+  }
+  function handleSellChange(v: string) {
+    return onChangeField('sell', v);
+  }
+  function handleRetailChange(v: string) {
+    return onChangeField('retail', v);
+  }
+  function handleLowestRetailChange(v: string) {
+    return onChangeField('lowestRetail', v);
+  }
+  function handleWholesaleChange(v: string) {
+    return onChangeField('wholesale', v);
+  }
+  function handleLowestWholesaleChange(v: string) {
+    return onChangeField('lowestWholesale', v);
+  }
+  function handleLowStockThresholdChange(v: string) {
+    return onChangeField('lowStockThreshold', v);
+  }
+  function handleInitialQtyChange(v: string) {
+    return onChangeField('initialQty', v);
+  }
   return (
     <BottomSheet
       open={open}
       onClose={onClose}
       title={title}
+      maxHeightClass={maxHeightClass}
       footer={
         <button
           type="button"
@@ -1151,64 +1279,62 @@ function ProductFormSheet({
           ) : (
             <>
               <CheckCircle2 size={18} />
-              <span>{isAr ? 'حفظ الصنف' : 'Save Product'}</span>
+              <span>{saveLabel}</span>
             </>
           )}
         </button>
       }
     >
-      <div className="space-y-3.5">
-        <ProductMetaInputs
-          fields={fields}
-          categories={categories}
-          isAr={isAr}
-          onChangeField={onChangeField}
-        />
-        <div className="grid grid-cols-2 gap-2.5">
+      <div className={spacing}>
+        <p className="text-sm font-medium text-muted-foreground">
+          {isAr ? '* حقل مطلوب · الأسعار بالجنيه المصري' : '* Required · Prices in EGP'}
+        </p>
+        <ProductMetaInputs fields={fields} categories={categories} isAr={isAr} onChangeField={onChangeField} />
+        <div className={grid}>
           <ProductNumberField
             id="m-prod-cost"
             label={isAr ? 'سعر التكلفة' : 'Cost Price'}
             value={fields.cost}
             bold
-            onChange={(v) => onChangeField('cost', v)}
+            onChange={handleCostChange}
           />
           <ProductNumberField
             id="m-prod-sell"
-            label={isAr ? 'سعر البيع الأساسي' : 'Base Selling'}
+            label={isAr ? 'سعر البيع الافتراضي' : 'Default sale price'}
             value={fields.sell}
             bold
-            onChange={(v) => onChangeField('sell', v)}
+            onChange={handleSellChange}
           />
           <ProductNumberField
             id="m-prod-retail"
             label={isAr ? 'سعر القطاعي' : 'Retail Price'}
             value={fields.retail}
-            onChange={(v) => onChangeField('retail', v)}
+            onChange={handleRetailChange}
           />
           <ProductNumberField
             id="m-prod-lretail"
-            label={isAr ? 'أقل قطاعي' : 'Lowest Retail'}
+            label={isAr ? 'الحد الأدنى للتجزئة' : 'Retail minimum'}
             value={fields.lowestRetail}
-            onChange={(v) => onChangeField('lowestRetail', v)}
+            onChange={handleLowestRetailChange}
           />
           <ProductNumberField
             id="m-prod-wholesale"
-            label={isAr ? 'سعر الجملة' : 'Wholesale'}
+            label={localizedText(isAr, 'سعر الجملة', 'Wholesale price')}
             value={fields.wholesale}
-            onChange={(v) => onChangeField('wholesale', v)}
+            onChange={handleWholesaleChange}
           />
           <ProductNumberField
             id="m-prod-lwholesale"
-            label={isAr ? 'أقل جملة' : 'Lowest Wholesale'}
+            label={isAr ? 'الحد الأدنى للجملة' : 'Wholesale minimum'}
             value={fields.lowestWholesale}
-            onChange={(v) => onChangeField('lowestWholesale', v)}
+            onChange={handleLowestWholesaleChange}
           />
         </div>
         <ProductNumberField
           id="m-prod-threshold"
-          label={isAr ? 'حد تنبيه نقص المخزون (عند هذا العدد أو أقل)' : 'Low stock threshold (at or below)'}
+          label={isAr ? 'حد تنبيه نقص المخزون (عند هذا العدد أو أقل) *' : 'Low stock threshold (at or below) *'}
           value={fields.lowStockThreshold}
-          onChange={(v) => onChangeField('lowStockThreshold', v)}
+          onChange={handleLowStockThresholdChange}
         />
         {!editingProduct && (
           <ProductNumberField
@@ -1216,7 +1342,7 @@ function ProductFormSheet({
             label={isAr ? 'رصيد أول المدة' : 'Opening Stock'}
             value={fields.initialQty}
             bold
-            onChange={(v) => onChangeField('initialQty', v)}
+            onChange={handleInitialQtyChange}
           />
         )}
       </div>
@@ -1253,6 +1379,19 @@ function IncomingStockSheet({
   onNotesChange: (v: string) => void;
   onSave: () => void;
 }) {
+  function resolveIsAr() {
+    if (isAr) return 'تأكيد الإضافة للمخزون';
+    return 'Add to Inventory';
+  }
+  function handleOnProductChange(e: React.ChangeEvent<HTMLSelectElement, HTMLSelectElement>) {
+    return onProductChange(e.target.value);
+  }
+  function handleOnQuantityChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onQuantityChange(e.target.value);
+  }
+  function handleOnNotesChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onNotesChange(e.target.value);
+  }
   return (
     <BottomSheet
       open={open}
@@ -1265,13 +1404,7 @@ function IncomingStockSheet({
           onClick={onSave}
           className="w-full h-12 rounded-2xl bg-brand hover:bg-brand-hover text-white font-bold text-sm flex items-center justify-center gap-2"
         >
-          {savingIncoming ? (
-            <Loader2 size={18} className="animate-spin" />
-          ) : isAr ? (
-            'تأكيد الإضافة للمخزون'
-          ) : (
-            'Add to Inventory'
-          )}
+          {savingIncoming ? <Loader2 size={18} className="animate-spin" /> : resolveIsAr()}
         </button>
       }
     >
@@ -1284,7 +1417,7 @@ function IncomingStockSheet({
           <select
             id="inc-prod"
             value={incProductId}
-            onChange={(e) => onProductChange(e.target.value)}
+            onChange={handleOnProductChange}
             className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
           >
             <option value="">{isAr ? 'اختر الصنف' : 'Select a product'}</option>
@@ -1310,7 +1443,7 @@ function IncomingStockSheet({
             type="number"
             min={1}
             value={incQuantity}
-            onChange={(e) => onQuantityChange(e.target.value)}
+            onChange={handleOnQuantityChange}
             className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm font-bold m3-num"
           />
         </div>
@@ -1322,7 +1455,7 @@ function IncomingStockSheet({
             id="inc-notes"
             type="text"
             value={incNotes}
-            onChange={(e) => onNotesChange(e.target.value)}
+            onChange={handleOnNotesChange}
             maxLength={500}
             placeholder={isAr ? 'سبب الإضافة أو رقم المرجع' : 'Reason or reference'}
             className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
@@ -1414,6 +1547,15 @@ function filterInventoryProducts(
   return sortProductsList(list, sortMode);
 }
 
+const movementLabels: Record<string, [string, string]> = {
+  ALL: ['الكل', 'All'],
+  SALE: ['بيع', 'Sales'],
+  IN: ['وارد', 'In'],
+  OUT: ['صادر', 'Out'],
+  REFUND_RESTOCK: ['مرتجع للمخزون', 'Restocked returns'],
+  REFUND_DEFECTIVE: ['مرتجع تالف', 'Damaged returns'],
+};
+
 function InventoryMovementsTab({
   movementsSub,
   showMovDates,
@@ -1468,71 +1610,66 @@ function InventoryMovementsTab({
   const dateActive = showMovDates || Boolean(movStartDate) || Boolean(movEndDate);
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => onSelectSub('ledger')}
-            className={clsx(
-              'min-h-[42px] px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5',
-              movementsSub === 'ledger'
-                ? 'bg-brand text-white'
-                : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800',
-            )}
-          >
-            <ArrowLeftRight size={14} />
-            <span>{isAr ? 'الطالع والداخل' : 'Ledger'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectSub('incoming')}
-            className={clsx(
-              'min-h-[42px] px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5',
-              movementsSub === 'incoming'
-                ? 'bg-brand text-white'
-                : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800',
-            )}
-          >
-            <Download size={14} />
-            <span>{isAr ? 'الوارد' : 'Incoming'}</span>
-          </button>
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {movementsSub === 'ledger' && (
+      <div
+        className="flex border-b border-border"
+        role="group"
+        aria-label={isAr ? 'عرض الحركات' : 'Movement view'}
+      >
+        {(['ledger', 'incoming'] as const).map((view) => {
+          const Icon = view === 'ledger' ? ArrowLeftRight : Download;
+          function handleOnSelectSub() {
+            return onSelectSub(view);
+          }
+          return (
             <button
+              key={view}
               type="button"
-              onClick={onToggleDates}
-              aria-label={isAr ? 'تصفية بالتاريخ' : 'Filter by date'}
-              className={clsx(
-                'min-h-[42px] min-w-[42px] rounded-xl border flex items-center justify-center',
-                dateActive
-                  ? 'bg-brand border-[#EA580C] text-white'
-                  : 'bg-white dark:bg-[#181B21] border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300',
-              )}
+              onClick={handleOnSelectSub}
+              aria-pressed={movementsSub === view}
+              className="flex min-h-[46px] flex-1 items-center justify-center gap-2 border-b-2 border-transparent text-base font-semibold text-muted-foreground aria-pressed:border-primary aria-pressed:text-foreground"
             >
-              <Calendar size={16} />
+              <Icon size={17} aria-hidden />
+              {view === 'ledger'
+                ? localizedText(isAr, 'سجل الحركات', 'Ledger')
+                : localizedText(isAr, 'الوارد', 'Incoming')}
             </button>
-          )}
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {movementsSub === 'ledger' && (
           <button
             type="button"
-            onClick={onRefresh}
-            disabled={refreshing}
-            aria-label={isAr ? 'تحديث' : 'Refresh'}
-            className="min-h-[42px] min-w-[42px] rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center"
+            onClick={onToggleDates}
+            aria-expanded={showMovDates}
+            aria-label={isAr ? 'تصفية بالتاريخ' : 'Filter by date'}
+            className={clsx(
+              'flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-2 text-sm font-semibold',
+              dateActive ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-card',
+            )}
           >
-            <RotateCw size={16} className={refreshing ? 'animate-spin' : ''} />
+            <Calendar size={16} aria-hidden />
+            {isAr ? 'التاريخ' : 'Dates'}
           </button>
-          <button
-            type="button"
-            aria-label={isAr ? 'وارد مباشر' : 'Direct stock in'}
-            onClick={onOpenIncoming}
-            className="min-h-[42px] px-3 rounded-xl bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 text-xs font-bold flex items-center gap-1"
-          >
-            <Plus size={15} />
-            <span>{isAr ? 'وارد' : 'Add'}</span>
-          </button>
-        </div>
+        )}
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={refreshing}
+          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-2 text-sm font-semibold"
+        >
+          <RotateCw size={16} aria-hidden className={refreshing ? 'animate-spin' : ''} />
+          {isAr ? 'تحديث' : 'Refresh'}
+        </button>
+        <button
+          type="button"
+          aria-label={isAr ? 'وارد مباشر' : 'Direct stock in'}
+          onClick={onOpenIncoming}
+          className="ms-auto flex min-h-[44px] items-center justify-center gap-1 rounded-xl bg-brand px-3 text-sm font-bold text-white"
+        >
+          <Plus size={17} aria-hidden />
+          {isAr ? 'إضافة وارد' : 'Add stock'}
+        </button>
       </div>
 
       {movementsSub === 'incoming' && <ReceiptGuide isAr={isAr} />}
@@ -1626,11 +1763,11 @@ function ConfirmStocktakeSheet({
     >
       <div className="divide-y divide-neutral-100 dark:divide-neutral-800 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
         {pendingAdjustments.map((adj) => (
-          <div key={adj.productId} className="p-3 flex items-center justify-between text-xs gap-2">
+          <div key={adj.productId} className="p-3 flex flex-wrap items-center justify-between text-sm gap-2">
             <div className="min-w-0">
               <p className="font-bold truncate">{adj.name}</p>
               <p className="text-muted-foreground m3-num">
-                {adj.currentStock} → {adj.actualStock}
+                {isAr ? 'المسجل' : 'On hand'}: {adj.currentStock} · {isAr ? 'الفعلي' : 'Counted'}: {adj.actualStock}
               </p>
             </div>
             <span
@@ -1639,7 +1776,7 @@ function ConfirmStocktakeSheet({
                 adj.diff > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400',
               )}
             >
-              {adj.diff > 0 ? `+${adj.diff}` : adj.diff}
+              {isAr ? 'الفرق' : 'Change'} {' '}{adj.diff > 0 ? `+${adj.diff}` : adj.diff}
             </span>
           </div>
         ))}
@@ -1712,18 +1849,17 @@ function ManageCategoriesSheet({
   onCreate: () => void;
   onDelete: (id: string) => void;
 }) {
+  function handleOnNameChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onNameChange(e.target.value);
+  }
   return (
-    <BottomSheet
-      open={open}
-      onClose={onClose}
-      title={isAr ? 'إدارة الفئات' : 'Manage Categories'}
-    >
+    <BottomSheet open={open} onClose={onClose} title={isAr ? 'إدارة الفئات' : 'Manage Categories'}>
       <div className="space-y-4">
         <div className="flex gap-2">
           <input
             type="text"
             value={newCategoryName}
-            onChange={(e) => onNameChange(e.target.value)}
+            onChange={handleOnNameChange}
             placeholder={isAr ? 'اسم الفئة الجديدة...' : 'New category name...'}
             className="flex-1 h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
           />
@@ -1737,24 +1873,29 @@ function ManageCategoriesSheet({
           </button>
         </div>
         <div className="divide-y divide-neutral-100 dark:divide-neutral-800 border border-neutral-200 dark:border-neutral-800 rounded-2xl">
-          {categories.map((cat) => (
-            <div key={cat.id} className="px-4 py-3 flex items-center justify-between">
-              <div>
-                <p className="text-sm font-bold">{cat.name}</p>
-                <p className="text-[11px] text-muted-foreground">
-                  {cat._count?.products ?? 0} {isAr ? 'صنف' : 'products'}
-                </p>
+          {categories.map((cat) => {
+            function handleOnDelete2() {
+              return onDelete(cat.id);
+            }
+            return (
+              <div key={cat.id} className="px-4 py-3 flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-bold">{cat.name}</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {cat._count?.products ?? 0} {isAr ? 'صنف' : 'products'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleOnDelete2}
+                  aria-label={`Delete ${cat.name}`}
+                  className="min-w-11 min-h-11 px-3 gap-1 rounded-xl border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center"
+                >
+                  <Trash2 size={18} /> {isAr ? 'حذف' : 'Delete'}
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => onDelete(cat.id)}
-                aria-label={`Delete ${cat.name}`}
-                className="w-10 h-10 rounded-xl text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center"
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </BottomSheet>
@@ -1828,7 +1969,7 @@ export default function MobileInventoryHubPage() {
   const [bulkPriceOpen, setBulkPriceOpen] = useState(false);
   const [countedMap, setCountedMap] = useState<Record<string, number>>({});
   const [stocktakeReason, setStocktakeReason] = useState('');
-  useUnsavedChanges(Object.keys(countedMap).length>0 || !!stocktakeReason,locale);
+  useUnsavedChanges(Object.keys(countedMap).length > 0 || !!stocktakeReason, locale);
   const [confirmStocktakeOpen, setConfirmStocktakeOpen] = useState(false);
   const [savingStocktake, setSavingStocktake] = useState(false);
 
@@ -1876,7 +2017,8 @@ export default function MobileInventoryHubPage() {
     [movementsPage, movementTypeFilter, movStartDate, movEndDate, movementsSub],
   );
 
-  const loadProductsActive = activeTab === 'products' || activeTab === 'pricing' || (activeTab === 'movements' && products.length === 0);
+  const loadProductsActive =
+    activeTab === 'products' || activeTab === 'pricing' || (activeTab === 'movements' && products.length === 0);
   useEffect(() => {
     if (!loadProductsActive) return;
     let cancelled = false;
@@ -1957,9 +2099,7 @@ export default function MobileInventoryHubPage() {
   const filteredStocktake = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
     if (!q) return stocktakeItems;
-    return stocktakeItems.filter(
-      (i) => i.name.toLowerCase().includes(q) || i.sku.toLowerCase().includes(q),
-    );
+    return stocktakeItems.filter((i) => i.name.toLowerCase().includes(q) || i.sku.toLowerCase().includes(q));
   }, [stocktakeItems, deferredSearch]);
 
   const handleSearchChange = useCallback((val: string) => {
@@ -1967,17 +2107,17 @@ export default function MobileInventoryHubPage() {
     setVisibleCount(40);
   }, []);
 
-  const openNewProductSheet = () => {
+  function openNewProductSheet() {
     setEditingProduct(null);
     setProdFields({ ...INITIAL_PRODUCT_FIELDS, categoryId: categories[0]?.id ?? '' });
     setProductSheetOpen(true);
-  };
+  }
 
-  const openEditProductSheet = (p: UnifiedProduct) => {
+  function openEditProductSheet(p: UnifiedProduct) {
     setEditingProduct(p);
     setProdFields(mapProductToFormFields(p));
     setProductSheetOpen(true);
-  };
+  }
 
   const handleSaveProduct = async () => {
     const valid = Boolean(prodFields.name.trim() && prodFields.sku.trim() && prodFields.categoryId);
@@ -1986,7 +2126,10 @@ export default function MobileInventoryHubPage() {
       return;
     }
     if (!prodFields.lowStockThreshold.trim() || !validThreshold(Number(prodFields.lowStockThreshold))) {
-      showToast(isAr ? 'أدخل عددًا صحيحًا غير سالب لحد التنبيه.' : 'Enter a non-negative whole number for the threshold.', 'error');
+      showToast(
+        isAr ? 'أدخل عددًا صحيحًا غير سالب لحد التنبيه.' : 'Enter a non-negative whole number for the threshold.',
+        'error',
+      );
       return;
     }
     setSavingProduct(true);
@@ -2015,7 +2158,12 @@ export default function MobileInventoryHubPage() {
     const res = await deleteProduct(confirmDeleteProduct.id);
     setConfirmDeleteProduct(null);
     if (!res.success) {
-      showToast(res.error === 'product_has_stock' ? (isAr ? 'صفّر رصيد الصنف قبل أرشفته.' : 'The product must have zero stock before archiving.') : (isAr ? 'تعذر أرشفة الصنف.' : 'Could not archive this product.'), 'error');
+      showToast(
+        res.error === 'product_has_stock'
+          ? localizedText(isAr, 'صفّر رصيد الصنف قبل أرشفته.', 'The product must have zero stock before archiving.')
+          : localizedText(isAr, 'تعذر أرشفة الصنف.', 'Could not archive this product.'),
+        'error',
+      );
       return;
     }
     invalidateAllInventory();
@@ -2052,7 +2200,7 @@ export default function MobileInventoryHubPage() {
     await reloadProducts(true);
   };
 
-  const handleApplyBulkPricing = (count: number, percent: number) => {
+  function handleApplyBulkPricing(count: number, percent: number) {
     invalidateAllInventory();
     setBulkPriceOpen(false);
     showToast(
@@ -2060,7 +2208,7 @@ export default function MobileInventoryHubPage() {
       'success',
     );
     void reloadProducts(true);
-  };
+  }
 
   const stocktakeRequest = useRef<{ key: string; id: string } | null>(null);
   const defaultReason = isAr ? 'جرد موبايل' : 'Mobile stocktake';
@@ -2086,9 +2234,16 @@ export default function MobileInventoryHubPage() {
     setSavingStocktake(true);
     try {
       const warehouseId = stocktakeItems[0]?.warehouseId ?? null;
-      const adjustments = pendingStockAdjustments.map(({ productId, actualStock, currentStock, reason, inventoryId, revision }) => ({
-        productId, actualStock, currentStock, reason, inventoryId, revision,
-      }));
+      const adjustments = pendingStockAdjustments.map(
+        ({ productId, actualStock, currentStock, reason, inventoryId, revision }) => ({
+          productId,
+          actualStock,
+          currentStock,
+          reason,
+          inventoryId,
+          revision,
+        }),
+      );
       const key = JSON.stringify({ warehouseId, adjustments });
       if (stocktakeRequest.current?.key !== key) stocktakeRequest.current = { key, id: crypto.randomUUID() };
       const result = await reconcileStock({ requestId: stocktakeRequest.current.id, warehouseId, adjustments });
@@ -2098,7 +2253,10 @@ export default function MobileInventoryHubPage() {
           setCountedMap({});
           invalidateAllInventory();
           await reloadStocktake(true);
-          showToast(isAr ? 'المخزون اتغيّر. راجع الكميات وأعد العد.' : 'Stock changed. Review quantities and count again.', 'error');
+          showToast(
+            isAr ? 'المخزون اتغيّر. راجع الكميات وأعد العد.' : 'Stock changed. Review quantities and count again.',
+            'error',
+          );
           return;
         }
         throw new Error(result.error);
@@ -2109,7 +2267,9 @@ export default function MobileInventoryHubPage() {
       setCountedMap({});
       setStocktakeReason('');
       showToast(
-        isAr ? `تم اعتماد جرد ${pendingStockAdjustments.length} أصناف بنجاح.` : `Reconciled ${pendingStockAdjustments.length} stock adjustments.`,
+        isAr
+          ? `تم اعتماد جرد ${pendingStockAdjustments.length} أصناف بنجاح.`
+          : `Reconciled ${pendingStockAdjustments.length} stock adjustments.`,
         'success',
       );
       await reloadStocktake(true);
@@ -2120,13 +2280,16 @@ export default function MobileInventoryHubPage() {
     }
   };
 
-  const confirmIncomingDiscard = useUnsavedChanges(incomingSheetOpen && Boolean(incProductId || incNotes || incQuantity !== '1'), locale);
-  const openIncomingSheet = () => {
+  const confirmIncomingDiscard = useUnsavedChanges(
+    incomingSheetOpen && Boolean(incProductId || incNotes || incQuantity !== '1'),
+    locale,
+  );
+  function openIncomingSheet() {
     setIncProductId('');
     setIncQuantity('1');
     setIncNotes('');
     setIncomingSheetOpen(true);
-  };
+  }
 
   const handleSaveIncoming = async () => {
     const qty = Number(incQuantity);
@@ -2158,27 +2321,134 @@ export default function MobileInventoryHubPage() {
 
   const tabs = getInventoryTabs(navModel.inventoryTabs);
 
+  function triggerRefreshCurrent() {
+    return void handleRefreshCurrent();
+  }
+  function toggleLowStock() {
+    setLowOnly(!lowOnly);
+    setVisibleCount(40);
+  }
+  function handleSetCategoriesSheetOpen() {
+    return setCategoriesSheetOpen(true);
+  }
+  function handleInventoryProductsTabSelectCategory(id: string) {
+    setSelectedCategory(id);
+    setVisibleCount(40);
+  }
+  function handleInventoryProductsTabSortChange(mode: SortMode) {
+    setSortMode(mode);
+    setVisibleCount(40);
+  }
+  function handleSetExpandedProductId(id: string) {
+    return setExpandedProductId((prev) => (prev === id ? null : id));
+  }
+  function handleSetVisibleCount() {
+    return setVisibleCount((prev) => prev + 40);
+  }
+  function handleSetBulkPriceOpen() {
+    return setBulkPriceOpen(true);
+  }
+  function handleSetCountedMap() {
+    return setCountedMap({});
+  }
+  function handleSetCountedMap2(id: string, val: number) {
+    return setCountedMap((prev) => ({ ...prev, [id]: val }));
+  }
+  function handleSetConfirmStocktakeOpen() {
+    return setConfirmStocktakeOpen(true);
+  }
+  function handleInventoryMovementsTabSelectSub(s: 'ledger' | 'incoming') {
+    setMovementsSub(s);
+    setVisibleCount(40);
+  }
+  function handleSetShowMovDates() {
+    return setShowMovDates((v) => !v);
+  }
+  function handleInventoryMovementsTabStartDateChange(v: string) {
+    setMovStartDate(v);
+    setMovementsPage(1);
+  }
+  function handleInventoryMovementsTabEndDateChange(v: string) {
+    setMovEndDate(v);
+    setMovementsPage(1);
+  }
+  function handleInventoryMovementsTabClearDates() {
+    setMovStartDate('');
+    setMovEndDate('');
+    setMovementsPage(1);
+  }
+  function handleInventoryMovementsTabTypeChange(t: string) {
+    setMovementTypeFilter(t);
+    setMovementsPage(1);
+  }
+  function handleSetProductSheetOpen() {
+    return setProductSheetOpen(false);
+  }
+  function handleSetProdFields(k: string, v: string) {
+    return setProdFields((prev) => ({ ...prev, [k]: v }));
+  }
+  function triggerSaveProduct() {
+    return void handleSaveProduct();
+  }
+  function handleSetBulkPriceOpen2() {
+    return setBulkPriceOpen(false);
+  }
+  function handleSetConfirmStocktakeOpen2() {
+    return setConfirmStocktakeOpen(false);
+  }
+  function triggerReconcileStock() {
+    return void handleReconcileStock();
+  }
+  async function handleArchivedProductsRestore() {
+    invalidateAllInventory();
+    await reloadProducts(true);
+  }
+  function handleSetConfirmDeleteProduct() {
+    return setConfirmDeleteProduct(null);
+  }
+  function triggerDeleteProductConfirmed() {
+    return void handleDeleteProductConfirmed();
+  }
+  function handleSetCategoriesSheetOpen2() {
+    return setCategoriesSheetOpen(false);
+  }
+  function triggerCreateCategory() {
+    return void handleCreateCategory();
+  }
+  function triggerDeleteCategory(id: string) {
+    return void handleDeleteCategory(id);
+  }
+  function handleIncomingStockSheetClose() {
+    if (!savingIncoming && confirmIncomingDiscard()) setIncomingSheetOpen(false);
+  }
+  function triggerSaveIncoming() {
+    return void handleSaveIncoming();
+  }
   return (
-    <div className="space-y-4">
+    <div className="workspace-content space-y-4">
       <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-neutral-200/75 dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 overflow-x-auto no-scrollbar">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => {
-              setActiveTab(tab.id);
-              setVisibleCount(40);
-            }}
-            className={clsx(
-              'flex-1 min-h-[42px] px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-colors',
-              activeTab === tab.id
-                ? 'bg-white dark:bg-brand text-neutral-900 dark:text-white shadow-xs'
-                : 'text-neutral-600 dark:text-neutral-400',
-            )}
-          >
-            {isAr ? tab.labelAr : tab.labelEn}
-          </button>
-        ))}
+        {tabs.map((tab) => {
+          function selectTab() {
+            setActiveTab(tab.id);
+            setVisibleCount(40);
+          }
+          return (
+            <button
+              key={tab.id}
+              aria-pressed={activeTab === tab.id}
+              type="button"
+              onClick={selectTab}
+              className={clsx(
+                'min-h-[44px] grow rounded-xl px-1.5 text-sm font-semibold whitespace-nowrap transition-colors',
+                activeTab === tab.id
+                  ? 'bg-white dark:bg-brand text-neutral-900 dark:text-white shadow-xs'
+                  : 'text-neutral-600 dark:text-neutral-400',
+              )}
+            >
+              {isAr ? tab.labelAr : tab.labelEn}
+            </button>
+          );
+        })}
       </div>
 
       {activeTab !== 'movements' && (
@@ -2187,13 +2457,13 @@ export default function MobileInventoryHubPage() {
             variant="mobile"
             value={search}
             onChange={handleSearchChange}
-            placeholder={isAr ? 'بحث بالاسم أو SKU أو الفئة...' : 'Search by name, SKU, or category...'}
+            placeholder={isAr ? 'الاسم أو الكود أو الفئة' : 'Name, SKU or category'}
             clearLabel={isAr ? 'مسح البحث' : 'Clear search'}
             className="flex-1"
           />
           <button
             type="button"
-            onClick={() => void handleRefreshCurrent()}
+            onClick={triggerRefreshCurrent}
             disabled={refreshing}
             aria-label={isAr ? 'تحديث' : 'Refresh'}
             className="min-h-[48px] min-w-[48px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center text-neutral-600 dark:text-neutral-300 shrink-0"
@@ -2204,9 +2474,12 @@ export default function MobileInventoryHubPage() {
       )}
 
       {activeTab === 'products' && (
-        <button type="button" aria-pressed={lowOnly}
-          onClick={() => { setLowOnly(!lowOnly); setVisibleCount(40); }}
-          className="min-h-11 rounded-xl border border-border bg-card px-4 text-xs font-bold text-amber-800 dark:text-amber-300 aria-pressed:bg-amber-100 aria-pressed:text-amber-900">
+        <button
+          type="button"
+          aria-pressed={lowOnly}
+          onClick={toggleLowStock}
+          className="min-h-11 rounded-xl border border-border bg-card px-4 text-xs font-bold text-amber-800 dark:text-amber-300 aria-pressed:bg-amber-100 aria-pressed:text-amber-900"
+        >
           {isAr ? 'نقص المخزون' : 'Low stock'} ({lowProducts.length}) {lowOnly && ' ×'}
         </button>
       )}
@@ -2223,19 +2496,13 @@ export default function MobileInventoryHubPage() {
           isAr={isAr}
           locale={locale}
           onOpenNewProduct={openNewProductSheet}
-          onOpenCategories={() => setCategoriesSheetOpen(true)}
-          onSelectCategory={(id) => {
-            setSelectedCategory(id);
-            setVisibleCount(40);
-          }}
-          onSortChange={(mode) => {
-            setSortMode(mode);
-            setVisibleCount(40);
-          }}
-          onToggleExpand={(id) => setExpandedProductId((prev) => (prev === id ? null : id))}
+          onOpenCategories={handleSetCategoriesSheetOpen}
+          onSelectCategory={handleInventoryProductsTabSelectCategory}
+          onSortChange={handleInventoryProductsTabSortChange}
+          onToggleExpand={handleSetExpandedProductId}
           onEdit={openEditProductSheet}
           onDelete={setConfirmDeleteProduct}
-          onLoadMore={() => setVisibleCount((prev) => prev + 40)}
+          onLoadMore={handleSetVisibleCount}
         />
       )}
 
@@ -2245,9 +2512,9 @@ export default function MobileInventoryHubPage() {
           visibleCount={visibleCount}
           isAr={isAr}
           locale={locale}
-          onOpenBulk={() => setBulkPriceOpen(true)}
+          onOpenBulk={handleSetBulkPriceOpen}
           onEdit={openEditProductSheet}
-          onLoadMore={() => setVisibleCount((prev) => prev + 40)}
+          onLoadMore={handleSetVisibleCount}
         />
       )}
 
@@ -2261,10 +2528,10 @@ export default function MobileInventoryHubPage() {
           loadingStocktake={loadingStocktake}
           isAr={isAr}
           onReasonChange={setStocktakeReason}
-          onReset={() => setCountedMap({})}
-          onCountChange={(id, val) => setCountedMap((prev) => ({ ...prev, [id]: val }))}
-          onOpenConfirm={() => setConfirmStocktakeOpen(true)}
-          onLoadMore={() => setVisibleCount((prev) => prev + 40)}
+          onReset={handleSetCountedMap}
+          onCountChange={handleSetCountedMap2}
+          onOpenConfirm={handleSetConfirmStocktakeOpen}
+          onLoadMore={handleSetVisibleCount}
         />
       )}
 
@@ -2284,32 +2551,16 @@ export default function MobileInventoryHubPage() {
           refreshing={refreshing}
           isAr={isAr}
           locale={locale}
-          onSelectSub={(s) => {
-            setMovementsSub(s);
-            setVisibleCount(40);
-          }}
-          onToggleDates={() => setShowMovDates((v) => !v)}
-          onRefresh={() => void handleRefreshCurrent()}
+          onSelectSub={handleInventoryMovementsTabSelectSub}
+          onToggleDates={handleSetShowMovDates}
+          onRefresh={triggerRefreshCurrent}
           onOpenIncoming={openIncomingSheet}
-          onStartDateChange={(v) => {
-            setMovStartDate(v);
-            setMovementsPage(1);
-          }}
-          onEndDateChange={(v) => {
-            setMovEndDate(v);
-            setMovementsPage(1);
-          }}
-          onClearDates={() => {
-            setMovStartDate('');
-            setMovEndDate('');
-            setMovementsPage(1);
-          }}
-          onTypeChange={(t) => {
-            setMovementTypeFilter(t);
-            setMovementsPage(1);
-          }}
+          onStartDateChange={handleInventoryMovementsTabStartDateChange}
+          onEndDateChange={handleInventoryMovementsTabEndDateChange}
+          onClearDates={handleInventoryMovementsTabClearDates}
+          onTypeChange={handleInventoryMovementsTabTypeChange}
           onPageChange={setMovementsPage}
-          onLoadMoreIncoming={() => setVisibleCount((prev) => prev + 40)}
+          onLoadMoreIncoming={handleSetVisibleCount}
         />
       )}
 
@@ -2320,14 +2571,17 @@ export default function MobileInventoryHubPage() {
         fields={prodFields}
         saving={savingProduct}
         isAr={isAr}
-        onClose={() => setProductSheetOpen(false)}
-        onChangeField={(k, v) => setProdFields((prev) => ({ ...prev, [k]: v }))}
-        onSave={() => void handleSaveProduct()}
+        onClose={handleSetProductSheetOpen}
+        onChangeField={handleSetProdFields}
+        onSave={triggerSaveProduct}
       />
 
-      <BottomSheet open={bulkPriceOpen} onClose={() => setBulkPriceOpen(false)}
-        title={isAr ? 'تعديل الأسعار جماعياً (%)' : 'Bulk Price Adjustment (%)'}>
-        <BulkPriceForm isAr={isAr} onApplied={handleApplyBulkPricing} onCancel={() => setBulkPriceOpen(false)} />
+      <BottomSheet
+        open={bulkPriceOpen}
+        onClose={handleSetBulkPriceOpen2}
+        title={isAr ? 'تعديل الأسعار جماعياً (%)' : 'Bulk Price Adjustment (%)'}
+      >
+        <BulkPriceForm isAr={isAr} onApplied={handleApplyBulkPricing} onCancel={handleSetBulkPriceOpen2} />
       </BottomSheet>
 
       <ConfirmStocktakeSheet
@@ -2335,19 +2589,16 @@ export default function MobileInventoryHubPage() {
         pendingAdjustments={pendingStockAdjustments}
         savingStocktake={savingStocktake}
         isAr={isAr}
-        onClose={() => setConfirmStocktakeOpen(false)}
-        onConfirm={() => void handleReconcileStock()}
+        onClose={handleSetConfirmStocktakeOpen2}
+        onConfirm={triggerReconcileStock}
       />
 
-      {activeTab === 'products' && <ArchivedProducts onRestore={async () => {
-        invalidateAllInventory();
-        await reloadProducts(true);
-      }} />}
+      {activeTab === 'products' && <ArchivedProducts onRestore={handleArchivedProductsRestore} />}
       <ConfirmDeleteProductSheet
         product={confirmDeleteProduct}
         isAr={isAr}
-        onClose={() => setConfirmDeleteProduct(null)}
-        onConfirm={() => void handleDeleteProductConfirmed()}
+        onClose={handleSetConfirmDeleteProduct}
+        onConfirm={triggerDeleteProductConfirmed}
       />
 
       <ManageCategoriesSheet
@@ -2356,10 +2607,10 @@ export default function MobileInventoryHubPage() {
         newCategoryName={newCategoryName}
         savingCategory={savingCategory}
         isAr={isAr}
-        onClose={() => setCategoriesSheetOpen(false)}
+        onClose={handleSetCategoriesSheetOpen2}
         onNameChange={setNewCategoryName}
-        onCreate={() => void handleCreateCategory()}
-        onDelete={(id) => void handleDeleteCategory(id)}
+        onCreate={triggerCreateCategory}
+        onDelete={triggerDeleteCategory}
       />
 
       <IncomingStockSheet
@@ -2371,24 +2622,32 @@ export default function MobileInventoryHubPage() {
         incNotes={incNotes}
         savingIncoming={savingIncoming}
         isAr={isAr}
-        onClose={() => { if (!savingIncoming && confirmIncomingDiscard()) setIncomingSheetOpen(false); }}
+        onClose={handleIncomingStockSheetClose}
         onProductChange={setIncProductId}
         onQuantityChange={setIncQuantity}
         onNotesChange={setIncNotes}
-        onSave={() => void handleSaveIncoming()}
+        onSave={triggerSaveIncoming}
       />
     </div>
   );
 }
 
 function ReceiptGuide({ isAr }: { isAr: boolean }) {
-    return (
-        <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm leading-relaxed">
-            <p>{isAr ? 'الوارد المباشر يزيد كمية المخزون فقط ولا يغيّر حساب المورد.' : 'Direct stock in increases stock only. Supplier balances stay unchanged.'}</p>
-            <p>{isAr ? 'لو البضاعة من مورد، سجّلها مرة واحدة في التوريدات مع التكلفة والمدفوع.' : 'For a purchase, record the items, cost and payment once under supplier receipts.'}</p>
-            <Link href="/m/suppliers/incoming" className="font-bold text-primary underline underline-offset-4">
-                {isAr ? 'فتح توريدات الموردين' : 'Open supplier receipts'}
-            </Link>
-        </div>
-    );
+  return (
+    <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm leading-relaxed">
+      <p>
+        {isAr
+          ? 'الوارد المباشر يزيد كمية المخزون فقط ولا يغيّر حساب المورد.'
+          : 'Direct stock in increases stock only. Supplier balances stay unchanged.'}
+      </p>
+      <p>
+        {isAr
+          ? 'لو البضاعة من مورد، سجّلها مرة واحدة في التوريدات مع التكلفة والمدفوع.'
+          : 'For a purchase, record the items, cost and payment once under supplier receipts.'}
+      </p>
+      <Link href="/m/suppliers/incoming" className="font-bold text-primary underline underline-offset-4">
+        {isAr ? 'فتح توريدات الموردين' : 'Open supplier receipts'}
+      </Link>
+    </div>
+  );
 }

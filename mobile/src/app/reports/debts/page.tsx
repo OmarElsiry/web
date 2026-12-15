@@ -1,11 +1,13 @@
-"use client";
+'use client';
 
-import { useState, useEffect, useCallback, useMemo, useDeferredValue } from "react";
-import dynamic from "next/dynamic";
-import { Filter, Upload, Printer, Edit2, Search } from "lucide-react";
+import { useState, useEffect, useCallback, useMemo, useDeferredValue } from 'react';
+import { usePathname } from 'next/navigation';
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { ArrowLeft, Filter, Upload, Printer, Edit2, Search } from 'lucide-react';
 
-const BulkImportDropzone = dynamic(() => import("@/components/BulkImportDropzone"), { ssr: false });
-const PrePrintEditModal = dynamic(() => import("@/components/PrePrintEditModal"), { ssr: false });
+const BulkImportDropzone = dynamic(() => import('@/components/BulkImportDropzone'), { ssr: false });
+const PrePrintEditModal = dynamic(() => import('@/components/PrePrintEditModal'), { ssr: false });
 
 interface Customer {
   id: string;
@@ -17,37 +19,42 @@ interface Customer {
 }
 
 export default function DebtsReportPage() {
+  const ar = !usePathname().startsWith('/en/');
+  const label = (arabic: string, english: string) => (ar ? arabic : english);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [governorates, setGovernorates] = useState<string[]>([]);
-  const [selectedGov, setSelectedGov] = useState<string>("");
-  const [searchName, setSearchName] = useState<string>("");
+  const [selectedGov, setSelectedGov] = useState<string>('');
+  const [searchName, setSearchName] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
 
   // Modals state
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
 
-  const fetchDebts = useCallback(async (showLoading = false) => {
-    if (showLoading) setIsLoading(true);
-    try {
-      const url = new URL("/api/reports/debts", window.location.origin);
-      if (selectedGov) url.searchParams.append("governorate", selectedGov);
-      
-      const res = await fetch(url.toString());
-      if (!res.ok) {
+  const fetchDebts = useCallback(
+    async (showLoading = false) => {
+      if (showLoading) setIsLoading(true);
+      try {
+        const url = new URL('/api/reports/debts', window.location.origin);
+        if (selectedGov) url.searchParams.append('governorate', selectedGov);
+
+        const res = await fetch(url.toString());
+        if (!res.ok) {
+          setCustomers([]);
+          return;
+        }
+        const data = await res.json();
+        setCustomers(Array.isArray(data?.customers) ? data.customers : []);
+        if (Array.isArray(data?.governorates)) setGovernorates(data.governorates);
+      } catch (e) {
+        console.error(e);
         setCustomers([]);
-        return;
+      } finally {
+        setIsLoading(false);
       }
-      const data = await res.json();
-      setCustomers(Array.isArray(data?.customers) ? data.customers : []);
-      if (Array.isArray(data?.governorates)) setGovernorates(data.governorates);
-    } catch (e) {
-      console.error(e);
-      setCustomers([]);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [selectedGov]);
+    },
+    [selectedGov],
+  );
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -59,7 +66,7 @@ export default function DebtsReportPage() {
   const filteredCustomers = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
     if (!q) return customers;
-    return customers.filter(c => c.name.toLowerCase().includes(q));
+    return customers.filter((c) => c.name.toLowerCase().includes(q));
   }, [customers, deferredSearch]);
 
   const totalDebtBalance = useMemo(
@@ -67,9 +74,9 @@ export default function DebtsReportPage() {
     [filteredCustomers],
   );
 
-  const handlePrintTable = () => {
+  function handlePrintTable() {
     window.print();
-  };
+  }
 
   const handlePrintSingle = useCallback(() => {
     // In a real app, this might navigate to an invoice print view
@@ -84,149 +91,189 @@ export default function DebtsReportPage() {
     void fetchDebts(true);
   }, [fetchDebts]);
 
-  const handleSearchNameChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => setSearchName(e.target.value), []);
-  const handleGovChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => setSelectedGov(e.target.value), []);
+  const handleSearchNameChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => setSearchName(e.target.value),
+    [],
+  );
+  const handleGovChange = useCallback(
+    (e: React.ChangeEvent<HTMLSelectElement>) => setSelectedGov(e.target.value),
+    [],
+  );
 
-  const handleEditCustomerClick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
-    const id = e.currentTarget.dataset.id;
-    if (id) {
-        const cust = customers.find(c => c.id === id);
+  const handleEditCustomerClick = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      const id = e.currentTarget.dataset.id;
+      if (id) {
+        const cust = customers.find((c) => c.id === id);
         if (cust) setEditingCustomer(cust);
-    }
-  }, [customers]);
+      }
+    },
+    [customers],
+  );
 
   const handleCloseEditModal = useCallback(() => setEditingCustomer(null), []);
   const handlePrintEditModal = useCallback(() => handlePrintSingle(), [handlePrintSingle]);
 
+  function resolveFilteredCustomers() {
+    if (filteredCustomers.length === 0)
+      return (
+        <tr>
+          <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground">
+            {label('لا يوجد عملاء', 'No matching customers')}
+          </td>
+        </tr>
+      );
+    return filteredCustomers.map((customer) => (
+      <tr key={customer.id} className="debt-row cv-row hover:bg-accent/30 transition-colors group">
+        <td className="px-6 py-4">
+          <div className="font-semibold text-foreground">{customer.name}</div>
+          <div className="text-xs text-muted-foreground hidden print:block mt-1">{customer.address}</div>
+        </td>
+        <td className="px-6 py-4 text-muted-foreground">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-secondary text-foreground">
+            {customer.governorate || label('غير محدد', 'Unspecified')}
+          </span>
+        </td>
+        <td className="px-6 py-4 text-muted-foreground text-sm" dir="ltr">
+          {customer.phone || '-'}
+        </td>
+        <td
+          data-label={label('المديونية (ج.م)', 'Balance (EGP)')}
+          className="px-6 py-4 text-end font-bold text-foreground"
+        >
+          {Number(customer.balance).toFixed(2)}
+        </td>
+        <td className="px-6 py-4 text-center print:hidden">
+          <div className="flex items-center justify-center gap-2 opacity-100 transition-opacity">
+            <button
+              data-id={customer.id}
+              onClick={handleEditCustomerClick}
+              className="inline-flex items-center gap-2 min-h-11 px-3 bg-secondary text-sm font-semibold text-primary hover:bg-accent rounded-lg transition-colors"
+              title={label('تعديل قبل الطباعة', 'Edit before printing')}
+            >
+              <Edit2 className="w-4 h-4" aria-hidden /> {label('تعديل للطباعة', 'Edit for print')}
+            </button>
+          </div>
+        </td>
+      </tr>
+    ));
+  }
   return (
-    <div className="min-h-screen bg-gray-50/50 p-6 md:p-10 font-sans">
-      
+    <div className="debt-report min-h-screen bg-background text-foreground p-4 md:p-8">
+      <div className="mx-auto mb-3 max-w-7xl print:hidden">
+        <Link
+          href={`/${ar ? 'ar' : 'en'}/m/more`}
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-bold text-primary hover:bg-secondary"
+        >
+          <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
+          {label('المزيد', 'More')}
+        </Link>
+      </div>
       {/* Header section */}
       <div className="max-w-7xl mx-auto mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 print:hidden">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 tracking-tight">تقرير المديونيات</h1>
-          <p className="text-gray-600 mt-1">عرض مديونيات العملاء حسب المحافظة</p>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">
+            {label('تقرير المديونيات', 'Customer debts')}
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            {label('عرض مديونيات العملاء حسب المحافظة', 'Review outstanding balances by governorate.')}
+          </p>
         </div>
-        
-        <div className="flex gap-3">
-          <button 
+
+        <div className="flex flex-wrap gap-3">
+          <button
             onClick={handleShowBulkImport}
-            className="flex items-center gap-2 bg-white border border-gray-200 text-gray-700 px-4 py-2 rounded-xl hover:bg-gray-50 transition-colors shadow-sm"
+            className="flex items-center gap-2 bg-card border border-border text-foreground px-4 py-2 rounded-xl hover:bg-secondary transition-colors shadow-sm"
           >
             <Upload className="w-4 h-4" />
-            <span>إضافة بالجملة</span>
+            <span>{label('إضافة بالجملة', 'Import CSV')}</span>
           </button>
-          
-          <button 
+
+          <button
             onClick={handlePrintTable}
-            className="flex items-center gap-2 bg-blue-600 text-white px-5 py-2 rounded-xl hover:bg-blue-700 transition-colors shadow-sm"
+            className="flex items-center gap-2 bg-primary text-primary-foreground px-5 py-2 rounded-xl hover:opacity-90 transition-colors shadow-sm"
           >
             <Printer className="w-4 h-4" />
-            <span>طباعة الجدول</span>
+            <span>{label('طباعة الجدول', 'Print report')}</span>
           </button>
         </div>
       </div>
 
       {/* Filters */}
       <div className="max-w-7xl mx-auto mb-8 grid grid-cols-1 md:grid-cols-3 gap-4 print:hidden">
-        <div className="bg-white border border-gray-200 p-1 rounded-2xl shadow-sm flex items-center">
-          <div className="pl-3 text-gray-400"><Search className="w-5 h-5" /></div>
-          <input 
-            type="text" 
-            placeholder="بحث باسم العميل..." 
+        <div className="bg-card border border-border p-1 rounded-2xl shadow-sm flex items-center">
+          <div className="ps-3 text-muted-foreground">
+            <Search className="w-5 h-5" />
+          </div>
+          <input
+            type="text"
+            aria-label={label('بحث باسم العميل', 'Search customers')}
+            placeholder={label('بحث باسم العميل...', 'Search by customer name')}
             value={searchName}
             onChange={handleSearchNameChange}
-            className="w-full bg-transparent border-none focus:ring-0 px-3 py-2 text-gray-700"
+            className="w-full bg-transparent border-none focus:ring-0 px-3 py-2 text-foreground"
           />
         </div>
 
-        <div className="bg-white border border-gray-200 p-1 rounded-2xl shadow-sm flex items-center">
-          <div className="pl-3 text-gray-400"><Filter className="w-5 h-5" /></div>
-          <select 
+        <div className="bg-card border border-border p-1 rounded-2xl shadow-sm flex items-center">
+          <div className="ps-3 text-muted-foreground">
+            <Filter className="w-5 h-5" />
+          </div>
+          <select
+            aria-label={label('المحافظة', 'Governorate')}
             value={selectedGov}
             onChange={handleGovChange}
-            className="w-full bg-transparent border-none focus:ring-0 px-3 py-2 text-gray-700"
+            className="w-full bg-transparent border-none focus:ring-0 px-3 py-2 text-foreground"
           >
-            <option value="">كل المحافظات</option>
-            {governorates.map(gov => (
-              <option key={gov} value={gov}>{gov}</option>
+            <option value="">{label('كل المحافظات', 'All governorates')}</option>
+            {governorates.map((gov) => (
+              <option key={gov} value={gov}>
+                {gov}
+              </option>
             ))}
           </select>
         </div>
       </div>
 
       {/* Data Table */}
-      <div className="max-w-7xl mx-auto bg-white border border-gray-100 rounded-3xl shadow-sm overflow-hidden print:shadow-none print:border-none">
-        
+      <div className="max-w-7xl mx-auto bg-card border border-border rounded-3xl shadow-sm overflow-hidden print:shadow-none print:border-none">
         {/* Print Header (Only visible in print) */}
-        <div className="hidden print:block p-8 text-center border-b border-gray-200">
-          <h1 className="text-2xl font-bold">كشف مديونيات العملاء</h1>
-          <p className="text-gray-600">{selectedGov ? `محافظة: ${selectedGov}` : 'جميع المحافظات'}</p>
+        <div className="hidden print:block p-8 text-center border-b border-border">
+          <h1 className="text-2xl font-bold">{label('كشف مديونيات العملاء', 'Outstanding customer balances')}</h1>
+          <p className="text-muted-foreground">{selectedGov || label('جميع المحافظات', 'All governorates')}</p>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-right">
+          <table className="w-full text-start">
             <thead>
-              <tr className="bg-gray-50/80 text-gray-600 text-sm">
-                <th className="px-6 py-4 font-medium">اسم العميل</th>
-                <th className="px-6 py-4 font-medium">المحافظة</th>
-                <th className="px-6 py-4 font-medium">رقم الهاتف</th>
-                <th className="px-6 py-4 font-medium text-left">إجمالي المديونية</th>
-                <th className="px-6 py-4 font-medium text-center print:hidden">إجراءات</th>
+              <tr className="bg-secondary text-muted-foreground text-sm">
+                <th className="px-6 py-4 text-start font-semibold">{label('اسم العميل', 'Customer')}</th>
+                <th className="px-6 py-4 text-start font-semibold">{label('المحافظة', 'Governorate')}</th>
+                <th className="px-6 py-4 text-start font-semibold">{label('رقم الهاتف', 'Phone')}</th>
+                <th className="px-6 py-4 font-medium text-end">{label('إجمالي المديونية', 'Balance (EGP)')}</th>
+                <th className="px-6 py-4 font-medium text-center print:hidden">{label('إجراءات', 'Actions')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50">
+            <tbody className="divide-y divide-border">
               {isLoading ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-gray-400">
+                  <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground">
                     <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
-                    جاري التحميل...
-                  </td>
-                </tr>
-              ) : filteredCustomers.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-gray-400">
-                    لا يوجد عملاء
+                    {label('جاري التحميل...', 'Loading balances…')}
                   </td>
                 </tr>
               ) : (
-                filteredCustomers.map(customer => (
-                  <tr key={customer.id} className="cv-row hover:bg-blue-50/30 transition-colors group">
-                    <td className="px-6 py-4">
-                      <div className="font-semibold text-gray-800">{customer.name}</div>
-                      <div className="text-xs text-gray-400 hidden print:block mt-1">{customer.address}</div>
-                    </td>
-                    <td className="px-6 py-4 text-gray-600">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-                        {customer.governorate || 'غير محدد'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-gray-600 text-sm" dir="ltr">{customer.phone || '-'}</td>
-                    <td className="px-6 py-4 text-left font-bold text-gray-900">
-                      {Number(customer.balance).toFixed(2)}
-                    </td>
-                    <td className="px-6 py-4 text-center print:hidden">
-                      <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button 
-                          data-id={customer.id}
-                          onClick={handleEditCustomerClick}
-                          className="p-2 text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
-                          title="تعديل قبل الطباعة"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                resolveFilteredCustomers()
               )}
             </tbody>
             {/* Total Footer */}
             {!isLoading && filteredCustomers.length > 0 && (
-              <tfoot className="bg-gray-50">
+              <tfoot className="bg-secondary">
                 <tr>
-                  <td colSpan={3} className="px-6 py-4 font-bold text-gray-700">الإجمالي العام</td>
-                  <td className="px-6 py-4 text-left font-bold text-blue-700 text-lg">
+                  <td colSpan={3} className="px-6 py-4 font-bold text-foreground">
+                    {label('الإجمالي العام', 'Total (EGP)')}
+                  </td>
+                  <td className="px-6 py-4 text-end font-bold text-primary text-lg">
                     {totalDebtBalance.toFixed(2)}
                   </td>
                   <td className="print:hidden"></td>
@@ -239,20 +286,16 @@ export default function DebtsReportPage() {
 
       {/* Modals */}
       {showBulkImport && (
-        <BulkImportDropzone 
-          onClose={handleCloseBulkImport}
-          onSuccess={handleBulkImportSuccess}
-        />
+        <BulkImportDropzone onClose={handleCloseBulkImport} onSuccess={handleBulkImportSuccess} />
       )}
 
       {editingCustomer && (
-        <PrePrintEditModal 
+        <PrePrintEditModal
           customer={editingCustomer}
           onClose={handleCloseEditModal}
           onPrint={handlePrintEditModal}
         />
       )}
-
     </div>
   );
 }

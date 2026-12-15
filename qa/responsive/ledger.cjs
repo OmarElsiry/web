@@ -19,8 +19,16 @@ async function check(runtime,browser,app){
   const panel=page.getByTestId('account-ledger');
   const click=(label,section=panel)=>section.getByRole('button',{name:label,exact:true}).first().click();
   const value=async(table)=>(await db.query('SELECT balance::float FROM "'+table+'" WHERE id=$1',[id])).rows[0].balance;
+  const submit = () => panel.locator('fieldset').getByRole('button', {
+    name: /^(Save balance change|Confirm reversal|Record payment)$/,
+  }).click();
+  async function openPayment() {
+    const toggle = panel.getByRole('button', {name:/^Ledger & allocations/});
+    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+    await click(mobile ? 'Record payment' : 'Payment from ledger');
+  }
   async function save(table,target){
-    await click('Save entry');
+    await submit();
     await expect.poll(()=>value(table)).toBe(target);
     await expect(panel.getByText('Entry saved')).toBeVisible();
     await expect(panel.getByTestId('adjust-balance')).toBeVisible();
@@ -32,7 +40,7 @@ async function check(runtime,browser,app){
       await page.getByText(name,{exact:true}).first().click();
     }
     await click('Adjust balance');
-    await panel.getByLabel('Amount',{exact:true}).fill('٢٠٠');
+    await panel.getByLabel(/^Amount in EGP/).fill('٢٠٠');
     await panel.getByLabel('Reason').selectOption('1');
     await panel.getByLabel('Notes').fill('Credit agreement');
     await save('Customer',200);
@@ -41,13 +49,13 @@ async function check(runtime,browser,app){
     await panel.getByText(/2,000.00/).first().waitFor();
     await db.query('INSERT INTO "Invoice"(id,date,"customerId","totalAmount","amountPaid","paymentMethod","previousBalance","currentBalance") VALUES($1,now(),$1,500,0,\'CREDIT\',200,700)',[id]);
     await db.query('UPDATE "Customer" SET balance=balance+500 WHERE id=$1',[id]);
-    await click('Save entry');
+    await submit();
     await expect(panel.getByText(/Balance changed/)).toBeVisible();
     assert.equal(await value('Customer'),700);
     await click('Reverse adjustment');
     await save('Customer',2500);
-    await click('Record payment');
-    await panel.getByLabel('Amount',{exact:true}).fill('100');
+    await openPayment();
+    await panel.getByLabel(/^Amount in EGP/).fill('100');
     await save('Customer',2400);
     await expect(panel.getByText('Payment',{exact:true})).toBeVisible();
     await click('Adjust balance');
@@ -63,9 +71,9 @@ async function check(runtime,browser,app){
       await page.getByRole('textbox').first().fill(label);
       await page.getByText(label,{exact:true}).first().click();
     }
-    await click('Record payment');
-    await panel.getByLabel('Amount',{exact:true}).fill('100');
-    await click('Save entry');
+    await openPayment();
+    await panel.getByLabel(/^Amount in EGP/).fill('100');
+    await submit();
     await expect(panel).toContainText('Opening balance · 25.25');
     await expect(panel).toContainText('#'+buyer+' · 74.75');
     await expect(panel).toContainText('Estimated outstanding 925.25');
@@ -74,13 +82,26 @@ async function check(runtime,browser,app){
     await page.goto(path(app,'/suppliers/'+id));
     await click('Adjust balance');
     await panel.getByLabel('Adjustment mode').selectOption('subtract');
-    await panel.getByLabel('Amount',{exact:true}).fill('١٢٫٢٥');
+    const amount = panel.getByLabel(/^Amount in EGP/);
+    await expect(amount).toHaveAttribute('required', '');
+    await amount.fill('100');
+    await panel.getByLabel('Reason').selectOption('8');
+    const change = panel.getByRole('button',{ name:'Save balance change' });
+    await expect(change).toBeDisabled();
+    await panel.getByLabel('Notes').fill('Separate supplier note');
+    await expect(change).toBeEnabled();
+    await click('Cancel');
+    await expect(panel.getByTestId('adjust-balance')).toBeVisible();
+    assert.equal(await value('Supplier'),2000);
+    await click('Adjust balance');
+    await panel.getByLabel('Adjustment mode').selectOption('subtract');
+    await panel.getByLabel(/^Amount in EGP/).fill('١٢٫٢٥');
     await save('Supplier',1987.75);
     await click('Reverse adjustment');
     await save('Supplier',2000);
     await page.goto(path(app,'/logs'));
     const logs=page.getByTestId('changes');
-    await click('Changes & adjustments +',logs);
+    await logs.getByRole('button',{name:/^Changes & adjustments/}).click();
     await logs.getByPlaceholder('Name, ID or operator').fill(id);
     await logs.getByLabel('Direction').selectOption('zero');
     await click('Show history',logs);

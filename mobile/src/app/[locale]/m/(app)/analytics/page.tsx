@@ -1,5 +1,6 @@
 'use client';
 
+import { localizedText } from '@/lib/localized-text';
 import React, { useMemo, useState, useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import {
@@ -59,7 +60,8 @@ function fetchAnalyticsReports(startDate: string, endDate: string) {
   return mobileCache.getOrFetch<AnalyticsReports>(
     `analytics:reports:${range}`,
     async () => {
-      const response = await fetch(`/api/reports/analytics${range ? `?${range}` : ''}`, {
+      const query = range ? `?${range}` : '';
+      const response = await fetch(`/api/reports/analytics${query}`, {
         signal: AbortSignal.timeout(12_000),
       });
       if (!response.ok) throw new Error('Analytics reports could not be loaded.');
@@ -121,12 +123,11 @@ function buildAnalyticsPrintHtml(params: {
   const { tab, products, buyers, startDate, endDate, isAr, locale } = params;
   const dir = isAr ? 'rtl' : 'ltr';
   const align = isAr ? 'right' : 'left';
-  const rangeLabel = startDate && endDate ? `${startDate} → ${endDate}` : isAr ? 'كل الفترات' : 'All Time';
+  const rangeLabel =
+    startDate && endDate ? `${startDate} → ${endDate}` : localizedText(isAr, 'كل الفترات', 'All Time');
   const { title, headers } = getAnalyticsPrintMeta(tab, isAr);
   const tableRows =
-    tab === 'products'
-      ? buildProductRowsHtml(products, locale)
-      : buildBuyerRowsHtml(buyers, locale);
+    tab === 'products' ? buildProductRowsHtml(products, locale) : buildBuyerRowsHtml(buyers, locale);
   const periodLbl = isAr ? 'الفترة:' : 'Period:';
 
   return `<html dir="${dir}">
@@ -170,39 +171,67 @@ function AnalyticsDateFilters({
 }) {
   const hasDateFilter = Boolean(startDate || endDate);
 
+  function handleOnStartChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onStartChange(e.target.value);
+  }
+  function handleOnEndChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onEndChange(e.target.value);
+  }
   return (
     <div className="p-3.5 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 space-y-2.5">
       <div className="grid grid-cols-2 gap-2.5">
         <div className="space-y-1">
-          <label htmlFor="an-start" className="text-[11px] font-bold text-muted-foreground">
+          <label htmlFor="an-start" className="text-sm font-bold text-muted-foreground">
             {isAr ? 'من تاريخ' : 'From'}
           </label>
-          <input
-            id="an-start"
-            type="date"
-            value={startDate}
-            onChange={(e) => onStartChange(e.target.value)}
-            className="w-full h-10 px-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-xs"
-          />
+          <div className="relative">
+            <input
+              id="an-start"
+              type="date"
+              value={startDate}
+              onChange={handleOnStartChange}
+              dir="ltr"
+              className="peer w-full h-12 px-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
+            />
+            {isAr && !startDate && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-1 left-1 right-8 flex items-center justify-center rounded-lg bg-[#F8F9FA] text-sm text-muted-foreground peer-focus:hidden dark:bg-[#0F1115]"
+              >
+                اختر التاريخ
+              </span>
+            )}
+          </div>
         </div>
         <div className="space-y-1">
-          <label htmlFor="an-end" className="text-[11px] font-bold text-muted-foreground">
+          <label htmlFor="an-end" className="text-sm font-bold text-muted-foreground">
             {isAr ? 'إلى تاريخ' : 'To'}
           </label>
-          <input
-            id="an-end"
-            type="date"
-            value={endDate}
-            onChange={(e) => onEndChange(e.target.value)}
-            className="w-full h-10 px-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-xs"
-          />
+          <div className="relative">
+            <input
+              id="an-end"
+              type="date"
+              value={endDate}
+              onChange={handleOnEndChange}
+              dir="ltr"
+              className="peer w-full h-12 px-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
+            />
+            {isAr && !endDate && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-1 left-1 right-8 flex items-center justify-center rounded-lg bg-[#F8F9FA] text-sm text-muted-foreground peer-focus:hidden dark:bg-[#0F1115]"
+              >
+                اختر التاريخ
+              </span>
+            )}
+          </div>
         </div>
       </div>
       {hasDateFilter && (
         <button
           type="button"
           onClick={onClear}
-          className="w-full h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-xs font-bold text-neutral-600 dark:text-neutral-300 flex items-center justify-center gap-1"
+          className="w-full h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-sm font-bold text-neutral-600 dark:text-neutral-300 flex items-center justify-center gap-1"
         >
           <X size={13} />
           <span>{isAr ? 'مسح فلتر التاريخ' : 'Clear Dates'}</span>
@@ -229,10 +258,7 @@ function AnalyticsProductsList({
   locale: string;
   onLoadMore: () => void;
 }) {
-  const visible = useMemo(
-    () => sliceVisibleItems(products, visibleCount),
-    [products, visibleCount],
-  );
+  const visible = useMemo(() => sliceVisibleItems(products, visibleCount), [products, visibleCount]);
 
   if (products.length === 0) {
     return (
@@ -245,7 +271,7 @@ function AnalyticsProductsList({
   return (
     <div className="space-y-2.5">
       <div className="p-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
-        <span className="text-xs font-bold text-muted-foreground">
+        <span className="text-sm font-bold text-muted-foreground">
           {isAr ? 'صافي مبيعات الأصناف' : 'Net Product Revenue'}
         </span>
         <span className="text-base font-extrabold text-primary dark:text-[#FB923C] m3-num">
@@ -255,26 +281,37 @@ function AnalyticsProductsList({
 
       {visible.items.map((p) => {
         const barWidth = Math.max(4, Math.round((Math.max(0, p.revenue) / maxRevenue) * 100));
-        const sharePct =
-          totalProductRevenue > 0 ? ((p.revenue / totalProductRevenue) * 100).toFixed(1) : '0.0';
+        const sharePct = totalProductRevenue > 0 ? ((p.revenue / totalProductRevenue) * 100).toFixed(1) : '0.0';
+        function getStyle() {
+          return { width: `${barWidth}%` };
+        }
         return (
           <div
             key={p.id}
             className="cv-auto p-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 space-y-2"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-sm font-bold truncate">{p.name}</p>
-                <p className="text-xs text-muted-foreground mt-0.5 m3-mono">
-                  {p.sku} · {p.quantitySold} {isAr ? 'وحدة' : 'units'} · {sharePct}%
-                </p>
+            <div className="space-y-1 border-b border-border pb-3">
+              <p className="text-base font-bold wrap-anywhere">
+                <bdi>{p.name}</bdi>
+              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+                {p.sku && <bdi className="font-mono wrap-anywhere">{p.sku}</bdi>}
+                <span>
+                  {isAr ? 'الكمية' : 'Quantity'} · {p.quantitySold.toLocaleString(locale)}
+                </span>
               </div>
-              <span className="text-sm font-extrabold m3-num shrink-0">
-                {formatEgp(p.revenue, locale)}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <bdi className="m3-num text-lg font-bold">{formatEgp(p.revenue, locale)}</bdi>
+              <span className="text-sm text-muted-foreground">
+                {isAr ? 'من الإجمالي' : 'Share'}{' '}
+                <bdi dir="ltr" className="font-bold text-foreground">
+                  {sharePct}%
+                </bdi>
               </span>
             </div>
             <div className="h-2 rounded-full bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
-              <div style={{ width: `${barWidth}%` }} className="h-full rounded-full bg-brand" />
+              <div style={getStyle()} className="h-full rounded-full bg-brand" />
             </div>
           </div>
         );
@@ -284,7 +321,7 @@ function AnalyticsProductsList({
         <button
           type="button"
           onClick={onLoadMore}
-          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
+          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-sm font-bold text-primary dark:text-[#FB923C]"
         >
           {isAr
             ? `عرض المزيد (${visible.remainingCount} صنف متبقي)`
@@ -312,26 +349,26 @@ function BuyerHistoryCard({
 }) {
   const history = buyer.purchaseHistory || [];
 
+  function handleOnToggle() {
+    return onToggle(itemKey);
+  }
   return (
     <div className="cv-auto rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 overflow-hidden">
       <button
         type="button"
-        onClick={() => onToggle(itemKey)}
+        onClick={handleOnToggle}
         className="w-full p-4 flex items-center justify-between gap-3 text-start"
       >
         <div className="min-w-0">
           <p className="text-sm font-bold truncate">{buyer.name}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {buyer.visitCount} {isAr ? 'فواتير' : 'orders'} ·{' '}
-            {formatShortDate(buyer.lastVisit, locale)}
+          <p className="text-sm text-muted-foreground mt-0.5">
+            {buyer.visitCount} {isAr ? 'فواتير' : 'orders'} · {formatShortDate(buyer.lastVisit, locale)}
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <div className="text-end">
-            <p className="text-sm font-extrabold m3-num">
-              {formatEgp(buyer.totalSpent, locale)}
-            </p>
-            <p className="text-[11px] text-muted-foreground m3-mono">{buyer.phone || '—'}</p>
+            <p className="text-sm font-extrabold m3-num">{formatEgp(buyer.totalSpent, locale)}</p>
+            <p className="text-sm text-muted-foreground m3-mono">{buyer.phone || '—'}</p>
           </div>
           {isOpen ? (
             <ChevronUp size={16} className="text-muted-foreground" />
@@ -344,18 +381,18 @@ function BuyerHistoryCard({
       {isOpen && (
         <div className="px-4 pb-4 pt-2 border-t border-neutral-100 dark:border-neutral-800 space-y-2.5 bg-neutral-50/70 dark:bg-[#0F1115]/50">
           {buyer.address && (
-            <div className="flex items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-400">
+            <div className="flex items-center gap-1.5 text-sm text-neutral-600 dark:text-neutral-300">
               <MapPin size={13} className="text-primary shrink-0" />
               <span>{buyer.address}</span>
             </div>
           )}
           <div className="space-y-1.5">
-            <p className="text-[11px] font-bold text-muted-foreground flex items-center gap-1">
+            <p className="text-sm font-bold text-muted-foreground flex items-center gap-1">
               <ShoppingBag size={12} />
               <span>{isAr ? 'سجل الأصناف المشتراة' : 'Purchased Items History'}</span>
             </p>
             {history.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {isAr ? 'لا توجد تفاصيل أصناف.' : 'No itemized purchases recorded.'}
               </p>
             ) : (
@@ -363,12 +400,10 @@ function BuyerHistoryCard({
                 {history.map((item, i) => (
                   <div
                     key={`${item.name}-${i}`}
-                    className="flex items-center justify-between text-xs py-1 px-2.5 rounded-lg bg-white dark:bg-[#181B21] border border-neutral-100 dark:border-neutral-800"
+                    className="flex items-center justify-between text-sm py-1 px-2.5 rounded-lg bg-white dark:bg-[#181B21] border border-neutral-100 dark:border-neutral-800"
                   >
                     <span className="truncate font-medium">{item.name}</span>
-                    <span className="font-bold text-primary m3-num shrink-0 ms-2">
-                      ×{item.quantity}
-                    </span>
+                    <span className="font-bold text-primary m3-num shrink-0 ms-2">×{item.quantity}</span>
                   </div>
                 ))}
               </div>
@@ -427,7 +462,7 @@ function AnalyticsBuyersList({
         <button
           type="button"
           onClick={onLoadMore}
-          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
+          className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-sm font-bold text-primary dark:text-[#FB923C]"
         >
           {isAr
             ? `عرض المزيد (${visible.remainingCount} عميل متبقي)`
@@ -461,16 +496,22 @@ function AnalyticsTabSwitch({
   isAr: boolean;
   onSelect: (t: 'products' | 'buyers') => void;
 }) {
+  function handleProductsChange() {
+    return onSelect('products');
+  }
+  function handleBuyersChange() {
+    return onSelect('buyers');
+  }
   return (
     <div className="grid grid-cols-2 p-1 rounded-2xl bg-neutral-200/75 dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800">
       <button
         type="button"
-        onClick={() => onSelect('products')}
+        onClick={handleProductsChange}
         className={clsx(
-          'min-h-[44px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5',
+          'min-h-[44px] rounded-xl text-sm font-bold flex items-center justify-center gap-1.5',
           tab === 'products'
             ? 'bg-white dark:bg-brand text-neutral-900 dark:text-white shadow-xs'
-            : 'text-neutral-600 dark:text-neutral-400',
+            : 'text-neutral-600 dark:text-neutral-300',
         )}
       >
         <Package size={15} />
@@ -478,12 +519,12 @@ function AnalyticsTabSwitch({
       </button>
       <button
         type="button"
-        onClick={() => onSelect('buyers')}
+        onClick={handleBuyersChange}
         className={clsx(
-          'min-h-[44px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5',
+          'min-h-[44px] rounded-xl text-sm font-bold flex items-center justify-center gap-1.5',
           tab === 'buyers'
             ? 'bg-white dark:bg-brand text-neutral-900 dark:text-white shadow-xs'
-            : 'text-neutral-600 dark:text-neutral-400',
+            : 'text-neutral-600 dark:text-neutral-300',
         )}
       >
         <Users size={15} />
@@ -512,10 +553,16 @@ export default function MobileAnalyticsPage() {
   useEffect(() => {
     let cancelled = false;
     fetchAnalyticsReports(startDate, endDate).then(
-      (reports) => { if (!cancelled) setResults({ key: loadKey, reports }); },
-      () => { if (!cancelled) setResults({ key: loadKey, reports: null }); },
+      (reports) => {
+        if (!cancelled) setResults({ key: loadKey, reports });
+      },
+      () => {
+        if (!cancelled) setResults({ key: loadKey, reports: null });
+      },
     );
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [startDate, endDate, loadKey]);
 
   const loading = results?.key !== loadKey;
@@ -527,24 +574,13 @@ export default function MobileAnalyticsPage() {
     setAttempt((count) => count + 1);
   }
 
-  const maxRevenue = useMemo(
-    () => Math.max(1, ...products.map((p) => Math.max(0, p.revenue))),
-    [products],
-  );
-  const totalProductRevenue = useMemo(
-    () => products.reduce((s, p) => s + Number(p.revenue || 0), 0),
-    [products],
-  );
-  const totalUnitsSold = useMemo(
-    () => products.reduce((s, p) => s + Number(p.quantitySold || 0), 0),
-    [products],
-  );
+  const maxRevenue = useMemo(() => Math.max(1, ...products.map((p) => Math.max(0, p.revenue))), [products]);
+  const totalProductRevenue = useMemo(() => products.reduce((s, p) => s + Number(p.revenue || 0), 0), [products]);
+  const totalUnitsSold = useMemo(() => products.reduce((s, p) => s + Number(p.quantitySold || 0), 0), [products]);
 
-  const handlePrintReport = () => {
-    printHtmlDocument(
-      buildAnalyticsPrintHtml({ tab, products, buyers, startDate, endDate, isAr, locale }),
-    );
-  };
+  function handlePrintReport() {
+    printHtmlDocument(buildAnalyticsPrintHtml({ tab, products, buyers, startDate, endDate, isAr, locale }));
+  }
 
   const summaryText = getAnalyticsSummaryText({
     tab,
@@ -554,31 +590,66 @@ export default function MobileAnalyticsPage() {
     isAr,
   });
 
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div className="text-xs font-bold text-muted-foreground">{summaryText}</div>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handlePrintReport}
-            disabled={loading || loadFailed}
-            className="min-h-[40px] px-3 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold flex items-center gap-1.5"
-          >
-            <Printer size={14} className="text-primary" />
-            <span>{isAr ? 'طباعة التقرير' : 'Print'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={loading}
-            aria-label={isAr ? 'تحديث التحليلات' : 'Refresh analytics'}
-            className="w-10 h-10 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center"
-          >
-            <RefreshCw size={15} className={clsx(loading && 'animate-spin text-primary')} />
+  function handleAnalyticsDateFiltersClear() {
+    setStartDate('');
+    setEndDate('');
+  }
+  function handleSetVisibleProductsCount() {
+    return setVisibleProductsCount((prev) => prev + 40);
+  }
+  function handleSetExpandedBuyer(k: string) {
+    return setExpandedBuyer((prev) => (prev === k ? null : k));
+  }
+  function handleSetVisibleBuyersCount() {
+    return setVisibleBuyersCount((prev) => prev + 40);
+  }
+  function resolveTab() {
+    if (tab === 'products')
+      return (
+        <AnalyticsProductsList
+          products={products}
+          visibleCount={visibleProductsCount}
+          maxRevenue={maxRevenue}
+          totalProductRevenue={totalProductRevenue}
+          isAr={isAr}
+          locale={locale}
+          onLoadMore={handleSetVisibleProductsCount}
+        />
+      );
+    return (
+      <AnalyticsBuyersList
+        buyers={buyers}
+        visibleCount={visibleBuyersCount}
+        expandedBuyer={expandedBuyer}
+        isAr={isAr}
+        locale={locale}
+        onToggleBuyer={handleSetExpandedBuyer}
+        onLoadMore={handleSetVisibleBuyersCount}
+      />
+    );
+  }
+  function resolveLoadFailed() {
+    if (loadFailed)
+      return (
+        <div className="rounded-2xl border border-neutral-300 bg-white p-4 dark:border-neutral-700 dark:bg-[#181B21]">
+          <p role="alert">{isAr ? 'تعذر تحميل التحليلات.' : 'Analytics could not be loaded.'}</p>
+          <button type="button" onClick={handleRefresh} className="mt-2 min-h-11 font-semibold underline">
+            {isAr ? 'إعادة المحاولة' : 'Try again'}
           </button>
         </div>
-      </div>
+      );
+    return resolveTab();
+  }
+  return (
+    <div className="workspace-content space-y-4">
+      <AnalyticsToolbar
+        summaryText={summaryText}
+        loading={loading}
+        loadFailed={loadFailed}
+        isAr={isAr}
+        handlePrintReport={handlePrintReport}
+        handleRefresh={handleRefresh}
+      />
 
       <AnalyticsDateFilters
         startDate={startDate}
@@ -586,10 +657,7 @@ export default function MobileAnalyticsPage() {
         isAr={isAr}
         onStartChange={setStartDate}
         onEndChange={setEndDate}
-        onClear={() => {
-          setStartDate('');
-          setEndDate('');
-        }}
+        onClear={handleAnalyticsDateFiltersClear}
       />
 
       <AnalyticsTabSwitch tab={tab} isAr={isAr} onSelect={setTab} />
@@ -598,41 +666,59 @@ export default function MobileAnalyticsPage() {
         <div className="py-12 flex justify-center">
           <Loader2 size={24} className="animate-spin text-primary" />
         </div>
-      ) : loadFailed ? (
-        <div className="rounded-2xl border border-neutral-300 bg-white p-4 dark:border-neutral-700 dark:bg-[#181B21]">
-          <p role="alert">{isAr ? 'تعذر تحميل التحليلات.' : 'Analytics could not be loaded.'}</p>
-          <button type="button" onClick={handleRefresh} className="mt-2 min-h-11 font-semibold underline">
-            {isAr ? 'إعادة المحاولة' : 'Try again'}
-          </button>
-        </div>
-      ) : tab === 'products' ? (
-        <AnalyticsProductsList
-          products={products}
-          visibleCount={visibleProductsCount}
-          maxRevenue={maxRevenue}
-          totalProductRevenue={totalProductRevenue}
-          isAr={isAr}
-          locale={locale}
-          onLoadMore={() => setVisibleProductsCount((prev) => prev + 40)}
-        />
       ) : (
-        <AnalyticsBuyersList
-          buyers={buyers}
-          visibleCount={visibleBuyersCount}
-          expandedBuyer={expandedBuyer}
-          isAr={isAr}
-          locale={locale}
-          onToggleBuyer={(k) => setExpandedBuyer((prev) => (prev === k ? null : k))}
-          onLoadMore={() => setVisibleBuyersCount((prev) => prev + 40)}
-        />
+        resolveLoadFailed()
       )}
 
       {!loading && !loadFailed && (
-        <p className="text-center text-[11px] text-muted-foreground flex items-center justify-center gap-1.5">
-          <BarChart3 size={13} />
+        <p className="text-center text-base font-medium text-foreground flex items-center justify-center gap-2">
+          <BarChart3 size={18} className="text-primary dark:text-orange-400" />
           <span>{isAr ? 'الأرقام صافية بعد خصم المرتجعات' : 'Figures reflect net sales after refunds'}</span>
         </p>
       )}
+    </div>
+  );
+}
+
+function AnalyticsToolbar({
+  summaryText,
+  loading,
+  loadFailed,
+  isAr,
+  handlePrintReport,
+  handleRefresh,
+}: {
+  summaryText: string;
+  loading: boolean;
+  loadFailed: boolean;
+  isAr: boolean;
+  handlePrintReport: () => void;
+  handleRefresh: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="text-sm font-bold text-foreground">{summaryText}</div>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={handlePrintReport}
+          disabled={loading || loadFailed}
+          className="min-h-[44px] px-3 rounded-xl bg-brand text-white text-sm font-bold flex items-center gap-1.5 disabled:opacity-60"
+        >
+          <Printer size={17} aria-hidden />
+          <span>{isAr ? 'طباعة التقرير' : 'Print'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleRefresh}
+          disabled={loading}
+          aria-label={isAr ? 'تحديث التحليلات' : 'Refresh analytics'}
+          className="min-h-[44px] px-2.5 rounded-xl hover:bg-secondary flex items-center justify-center gap-1.5 text-sm font-semibold"
+        >
+          <RefreshCw size={16} className={clsx(loading && 'animate-spin text-primary')} />
+          <span>{isAr ? 'تحديث' : 'Refresh'}</span>
+        </button>
+      </div>
     </div>
   );
 }

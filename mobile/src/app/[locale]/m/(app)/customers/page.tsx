@@ -1,5 +1,6 @@
 'use client';
 
+import { localizedText } from '@/lib/localized-text';
 import { AccountLedger } from '@/components/AccountLedger';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'next-intl';
@@ -33,7 +34,11 @@ import { formatEgp, formatShortDate, sliceVisibleItems } from '@/lib/mobile-erp'
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import { printHtmlDocument } from '@/components/ui/PrintExport';
 import { BottomSheet } from '@/components/mobile/BottomSheet';
-import { PaymentCorrectionButton, PaymentCorrectionDialog, paymentCorrectionNotice } from '@/components/payments/PaymentCorrectionDialog';
+import {
+  PaymentCorrectionButton,
+  PaymentCorrectionDialog,
+  paymentCorrectionNotice,
+} from '@/components/payments/PaymentCorrectionDialog';
 import { getPaymentMethodLabel, type PaymentMethod } from '@/lib/customer-payments';
 import { useMobileToast } from '@/components/mobile/ToastProvider';
 import { normalizeSearch, matchesPhone } from '@/lib/customer-search';
@@ -91,16 +96,10 @@ interface ParsedCsvCustomer {
 }
 
 function escapeHtml(value: string) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
-async function fetchCustomersBundle(
-  force: boolean,
-): Promise<{ list: CustomerRow[]; debts: DebtRow[] }> {
+async function fetchCustomersBundle(force: boolean): Promise<{ list: CustomerRow[]; debts: DebtRow[] }> {
   const [list, debts] = await Promise.all([
     mobileCache.getOrFetch<CustomerRow[]>(
       'customers:list',
@@ -129,11 +128,7 @@ async function fetchCustomersBundle(
   return { list, debts };
 }
 
-function buildCustomerStatementHtml(
-  profileData: CustomerProfileData,
-  isAr: boolean,
-  locale: string,
-): string {
+function buildCustomerStatementHtml(profileData: CustomerProfileData, isAr: boolean, locale: string): string {
   const rowsHtml = profileData.invoices
     .map(
       (inv) => `
@@ -205,17 +200,20 @@ function CustomerCard({
   const ArrowIcon = isAr ? ChevronLeft : ChevronRight;
   const locationText = [customer.governorate, customer.address].filter(Boolean).join(' · ');
 
+  function handleOnOpenProfile() {
+    return onOpenProfile(customer.id);
+  }
+  function handleOnEdit() {
+    return onEdit(customer);
+  }
+  function handleOnDelete() {
+    return onDelete(customer);
+  }
   return (
     <div className="cv-auto p-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 space-y-2">
       <div className="flex items-start justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => onOpenProfile(customer.id)}
-          className="text-start min-w-0 flex-1"
-        >
-          <p className="text-sm font-bold text-neutral-900 dark:text-neutral-50 truncate">
-            {customer.name}
-          </p>
+        <button type="button" onClick={handleOnOpenProfile} className="text-start min-w-0 flex-1">
+          <p className="text-sm font-bold text-neutral-900 dark:text-neutral-50 wrap-anywhere">{customer.name}</p>
           <p className="text-xs text-muted-foreground dark:text-neutral-400 mt-0.5 flex items-center gap-2 flex-wrap">
             {customer.phone && (
               <span className="inline-flex items-center gap-1 m3-mono">
@@ -231,20 +229,20 @@ function CustomerCard({
             )}
           </p>
         </button>
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => onEdit(customer)}
-            aria-label={`Edit ${customer.name}`}
-            className="w-10 h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center"
+            onClick={handleOnEdit}
+            aria-label={`${isAr ? 'تعديل' : 'Edit'} ${customer.name}`}
+            className="size-[44px] rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center"
           >
             <Edit3 size={15} />
           </button>
           <button
             type="button"
-            onClick={() => onDelete(customer)}
-            aria-label={`Delete ${customer.name}`}
-            className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 flex items-center justify-center"
+            onClick={handleOnDelete}
+            aria-label={`${isAr ? 'حذف' : 'Delete'} ${customer.name}`}
+            className="size-[44px] rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 flex items-center justify-center"
           >
             <Trash2 size={15} />
           </button>
@@ -254,7 +252,7 @@ function CustomerCard({
       <div className="flex items-center justify-between pt-2 border-t border-neutral-100 dark:border-neutral-800 text-xs">
         <button
           type="button"
-          onClick={() => onOpenProfile(customer.id)}
+          onClick={handleOnOpenProfile}
           className="font-bold text-primary dark:text-[#FB923C] inline-flex items-center gap-1"
         >
           <span>{isAr ? 'كشف الحساب والفواتير' : 'Account & Invoices'}</span>
@@ -306,10 +304,7 @@ function CustomersAllTab({
   onDelete: (c: CustomerRow) => void;
   onLoadMore: () => void;
 }) {
-  const visible = useMemo(
-    () => sliceVisibleItems(customers, visibleCount),
-    [customers, visibleCount],
-  );
+  const visible = useMemo(() => sliceVisibleItems(customers, visibleCount), [customers, visibleCount]);
 
   return (
     <>
@@ -425,7 +420,7 @@ function CustomerDebtsTab({
           <Wallet size={24} className="text-red-500" />
         </div>
         <Link
-          href={'/reports/debts' as any}
+          href={'/reports/debts'}
           className="w-full min-h-[42px] rounded-xl bg-neutral-100 dark:bg-neutral-800 text-xs font-bold flex items-center justify-center gap-1.5"
         >
           <FileText size={14} />
@@ -434,22 +429,27 @@ function CustomerDebtsTab({
       </div>
 
       <div className="space-y-2">
-        {visible.items.map((d) => (
-          <button
-            key={d.id}
-            type="button"
-            onClick={() => onOpenProfile(d.id)}
-            className="cv-auto w-full p-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between text-start"
-          >
-            <div>
-              <p className="text-sm font-bold">{d.name}</p>
-              <p className="text-xs text-muted-foreground m3-mono">{d.phone || '—'}</p>
-            </div>
-            <span className="text-sm font-extrabold text-red-700 dark:text-red-400 m3-num">
-              {formatEgp(d.balance, locale)}
-            </span>
-          </button>
-        ))}
+        {visible.items.map((d) => {
+          function handleOnOpenProfile3() {
+            return onOpenProfile(d.id);
+          }
+          return (
+            <button
+              key={d.id}
+              type="button"
+              onClick={handleOnOpenProfile3}
+              className="cv-auto w-full p-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between text-start"
+            >
+              <div>
+                <p className="text-sm font-bold">{d.name}</p>
+                <p className="text-xs text-muted-foreground m3-mono">{d.phone || '—'}</p>
+              </div>
+              <span className="text-sm font-extrabold text-red-700 dark:text-red-400 m3-num">
+                {formatEgp(d.balance, locale)}
+              </span>
+            </button>
+          );
+        })}
         {visible.hasMore && (
           <button
             type="button"
@@ -501,6 +501,21 @@ function CustomerFormSheet({
   const createTitle = isAr ? 'إضافة عميل جديد' : 'Add Customer';
   const title = editing ? editTitle : createTitle;
 
+  function handleOnNameChange(event: React.ChangeEvent<HTMLTextAreaElement, HTMLTextAreaElement>) {
+    return onNameChange(event.target.value.replace(/[\r\n]+/g, ' '));
+  }
+  function handleOnNameChange2(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onNameChange(e.target.value);
+  }
+  function handleOnPhoneChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onPhoneChange(e.target.value);
+  }
+  function handleOnGovChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onGovChange(e.target.value);
+  }
+  function handleOnAddressChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onAddressChange(e.target.value);
+  }
   return (
     <BottomSheet
       open={open}
@@ -513,22 +528,35 @@ function CustomerFormSheet({
           onClick={onSave}
           className="w-full h-12 rounded-2xl bg-brand text-white font-bold text-sm flex items-center justify-center"
         >
-          {saving ? <Loader2 size={18} className="animate-spin" /> : isAr ? 'حفظ' : 'Save'}
+          {saving ? <Loader2 size={18} className="animate-spin" /> : localizedText(isAr, 'حفظ', 'Save')}
         </button>
       }
     >
       <div className="space-y-3.5">
         <div className="space-y-1">
           <label htmlFor="cust-name" className="text-xs font-bold text-muted-foreground">
-            {isAr ? 'الاسم' : 'Name'}
+            {isAr ? 'الاسم (مطلوب)' : 'Name (required)'}
           </label>
-          <input
-            id="cust-name"
-            type="text"
-            value={name}
-            onChange={(e) => onNameChange(e.target.value)}
-            className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
-          />
+          {editing ? (
+            <textarea
+              id="cust-name"
+              required
+              rows={3}
+              dir="auto"
+              value={name}
+              onChange={handleOnNameChange}
+              className="block w-full resize-y rounded-xl border border-neutral-200 bg-[#F8F9FA] px-3.5 py-2.5 text-base leading-relaxed dark:border-neutral-700 dark:bg-[#0F1115]"
+            />
+          ) : (
+            <input
+              id="cust-name"
+              required
+              type="text"
+              value={name}
+              onChange={handleOnNameChange2}
+              className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
+            />
+          )}
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           <div className="space-y-1">
@@ -540,7 +568,7 @@ function CustomerFormSheet({
               type="tel"
               dir="ltr"
               value={phone}
-              onChange={(e) => onPhoneChange(e.target.value)}
+              onChange={handleOnPhoneChange}
               className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
             />
           </div>
@@ -552,7 +580,7 @@ function CustomerFormSheet({
               id="cust-gov"
               type="text"
               value={governorate}
-              onChange={(e) => onGovChange(e.target.value)}
+              onChange={handleOnGovChange}
               placeholder={isAr ? 'مثال: القاهرة' : 'e.g. Cairo'}
               className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
             />
@@ -566,7 +594,7 @@ function CustomerFormSheet({
             id="cust-addr"
             type="text"
             value={address}
-            onChange={(e) => onAddressChange(e.target.value)}
+            onChange={handleOnAddressChange}
             className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
           />
         </div>
@@ -620,26 +648,29 @@ function CustomerBulkCsvSheet({
         {!parsedRows ? (
           <div className="p-6 rounded-2xl border-2 border-dashed border-neutral-300 dark:border-neutral-700 text-center space-y-3">
             <Upload size={28} className="mx-auto text-muted-foreground" />
-            <p className="text-xs text-muted-foreground">
-              {isAr
-                ? 'اختر ملف CSV يحتوي على الأعمدة: name, phone, address, governorate, balance'
-                : 'Select a CSV file with columns: name, phone, address, governorate, balance'}
+            <p className="text-base font-semibold">
+              {isAr ? 'اختر ملف CSV بالأعمدة التالية' : 'Choose a CSV with these columns'}
             </p>
-            <label className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-xl bg-brand text-white text-xs font-bold cursor-pointer">
+            <ul dir="ltr" className="flex flex-wrap justify-center gap-2">
+              {['name', 'phone', 'address', 'governorate', 'balance'].map((column) => (
+                <li key={column} className="rounded-lg bg-secondary px-2 py-1 text-sm font-bold"><code>{column}</code></li>
+              ))}
+            </ul>
+            <label className="inline-flex items-center justify-center min-h-[44px] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary px-5 rounded-xl bg-brand text-white text-sm font-bold cursor-pointer">
               <span>{isAr ? 'اختيار ملف CSV' : 'Choose CSV File'}</span>
-              <input type="file" accept=".csv" className="hidden" onChange={onFileChange} />
+              <input type="file" accept=".csv" className="sr-only" onChange={onFileChange} />
             </label>
           </div>
         ) : (
           <div className="space-y-3">
-            <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+            <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
               {isAr
                 ? `تم قراءة ${parsedRows.length} عميل جاهزين للاستيراد:`
                 : `${parsedRows.length} customers ready to import:`}
             </p>
             <div className="max-h-56 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800 border border-neutral-200 dark:border-neutral-800 rounded-2xl">
               {parsedRows.slice(0, 20).map((r, idx) => (
-                <div key={idx} className="px-3.5 py-2.5 flex items-center justify-between text-xs">
+                <div key={idx} className="px-3.5 py-2.5 flex items-center justify-between text-sm">
                   <span className="font-bold truncate">{r.name}</span>
                   <span className="text-muted-foreground m3-mono">{r.governorate || r.phone || '—'}</span>
                 </div>
@@ -657,7 +688,8 @@ function CustomerProfileBody({
   profileData,
   isAr,
   locale,
-  onCorrectPayment, onAccountChange,
+  onCorrectPayment,
+  onAccountChange,
 }: {
   loading: boolean;
   profileData: CustomerProfileData | null;
@@ -678,44 +710,70 @@ function CustomerProfileBody({
   return (
     <div className="space-y-4">
       <div className="p-4 rounded-2xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
-        <span className="text-xs font-bold text-muted-foreground">
-          {isAr ? 'الرصيد الحالي المستحق' : 'Current Balance'}
-        </span>
-        <span className="text-lg font-extrabold text-red-700 dark:text-red-400 m3-num">
+        <span className="text-base font-bold">{isAr ? 'الرصيد الحالي المستحق' : 'Current Balance'}</span>
+        <span
+          className={clsx(
+            'text-lg font-extrabold m3-num',
+            profileData.profile.balance > 0 ? 'text-red-700 dark:text-red-400' : 'text-foreground',
+          )}
+        >
           {formatEgp(profileData.profile.balance, locale)}
         </span>
       </div>
 
-      <AccountLedger key={profileData.profile.id} kind="customer" id={profileData.profile.id} balance={profileData.profile.balance} onChange={onAccountChange} />
+      <AccountLedger
+        key={profileData.profile.id}
+        kind="customer"
+        id={profileData.profile.id}
+        balance={profileData.profile.balance}
+        onChange={onAccountChange}
+      />
       <section className="space-y-2">
-        <h3 className="text-sm font-bold">{isAr ? 'دفعات العميل' : 'Customer payments'}</h3>
-        {profileData.payments?.length ? profileData.payments.map((payment) => (
-          <div key={payment.id} className="space-y-2 rounded-xl border border-neutral-200 p-3 text-sm dark:border-neutral-800">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <strong>{formatEgp(payment.amount, locale)}</strong>
-              <span className="text-xs text-muted-foreground dark:text-neutral-400">
-                {getPaymentMethodLabel(payment.method, isAr)} · {formatShortDate(payment.eventDate ?? payment.recordedAt, locale)}
-              </span>
-            </div>
-            {payment.notes && <p className="break-words text-xs text-neutral-600 dark:text-neutral-300">{payment.notes}</p>}
-            <PaymentCorrectionButton onClick={() => onCorrectPayment(payment.id)} />
-          </div>
-        )) : <p className="text-xs text-muted-foreground">{isAr ? 'لا توجد دفعات مستقلة لهذا العميل.' : 'No standalone payments for this customer.'}</p>}
+        <h3 className="text-base font-bold">{isAr ? 'دفعات العميل' : 'Customer payments'}</h3>
+        {profileData.payments?.length ? (
+          profileData.payments.map((payment) => {
+            function handleOnCorrectPayment() {
+              return onCorrectPayment(payment.id);
+            }
+            return (
+              <div
+                key={payment.id}
+                className="space-y-2 rounded-xl border border-neutral-200 p-3 text-sm dark:border-neutral-800"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong>{formatEgp(payment.amount, locale)}</strong>
+                  <span className="text-sm text-muted-foreground dark:text-neutral-400">
+                    {getPaymentMethodLabel(payment.method, isAr)} ·{' '}
+                    {formatShortDate(payment.eventDate ?? payment.recordedAt, locale)}
+                  </span>
+                </div>
+                {payment.notes && (
+                  <p className="break-words text-sm text-neutral-600 dark:text-neutral-300">{payment.notes}</p>
+                )}
+                <PaymentCorrectionButton onClick={handleOnCorrectPayment} />
+              </div>
+            );
+          })
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {isAr ? 'لا توجد دفعات مستقلة لهذا العميل.' : 'No standalone payments for this customer.'}
+          </p>
+        )}
       </section>
 
       <div className="space-y-2">
-        <h3 className="text-xs font-bold text-muted-foreground">
+        <h3 className="text-base font-bold">
           {isAr ? 'سجل الفواتير' : 'Invoice History'} ({profileData.invoices.length})
         </h3>
         {profileData.invoices.length === 0 ? (
-          <p className="text-xs text-muted-foreground py-4 text-center">
+          <p className="text-sm text-muted-foreground py-4 text-center">
             {isAr ? 'لا توجد فواتير لهذا العميل.' : 'No invoices for this customer.'}
           </p>
         ) : (
           profileData.invoices.map((inv) => (
             <div
               key={inv.id}
-              className="p-3.5 rounded-2xl border border-neutral-200 dark:border-neutral-800 flex items-center justify-between text-xs"
+              className="p-3.5 rounded-2xl border border-neutral-200 dark:border-neutral-800 flex items-center justify-between text-sm"
             >
               <div>
                 <p className="font-bold m3-mono">#{inv.id.slice(0, 8)}</p>
@@ -725,7 +783,11 @@ function CustomerProfileBody({
               </div>
               <div className="text-end">
                 <p className="font-extrabold m3-num">{formatEgp(inv.total, locale)}</p>
-                {inv.refundedAmount > 0 && <p>{isAr ? 'مرتجع' : 'Returned'} {formatEgp(inv.refundedAmount, locale)}</p>}
+                {inv.refundedAmount > 0 && (
+                  <p>
+                    {isAr ? 'مرتجع' : 'Returned'} {formatEgp(inv.refundedAmount, locale)}
+                  </p>
+                )}
                 <p className="text-muted-foreground m3-num">
                   {isAr ? 'دفع:' : 'Paid:'} {formatEgp(inv.paid, locale)}
                 </p>
@@ -746,7 +808,8 @@ function CustomerProfileSheet({
   locale,
   onClose,
   onPrint,
-  onCorrectPayment, onAccountChange,
+  onCorrectPayment,
+  onAccountChange,
 }: {
   open: boolean;
   loading: boolean;
@@ -763,9 +826,13 @@ function CustomerProfileSheet({
     <BottomSheet
       open={open}
       onClose={onClose}
-      title={profileData?.profile.name ?? defaultTitle}
+      title={defaultTitle}
       subtitle={
-        profileData ? `${profileData.profile.phone} · ${profileData.profile.address}` : undefined
+        profileData
+          ? [profileData.profile.phone, profileData.profile.address]
+              .filter((value) => value && value !== 'N/A')
+              .join(' · ')
+          : undefined
       }
       footer={
         profileData && (
@@ -780,10 +847,12 @@ function CustomerProfileSheet({
         )
       }
     >
+      {profileData && <h3 dir="auto" className="mb-3 text-balance wrap-anywhere text-lg font-bold leading-snug">{profileData.profile.name}</h3>}
       <CustomerProfileBody
         loading={loading}
         profileData={profileData}
-        onAccountChange={onAccountChange} onCorrectPayment={onCorrectPayment}
+        onAccountChange={onAccountChange}
+        onCorrectPayment={onCorrectPayment}
         isAr={isAr}
         locale={locale}
       />
@@ -792,11 +861,7 @@ function CustomerProfileSheet({
 }
 
 function invalidateCustomerCache() {
-  mobileCache.invalidateTags([
-    MOBILE_CACHE_TAGS.CUSTOMERS,
-    MOBILE_CACHE_TAGS.DEBTS,
-    MOBILE_CACHE_TAGS.DASHBOARD,
-  ]);
+  mobileCache.invalidateTags([MOBILE_CACHE_TAGS.CUSTOMERS, MOBILE_CACHE_TAGS.DEBTS, MOBILE_CACHE_TAGS.DASHBOARD]);
 }
 
 function CustomersTabSwitch({
@@ -812,11 +877,17 @@ function CustomersTabSwitch({
   isAr: boolean;
   onSelect: (t: 'all' | 'debts') => void;
 }) {
+  function handleAllChange() {
+    return onSelect('all');
+  }
+  function handleDebtsChange() {
+    return onSelect('debts');
+  }
   return (
     <div className="grid grid-cols-2 p-1 rounded-2xl bg-neutral-200/75 dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800">
       <button
         type="button"
-        onClick={() => onSelect('all')}
+        onClick={handleAllChange}
         className={clsx(
           'min-h-[44px] rounded-xl text-xs font-bold transition-colors',
           tab === 'all'
@@ -828,7 +899,7 @@ function CustomersTabSwitch({
       </button>
       <button
         type="button"
-        onClick={() => onSelect('debts')}
+        onClick={handleDebtsChange}
         className={clsx(
           'min-h-[44px] rounded-xl text-xs font-bold transition-colors',
           tab === 'debts'
@@ -878,9 +949,7 @@ function DeleteCustomerSheet({
       }
     >
       <p className="text-sm text-neutral-600 dark:text-neutral-300">
-        {isAr
-          ? `هل تريد حذف العميل "${customer?.name}"؟`
-          : `Delete customer "${customer?.name}"?`}
+        {isAr ? `هل تريد حذف العميل "${customer?.name}"؟` : `Delete customer "${customer?.name}"?`}
       </p>
     </BottomSheet>
   );
@@ -892,9 +961,7 @@ export default function MobileCustomersPage() {
   const searchParams = useSearchParams();
   const { showToast } = useMobileToast();
 
-  const [tab, setTab] = useState<'all' | 'debts'>(
-    searchParams.get('tab') === 'debts' ? 'debts' : 'all',
-  );
+  const [tab, setTab] = useState<'all' | 'debts'>(searchParams.get('tab') === 'debts' ? 'debts' : 'all');
   const [customers, setCustomers] = useState<CustomerRow[]>(
     () => mobileCache.peek<CustomerRow[]>('customers:list') ?? [],
   );
@@ -971,32 +1038,30 @@ export default function MobileCustomersPage() {
     setVisibleCount(40);
   }, []);
 
-  const openCreate = () => {
+  function openCreate() {
     setEditing(null);
     setName('');
     setPhone('');
     setGovernorate('');
     setAddress('');
     setFormOpen(true);
-  };
+  }
 
-  const openEdit = (c: CustomerRow) => {
+  function openEdit(c: CustomerRow) {
     setEditing(c);
     setName(c.name);
     setPhone(c.phone || '');
     setGovernorate(c.governorate || '');
     setAddress(c.address || '');
     setFormOpen(true);
-  };
+  }
 
   const handleSave = async () => {
     if (!name.trim() || saving) return;
     setSaving(true);
     try {
       const payload = { name, phone, address, governorate };
-      const res = editing
-        ? await updateCustomer(editing.id, payload)
-        : await createCustomer(payload);
+      const res = editing ? await updateCustomer(editing.id, payload) : await createCustomer(payload);
       if (!res.success) {
         showToast(res.error || (isAr ? 'تعذر حفظ العميل.' : 'Failed to save customer.'), 'error');
         return;
@@ -1015,9 +1080,16 @@ export default function MobileCustomersPage() {
     const res = await deleteCustomer(confirmDeleteCustomer.id);
     setConfirmDeleteCustomer(null);
     if (!res.success) {
-      showToast(res.error === 'active_invoice_draft'
-                ? (isAr ? 'احفظ مسودة تعديل الفاتورة أو ألغِها قبل حذف العميل.' : 'Save or discard the invoice edit draft before deleting this customer.')
-                : res.error || (isAr ? 'تعذر حذف العميل.' : 'Cannot delete customer.'), 'error');
+      showToast(
+        res.error === 'active_invoice_draft'
+          ? localizedText(
+              isAr,
+              'احفظ مسودة تعديل الفاتورة أو ألغِها قبل حذف العميل.',
+              'Save or discard the invoice edit draft before deleting this customer.',
+            )
+          : res.error || localizedText(isAr, 'تعذر حذف العميل.', 'Cannot delete customer.'),
+        'error',
+      );
       return;
     }
     invalidateCustomerCache();
@@ -1033,14 +1105,9 @@ export default function MobileCustomersPage() {
       header: true,
       skipEmptyLines: true,
       complete: (results) => {
-        const rows = (results.data as ParsedCsvCustomer[]).filter(
-          (r) => r.name && r.name.trim() !== '',
-        );
+        const rows = (results.data as ParsedCsvCustomer[]).filter((r) => r.name && r.name.trim() !== '');
         if (rows.length === 0) {
-          showToast(
-            isAr ? 'الملف لا يحتوي على عمود name صالح.' : 'CSV needs a valid "name" column.',
-            'error',
-          );
+          showToast(isAr ? 'الملف لا يحتوي على عمود name صالح.' : 'CSV needs a valid "name" column.', 'error');
           return;
         }
         setParsedRows(rows);
@@ -1069,9 +1136,7 @@ export default function MobileCustomersPage() {
       setParsedRows(null);
       setBulkOpen(false);
       showToast(
-        isAr
-          ? `تم استيراد ${parsedRows.length} عميل بنجاح.`
-          : `Imported ${parsedRows.length} customers.`,
+        isAr ? `تم استيراد ${parsedRows.length} عميل بنجاح.` : `Imported ${parsedRows.length} customers.`,
         'success',
       );
       await refreshData();
@@ -1095,11 +1160,96 @@ export default function MobileCustomersPage() {
     }
   };
 
-  const totalDebt = useMemo(
-    () => clientDebts.reduce((sum, c) => sum + c.balance, 0),
-    [clientDebts],
-  );
+  const totalDebt = useMemo(() => clientDebts.reduce((sum, c) => sum + c.balance, 0), [clientDebts]);
 
+  function handleRefreshData() {
+    return void refreshData();
+  }
+  function handleCustomersAllTabOpenBulk() {
+    setParsedRows(null);
+    setBulkOpen(true);
+  }
+  function handleOpenProfile(id: string) {
+    return void openProfile(id);
+  }
+  function handleSetVisibleCount() {
+    return setVisibleCount((prev) => prev + 40);
+  }
+  function handleSetVisibleDebtsCount() {
+    return setVisibleDebtsCount((prev) => prev + 40);
+  }
+  function handleSetFormOpen() {
+    return setFormOpen(false);
+  }
+  function triggerSave() {
+    return void handleSave();
+  }
+  function handleSetBulkOpen() {
+    return setBulkOpen(false);
+  }
+  function triggerCsvFile(e: React.ChangeEvent<HTMLInputElement, Element>) {
+    return void handleCsvFile(e);
+  }
+  function triggerUploadBulk() {
+    return void handleUploadBulk();
+  }
+  function handleSetConfirmDeleteCustomer() {
+    return setConfirmDeleteCustomer(null);
+  }
+  function triggerDeleteConfirmed() {
+    return void handleDeleteConfirmed();
+  }
+  function handleSetProfileOpen() {
+    return setProfileOpen(false);
+  }
+  function handleCustomerProfileSheetAccountChange() {
+    if (!profileData) return;
+    const id = profileData.profile.id;
+    invalidateCustomerCache();
+    void getCustomerProfile(id)
+      .then((data) => setProfileData((cur) => (cur?.profile.id === id ? data : cur)))
+      .catch(() => undefined);
+    void refreshData().catch(() => undefined);
+  }
+  function handleCustomerProfileSheetPrint() {
+    if (profileData) {
+      printHtmlDocument(buildCustomerStatementHtml(profileData, isAr, locale));
+    }
+  }
+  function handleSetCorrectingPaymentId() {
+    return setCorrectingPaymentId(null);
+  }
+  function handlePaymentCorrectionDialogSaved(
+    { id, balance }: { id: string; balance: number },
+    operation: 'edit' | 'cancel',
+  ) {
+    setCorrectingPaymentId(null);
+    showToast(paymentCorrectionNotice(operation, isAr), 'success');
+    invalidateCustomerCache();
+    if (!profileData) return;
+    const customerId = profileData.profile.id;
+    setProfileData((current) => {
+      function resolveOperation() {
+        if (operation === 'cancel') return current?.payments?.filter((payment) => payment.id !== id);
+        return current?.payments;
+      }
+      return current?.profile.id === customerId
+        ? {
+            ...current,
+            profile: { ...current.profile, balance },
+            payments: resolveOperation(),
+          }
+        : current;
+    });
+    void getCustomerProfile(customerId)
+      .then((data) => {
+        setProfileData((current) => (current?.profile.id === customerId ? data : current));
+      })
+      .catch(() =>
+        showToast(isAr ? 'تعذر تحديث كشف العميل.' : 'Could not refresh the customer statement.', 'error'),
+      );
+    void refreshData().catch(() => undefined);
+  }
   return (
     <div className="space-y-4">
       <CustomersTabSwitch
@@ -1120,16 +1270,13 @@ export default function MobileCustomersPage() {
           isAr={isAr}
           locale={locale}
           onSearchChange={handleSearchChange}
-          onRefresh={() => void refreshData()}
+          onRefresh={handleRefreshData}
           onOpenCreate={openCreate}
-          onOpenBulk={() => {
-            setParsedRows(null);
-            setBulkOpen(true);
-          }}
-          onOpenProfile={(id) => void openProfile(id)}
+          onOpenBulk={handleCustomersAllTabOpenBulk}
+          onOpenProfile={handleOpenProfile}
           onEdit={openEdit}
           onDelete={setConfirmDeleteCustomer}
-          onLoadMore={() => setVisibleCount((prev) => prev + 40)}
+          onLoadMore={handleSetVisibleCount}
         />
       ) : (
         <CustomerDebtsTab
@@ -1138,8 +1285,8 @@ export default function MobileCustomersPage() {
           visibleDebtsCount={visibleDebtsCount}
           isAr={isAr}
           locale={locale}
-          onOpenProfile={(id) => void openProfile(id)}
-          onLoadMore={() => setVisibleDebtsCount((prev) => prev + 40)}
+          onOpenProfile={handleOpenProfile}
+          onLoadMore={handleSetVisibleDebtsCount}
         />
       )}
 
@@ -1152,12 +1299,12 @@ export default function MobileCustomersPage() {
         address={address}
         saving={saving}
         isAr={isAr}
-        onClose={() => setFormOpen(false)}
+        onClose={handleSetFormOpen}
         onNameChange={setName}
         onPhoneChange={setPhone}
         onGovChange={setGovernorate}
         onAddressChange={setAddress}
-        onSave={() => void handleSave()}
+        onSave={triggerSave}
       />
 
       <CustomerBulkCsvSheet
@@ -1165,16 +1312,16 @@ export default function MobileCustomersPage() {
         parsedRows={parsedRows}
         uploadingBulk={uploadingBulk}
         isAr={isAr}
-        onClose={() => setBulkOpen(false)}
-        onFileChange={(e) => void handleCsvFile(e)}
-        onUpload={() => void handleUploadBulk()}
+        onClose={handleSetBulkOpen}
+        onFileChange={triggerCsvFile}
+        onUpload={triggerUploadBulk}
       />
 
       <DeleteCustomerSheet
         customer={confirmDeleteCustomer}
         isAr={isAr}
-        onClose={() => setConfirmDeleteCustomer(null)}
-        onConfirm={() => void handleDeleteConfirmed()}
+        onClose={handleSetConfirmDeleteCustomer}
+        onConfirm={triggerDeleteConfirmed}
       />
 
       <CustomerProfileSheet
@@ -1183,44 +1330,18 @@ export default function MobileCustomersPage() {
         profileData={profileData}
         isAr={isAr}
         locale={locale}
-        onClose={() => setProfileOpen(false)}
-        onAccountChange={()=>{
-          if(!profileData)return;
-          const id=profileData.profile.id;
-          invalidateCustomerCache();
-          void getCustomerProfile(id).then(data=>setProfileData(cur=>cur?.profile.id===id?data:cur)).catch(()=>undefined);
-          void refreshData().catch(()=>undefined);
-        }}
+        onClose={handleSetProfileOpen}
+        onAccountChange={handleCustomerProfileSheetAccountChange}
         onCorrectPayment={setCorrectingPaymentId}
-        onPrint={() => {
-          if (profileData) {
-            printHtmlDocument(buildCustomerStatementHtml(profileData, isAr, locale));
-          }
-        }}
+        onPrint={handleCustomerProfileSheetPrint}
       />
       {correctingPaymentId && profileData && (
         <PaymentCorrectionDialog
           key={correctingPaymentId}
           kind="customer"
           paymentId={correctingPaymentId}
-          onClose={() => setCorrectingPaymentId(null)}
-          onSaved={({ id, balance }, operation) => {
-            setCorrectingPaymentId(null);
-            showToast(paymentCorrectionNotice(operation, isAr), 'success');
-            invalidateCustomerCache();
-            const customerId = profileData.profile.id;
-            setProfileData((current) => current?.profile.id === customerId
-              ? {
-                  ...current,
-                  profile: { ...current.profile, balance },
-                  payments: operation === 'cancel' ? current.payments?.filter((payment) => payment.id !== id) : current.payments,
-                }
-              : current);
-            void getCustomerProfile(customerId).then((data) => {
-              setProfileData((current) => current?.profile.id === customerId ? data : current);
-            }).catch(() => showToast(isAr ? 'تعذر تحديث كشف العميل.' : 'Could not refresh the customer statement.', 'error'));
-            void refreshData().catch(() => undefined);
-          }}
+          onClose={handleSetCorrectingPaymentId}
+          onSaved={handlePaymentCorrectionDialogSaved}
         />
       )}
     </div>

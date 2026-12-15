@@ -1,8 +1,4 @@
-import {
-  normalizePaymentMethod,
-  roundCurrency,
-  type PaymentMethod,
-} from './customer-payments';
+import { normalizePaymentMethod, roundCurrency, type PaymentMethod } from './customer-payments';
 
 export type SupplierSettlementMode = 'FULL' | 'PARTIAL' | 'UNPAID';
 
@@ -314,9 +310,7 @@ function parseSupplyMetaObject(parsed: Partial<SupplierSupplyMetadata>): Supplie
   const totalAmount = roundCurrency(parsed.totalAmount);
   const amountPaid = roundCurrency(Number(parsed.amountPaid ?? 0));
   const unpaidAmount = roundCurrency(
-    typeof parsed.unpaidAmount === 'number'
-      ? parsed.unpaidAmount
-      : Math.max(0, totalAmount - amountPaid),
+    typeof parsed.unpaidAmount === 'number' ? parsed.unpaidAmount : Math.max(0, totalAmount - amountPaid),
   );
   const previousBalance = roundCurrency(Number(parsed.previousBalance ?? 0));
   const newBalance = roundCurrency(
@@ -374,9 +368,7 @@ function parsePaymentMetaObject(parsed: Partial<SupplierPaymentMetadata>): Suppl
   };
 }
 
-export function parseSupplierLedgerMetadata(
-  raw: string | null | undefined,
-): SupplierLedgerMetadata | null {
+export function parseSupplierLedgerMetadata(raw: string | null | undefined): SupplierLedgerMetadata | null {
   if (!raw || typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   if (!trimmed.startsWith('{')) return null;
@@ -408,31 +400,50 @@ export function extractSupplierLedgerFromAuditLogs(
 ): SupplierLedgerEntry[] {
   const entries: SupplierLedgerEntry[] = [];
 
-  for (const log of logs) {
+  function appendReturn(log: AuditLogSupplierRow) {
     if (log.reason?.includes('"SUPPLIER_RETURN"')) {
       let returned: Record<string, unknown> | null = null;
-      try { returned = JSON.parse(log.reason); } catch { /* Skip invalid audit records. */ }
+      try {
+        returned = JSON.parse(log.reason);
+      } catch {
+        /* Skip invalid audit records. */
+      }
       if (returned?.kind === 'SUPPLIER_RETURN' && typeof returned.supplierId === 'string') {
         if (!supplierId || supplierId === returned.supplierId) {
           entries.push({
-            id: log.id, entryId: log.id, kind: 'SUPPLIER_RETURN', supplierId: returned.supplierId,
-            supplierName: String(returned.supplierName ?? ''), totalAmount: Number(returned.totalCredit),
-            amountPaid: 0, unpaidAmount: 0, previousBalance: Number(returned.previousBalance),
-            balanceAfter: Number(returned.remainingBalance), creditAmount: Number(returned.creditAmount),
-            cashRecovery: Number(returned.cashRecovery), method: 'OTHER', eventDate: null,
-            recordedAt: new Date(log.timestamp).toISOString(), recordedBy: log.user?.name || log.user?.username || 'System',
-            itemsSummary: '', notes: '', transactionId: String(returned.transactionId ?? '') || null,
+            id: log.id,
+            entryId: log.id,
+            kind: 'SUPPLIER_RETURN',
+            supplierId: returned.supplierId,
+            supplierName: String(returned.supplierName ?? ''),
+            totalAmount: Number(returned.totalCredit),
+            amountPaid: 0,
+            unpaidAmount: 0,
+            previousBalance: Number(returned.previousBalance),
+            balanceAfter: Number(returned.remainingBalance),
+            creditAmount: Number(returned.creditAmount),
+            cashRecovery: Number(returned.cashRecovery),
+            method: 'OTHER',
+            eventDate: null,
+            recordedAt: new Date(log.timestamp).toISOString(),
+            recordedBy: log.user?.name || log.user?.username || 'System',
+            itemsSummary: '',
+            notes: '',
+            transactionId: String(returned.transactionId ?? '') || null,
           });
         }
-        continue;
+        return true;
       }
     }
+    return false;
+  }
+  for (const log of logs) {
+    if (appendReturn(log)) continue;
     const meta = parseSupplierLedgerMetadata(log.reason);
     if (!meta) continue;
     if (supplierId && meta.supplierId !== supplierId) continue;
 
-    const recordedAt =
-      log.timestamp instanceof Date ? log.timestamp.toISOString() : String(log.timestamp);
+    const recordedAt = log.timestamp instanceof Date ? log.timestamp.toISOString() : String(log.timestamp);
     const recordedBy = log.user?.name || log.user?.username || 'System';
 
     if (meta.kind === 'SUPPLIER_SUPPLY') {

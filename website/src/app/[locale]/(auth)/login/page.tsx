@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useState, type FormEvent } from 'react';
 import {
   Eye,
@@ -39,51 +40,50 @@ function TopUtilityBar({
   return (
     <header className="w-full bg-white dark:bg-card border-b border-border/60 pt-safe shrink-0">
       <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-4">
-      <div className="flex items-center gap-2.5 shrink-0">
-        <div className="w-9 h-9 rounded-xl bg-card border border-border p-1 flex items-center justify-center overflow-hidden">
-          <img
-            src="/zone-logo.png"
-            alt="ZONE ERP"
-            width={36}
-            height={36}
-            loading="eager"
-            className="w-full h-full object-contain rounded-lg"
-          />
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-card border border-border p-1 flex items-center justify-center overflow-hidden">
+            <Image
+              unoptimized
+              src="/zone-logo.png"
+              alt="ZONE ERP"
+              width={36}
+              height={36}
+              loading="eager"
+              className="w-full h-full object-contain rounded-lg"
+            />
+          </div>
+          <span className="text-base font-extrabold tracking-tight whitespace-nowrap">ZONE ERP</span>
         </div>
-        <span className="text-base font-extrabold tracking-tight whitespace-nowrap">
-          ZONE ERP
-        </span>
-      </div>
 
-      <div className="flex items-center gap-2 shrink-0">
-        <ApkDownloadButton isAr={isRtl} variant="toolbar" />
-        {mobileAppUrl && (
+        <div className="flex items-center gap-2 shrink-0">
+          <ApkDownloadButton isAr={isRtl} variant="toolbar" />
+          {mobileAppUrl && (
+            <button
+              type="button"
+              onClick={onSwitchToAndroid}
+              className="h-10 px-3.5 rounded-xl bg-card border border-border hover:bg-secondary text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <Smartphone size={15} className="text-primary" />
+              <span>{isRtl ? 'نسخة الأندرويد' : 'Android App'}</span>
+            </button>
+          )}
           <button
             type="button"
-            onClick={onSwitchToAndroid}
-            className="h-10 px-3.5 rounded-xl bg-card border border-border hover:bg-secondary text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            className="w-10 h-10 rounded-xl bg-card border border-border hover:bg-secondary flex items-center justify-center transition-colors"
           >
-            <Smartphone size={15} className="text-primary" />
-            <span>{isRtl ? 'نسخة الأندرويد' : 'Android App'}</span>
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
           </button>
-        )}
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          aria-label={theme === 'dark' ? 'Light mode' : 'Dark mode'}
-          className="w-10 h-10 rounded-xl bg-card border border-border hover:bg-secondary flex items-center justify-center transition-colors"
-        >
-          {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-        </button>
-        <button
-          type="button"
-          onClick={onToggleLocale}
-          className="h-10 px-3 rounded-xl bg-card border border-border hover:bg-secondary text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
-        >
-          <Globe size={15} />
-          <span>{isRtl ? 'EN' : 'عربي'}</span>
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={onToggleLocale}
+            className="h-10 px-3 rounded-xl bg-card border border-border hover:bg-secondary text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
+          >
+            <Globe size={15} />
+            <span>{isRtl ? 'EN' : 'عربي'}</span>
+          </button>
+        </div>
       </div>
     </header>
   );
@@ -199,9 +199,7 @@ export default function LoginPage() {
         body: JSON.stringify({ email, password }),
       });
 
-      const payload = (await response.json().catch(() => null)) as
-        | { success?: boolean; error?: string }
-        | null;
+      const payload = (await response.json().catch(() => null)) as { success?: boolean; error?: string } | null;
 
       if (!response.ok || !payload?.success) {
         setError(payload?.error || t('invalidCredentials'));
@@ -214,9 +212,9 @@ export default function LoginPage() {
         credentials: 'same-origin',
         cache: 'no-store',
       });
-      const sessionPayload = (await sessionResponse.json().catch(() => null)) as
-        | { authenticated?: boolean }
-        | null;
+      const sessionPayload = (await sessionResponse.json().catch(() => null)) as {
+        authenticated?: boolean;
+      } | null;
 
       if (!sessionPayload?.authenticated) {
         setCookiesBlocked(true);
@@ -235,23 +233,32 @@ export default function LoginPage() {
   const rawMobileAppUrl = (process.env.NEXT_PUBLIC_MOBILE_APP_URL || '').trim();
   const mobileAppUrl = rawMobileAppUrl.endsWith('/') ? rawMobileAppUrl.slice(0, -1) : rawMobileAppUrl;
 
-  const switchToAndroid = () => {
+  function switchToAndroid() {
     if (!mobileAppUrl) return;
     window.location.assign(`${mobileAppUrl}/${locale}/m/login`);
-  };
+  }
 
+  function handleRouterReplace() {
+    return router.replace(pathname, { locale: isRtl ? 'en' : 'ar' });
+  }
+  function handleSetHintMessage() {
+    return setHintMessage(t('forgotPasswordHint'));
+  }
+  function handleSetShowPassword() {
+    return setShowPassword((prev) => !prev);
+  }
+  function handleSetHintMessage2() {
+    return setHintMessage(t('contactAdminHint'));
+  }
   return (
-    <div
-      className="min-h-screen bg-background text-foreground flex flex-col"
-      dir={isRtl ? 'rtl' : 'ltr'}
-    >
+    <div className="min-h-screen bg-background text-foreground flex flex-col" dir={isRtl ? 'rtl' : 'ltr'}>
       <TopUtilityBar
         isRtl={isRtl}
         mobileAppUrl={mobileAppUrl}
         onSwitchToAndroid={switchToAndroid}
         theme={theme}
         onToggleTheme={toggleTheme}
-        onToggleLocale={() => router.replace(pathname, { locale: isRtl ? 'en' : 'ar' })}
+        onToggleLocale={handleRouterReplace}
       />
 
       {/* Main Split Content */}
@@ -264,7 +271,8 @@ export default function LoginPage() {
             <div className="p-7 sm:p-8">
               <div className="mb-7 space-y-2">
                 <div className="w-14 h-14 rounded-2xl bg-secondary border border-border p-2 flex items-center justify-center mb-4 lg:hidden">
-                  <img
+                  <Image
+                    unoptimized
                     src="/zone-logo.png"
                     alt="ZONE ERP"
                     width={56}
@@ -273,9 +281,7 @@ export default function LoginPage() {
                     className="w-full h-full object-contain rounded-lg"
                   />
                 </div>
-                <h2 className="text-2xl font-extrabold tracking-tight text-foreground">
-                  {t('title')}
-                </h2>
+                <h2 className="text-2xl font-extrabold tracking-tight text-foreground">{t('title')}</h2>
                 <p className="text-sm text-muted-foreground">{t('description')}</p>
               </div>
 
@@ -330,7 +336,7 @@ export default function LoginPage() {
                     </label>
                     <button
                       type="button"
-                      onClick={() => setHintMessage(t('forgotPasswordHint'))}
+                      onClick={handleSetHintMessage}
                       className="text-xs text-primary hover:underline font-semibold"
                     >
                       {t('forgotPassword')}
@@ -352,7 +358,7 @@ export default function LoginPage() {
                     />
                     <button
                       type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
+                      onClick={handleSetShowPassword}
                       aria-label={showPassword ? t('hidePassword') : t('showPassword')}
                       title={showPassword ? t('hidePassword') : t('showPassword')}
                       className="h-full px-3.5 shrink-0 flex items-center text-muted-foreground hover:text-foreground transition-colors"
@@ -376,7 +382,7 @@ export default function LoginPage() {
               {t('noAccount')}{' '}
               <button
                 type="button"
-                onClick={() => setHintMessage(t('contactAdminHint'))}
+                onClick={handleSetHintMessage2}
                 className="text-primary font-bold hover:underline cursor-pointer"
               >
                 {t('contactAdmin')}

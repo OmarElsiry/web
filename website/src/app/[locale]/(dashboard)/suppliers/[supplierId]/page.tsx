@@ -23,13 +23,33 @@ export default function SupplierPage() {
   const [correctingPaymentId, setCorrectingPaymentId] = useState<string | null>(null);
   const [paymentNotice, setPaymentNotice] = useState('');
   const [activeForm, setActiveForm] = useState<'supply' | 'payment' | null>(null);
-  const suppliers = useMemo(() => detail ? [detail.supplier] : [], [detail]);
+  const suppliers = useMemo(() => (detail ? [detail.supplier] : []), [detail]);
 
   function finish() {
     setActiveForm(null);
     refresh();
   }
 
+  function handleSetEditingOrderId() {
+    return setEditingOrderId(null);
+  }
+  function handleSetActiveForm() {
+    return setActiveForm('supply');
+  }
+  function handleSetActiveForm2() {
+    return setActiveForm('payment');
+  }
+  function handleSetCorrectingPaymentId() {
+    return setCorrectingPaymentId(null);
+  }
+  function handlePaymentCorrectionDialogSaved(_: { id: string; balance: number }, operation: 'edit' | 'cancel') {
+    setCorrectingPaymentId(null);
+    setPaymentNotice(paymentCorrectionNotice(operation, isAr));
+    refresh();
+  }
+  function handleSetActiveForm3() {
+    return setActiveForm(null);
+  }
   return (
     <div className="mx-auto max-w-3xl space-y-4" dir={isAr ? 'rtl' : 'ltr'}>
       {loadError && (
@@ -51,9 +71,26 @@ export default function SupplierPage() {
       )}
       {detail?.supplier.id === supplierId && (
         <>
-          <OrderEditing key={supplierId} kind="supplier" supplierId={supplierId} orderId={editingOrderId} onClose={() => setEditingOrderId(null)} onChanged={refresh} />
-          {paymentNotice && <p role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{paymentNotice}</p>}
-          <AccountLedger key={supplierId} kind="supplier" id={supplierId} balance={detail.supplier.balance} onChange={refresh} />
+          <OrderEditing
+            key={supplierId}
+            kind="supplier"
+            supplierId={supplierId}
+            orderId={editingOrderId}
+            onClose={handleSetEditingOrderId}
+            onChanged={refresh}
+          />
+          {paymentNotice && (
+            <p role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+              {paymentNotice}
+            </p>
+          )}
+          <AccountLedger
+            key={supplierId}
+            kind="supplier"
+            id={supplierId}
+            balance={detail.supplier.balance}
+            onChange={refresh}
+          />
           <SupplierDetail
             detail={detail}
             isAr={isAr}
@@ -61,23 +98,19 @@ export default function SupplierPage() {
             currency={currency}
             onEditReceipt={setEditingOrderId}
             onCorrectPayment={setCorrectingPaymentId}
-            onOpenSupply={() => setActiveForm('supply')}
-            onOpenPayment={() => setActiveForm('payment')}
+            onOpenSupply={handleSetActiveForm}
+            onOpenPayment={handleSetActiveForm2}
           />
           {correctingPaymentId && (
             <PaymentCorrectionDialog
               key={correctingPaymentId}
               kind="supplier"
               paymentId={correctingPaymentId}
-              onClose={() => setCorrectingPaymentId(null)}
-              onSaved={(_, operation) => {
-                setCorrectingPaymentId(null);
-                setPaymentNotice(paymentCorrectionNotice(operation, isAr));
-                refresh();
-              }}
+              onClose={handleSetCorrectingPaymentId}
+              onSaved={handlePaymentCorrectionDialogSaved}
             />
           )}
-          {activeForm === 'supply'  && (
+          {activeForm === 'supply' && (
             <RecordSupplyModal
               isOpen
               isAr={isAr}
@@ -85,12 +118,19 @@ export default function SupplierPage() {
               currency={currency}
               suppliers={suppliers}
               initialSupplierId={supplierId}
-              onClose={() => setActiveForm(null)}
+              onClose={handleSetActiveForm3}
               onSuccess={finish}
             />
           )}
           {activeForm === 'payment' && (
-            <PaySupplierModal supplier={detail.supplier} isAr={isAr} locale={locale} currency={currency} onClose={() => setActiveForm(null)} onSuccess={finish} />
+            <PaySupplierModal
+              supplier={detail.supplier}
+              isAr={isAr}
+              locale={locale}
+              currency={currency}
+              onClose={handleSetActiveForm3}
+              onSuccess={finish}
+            />
           )}
         </>
       )}

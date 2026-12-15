@@ -264,7 +264,7 @@ function HelpTopic({ topic, language }: { topic: Topic; language: 'ar' | 'en' })
         <ChevronDown aria-hidden size={16} className="shrink-0 text-muted-foreground group-open:rotate-180" />
       </summary>
       <div className="space-y-3 border-t border-neutral-100 px-4 py-3 dark:border-neutral-800">
-        <ol className="list-decimal space-y-2 ps-6 text-[13px] leading-relaxed text-neutral-700 dark:text-neutral-200">
+        <ol className="list-decimal space-y-2 ps-6 text-base leading-relaxed text-neutral-700 dark:text-neutral-200">
           {copy.steps.map((step, index) => {
             const stepNumber = index + 1;
             const screenshot = topic.id === 'payables' && paymentScreenshots[stepNumber as keyof typeof paymentScreenshots];
@@ -275,6 +275,9 @@ function HelpTopic({ topic, language }: { topic: Topic; language: 'ar' | 'en' })
                 <p>{step}</p>
                 {screenshot && (
                   <figure className="my-3 max-w-sm">
+                    <a className="mb-2 inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-bold underline" href={imageUrl} target="_blank" rel="noopener noreferrer">
+                      {language === 'ar' ? 'فتح الصورة بالحجم الكامل ↗' : 'Open full-size image ↗'}
+                    </a>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={imageUrl} alt={screenshot[language]} loading="lazy" className="h-auto w-full rounded-lg border border-neutral-200 dark:border-neutral-700" />
                   </figure>
@@ -300,7 +303,7 @@ export default async function MobileHelpPage({ params }: { params: Promise<{ loc
     <div className="mx-auto max-w-2xl space-y-3">
       <header className="space-y-1 pb-1">
         <h1 className="text-xl font-extrabold text-neutral-900 dark:text-neutral-50">{isAr ? 'دليل الاستخدام' : 'User Guide'}</h1>
-        <p className="text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-300">
+        <p className="text-base leading-relaxed text-neutral-600 dark:text-neutral-300">
           {isAr ? 'افتح الموضوع الذي تحتاجه. إذا لم تجد شاشة في قائمتك، راجع مسؤول النظام لتأكيد صلاحيتك.' : 'Open a topic for step-by-step help. If a screen is missing from your menu, check your permissions with an administrator.'}
         </p>
       </header>

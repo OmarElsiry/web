@@ -50,10 +50,7 @@ function removeBlocksByTag(input: string, tagName: string): string {
 }
 
 export function stripHtmlTags(htmlFragment: string): string {
-  const withoutStyleAndScript = removeBlocksByTag(
-    removeBlocksByTag(htmlFragment, 'style'),
-    'script',
-  );
+  const withoutStyleAndScript = removeBlocksByTag(removeBlocksByTag(htmlFragment, 'style'), 'script');
   let text = '';
   let inTag = false;
 
@@ -90,6 +87,16 @@ export function extractTablesToCsv(html: string): string | null {
   const rowRegex = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
   const cellRegex = /<(th|td)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
 
+  function readCells(row: string) {
+    const cells: string[] = [];
+    let cellMatch: RegExpExecArray | null;
+    while ((cellMatch = cellRegex.exec(row)) !== null) {
+      cells.push(sanitizeCsvValue(stripHtmlTags(cellMatch[3])));
+      const span = /\bcolspan\s*=\s*["']?(\d+)/i.exec(cellMatch[2]);
+      if (span) cells.push(...Array(Math.max(0, Math.min(100, Number(span[1])) - 1)).fill(''));
+    }
+    return cells;
+  }
   const csvLines: string[] = [];
   let tableMatch: RegExpExecArray | null;
 
@@ -100,13 +107,7 @@ export function extractTablesToCsv(html: string): string | null {
     const tableBody = tableMatch[1];
     let rowMatch: RegExpExecArray | null;
     while ((rowMatch = rowRegex.exec(tableBody)) !== null) {
-      const cells: string[] = [];
-      let cellMatch: RegExpExecArray | null;
-      while ((cellMatch = cellRegex.exec(rowMatch[1])) !== null) {
-        cells.push(sanitizeCsvValue(stripHtmlTags(cellMatch[3])));
-        const span = /\bcolspan\s*=\s*["']?(\d+)/i.exec(cellMatch[2]);
-        if (span) cells.push(...Array(Math.max(0, Math.min(100, Number(span[1])) - 1)).fill(''));
-      }
+      const cells = readCells(rowMatch[1]);
       if (cells.length > 0 && cells.some((c) => c !== '' && c !== '""')) {
         csvLines.push(cells.join(','));
       }
@@ -155,10 +156,7 @@ export function detectLocaleFromHtml(html: string): 'ar' | 'en' {
   return 'en';
 }
 
-export function buildStandaloneReportHtml(
-  html: string,
-  options?: ReportExportOptions,
-): string {
+export function buildStandaloneReportHtml(html: string, options?: ReportExportOptions): string {
   const hasHtmlTag = /<html[\s>]/i.test(html);
   const isAr = (options?.locale ?? detectLocaleFromHtml(html)) === 'ar';
   const printBtnLabel = isAr ? 'طباعة / حفظ كـ PDF' : 'Print / Save as PDF';

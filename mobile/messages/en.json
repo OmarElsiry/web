@@ -505,8 +505,8 @@
       "delete": "Remove Access"
     },
     "modal": {
-      "createTitle": "Onboard New Staff Member",
-      "editTitle": "Modify Staff Access",
+      "createTitle": "Create Team Member",
+      "editTitle": "Edit User & Permissions",
       "fullName": "Full Name",
       "username": "System Handle",
       "email": "Business Email",

@@ -99,7 +99,8 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     keywords: 'login dashboard start navigation dark light theme language ctrl+k بحث لوحة التحكم دخول تنقل',
     screenshots: [{
       step: 2,
-      src: '/guide/dashboard.jpg',
+      src: '/guide/dashboard-en.png',
+      srcAr: '/guide/dashboard-ar.png',
       captionAr: 'لوحة التحكم الرئيسية وبطاقات المؤشرات السريعة',
       captionEn: 'Main Dashboard overview and live KPI cards',
     }],

@@ -1,5 +1,7 @@
 'use client';
 
+import { localizedText } from '@/lib/localized-text';
+import Image from 'next/image';
 import React, { useState, type FormEvent } from 'react';
 import { useLocale } from 'next-intl';
 import { useRouter } from '@/i18n/routing';
@@ -76,12 +78,15 @@ function MobileLoginTopBar({
   onToggleTheme: () => void;
   onToggleLocale: () => void;
 }) {
+  function handleButtonClick() {
+    return window.location.assign(`${websiteUrl}/${locale}/login`);
+  }
   return (
     <div className="max-w-md w-full mx-auto flex items-center justify-between">
       {websiteUrl ? (
         <button
           type="button"
-          onClick={() => window.location.assign(`${websiteUrl}/${locale}/login`)}
+          onClick={handleButtonClick}
           className="min-h-[44px] px-3 rounded-xl text-xs font-semibold text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-neutral-800 flex items-center gap-1.5 transition-colors"
         >
           <Monitor size={15} />
@@ -96,14 +101,14 @@ function MobileLoginTopBar({
           type="button"
           onClick={onToggleTheme}
           aria-label={theme === 'dark' ? 'Light mode' : 'Dark mode'}
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-neutral-800 transition-colors"
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-neutral-800 transition-colors"
         >
           {theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
         </button>
         <button
           type="button"
           onClick={onToggleLocale}
-          className="min-h-[44px] px-3 rounded-full text-xs font-bold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200/70 dark:hover:bg-neutral-800 transition-colors"
+          className="min-h-[44px] px-3 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-sm font-bold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200/70 dark:hover:bg-neutral-800 transition-colors"
         >
           {isAr ? 'EN' : 'عربي'}
         </button>
@@ -121,12 +126,8 @@ function getLoginCopy(isAr: boolean, showPassword: boolean) {
     emailLabel: isAr ? 'البريد الإلكتروني' : 'Email address',
     passwordLabel: isAr ? 'كلمة المرور' : 'Password',
     togglePasswordLabel: showPassword
-      ? isAr
-        ? 'إخفاء كلمة المرور'
-        : 'Hide password'
-      : isAr
-        ? 'إظهار كلمة المرور'
-        : 'Show password',
+      ? localizedText(isAr, 'إخفاء كلمة المرور', 'Hide password')
+      : localizedText(isAr, 'إظهار كلمة المرور', 'Show password'),
     submitLabel: isAr ? 'تسجيل الدخول' : 'Sign In',
     rememberDeviceLabel: isAr ? 'البقاء مسجّل الدخول على هذا الجهاز' : 'Keep me signed in on this device',
     networkError: isAr
@@ -141,7 +142,8 @@ function MobileLoginHero({ title, subtitle }: { title: string; subtitle: string 
   return (
     <div className="flex flex-col items-center text-center mb-8">
       <div className="w-20 h-20 rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 p-2 shadow-sm mb-4">
-        <img
+        <Image
+          unoptimized
           src="/zone-logo.png"
           alt="ZONE ERP"
           width={64}
@@ -151,9 +153,7 @@ function MobileLoginHero({ title, subtitle }: { title: string; subtitle: string 
           className="w-full h-full object-contain rounded-2xl"
         />
       </div>
-      <h1 className="text-2xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-50">
-        {title}
-      </h1>
+      <h1 className="text-2xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-50">{title}</h1>
       <p className="text-sm text-muted-foreground dark:text-neutral-400 mt-1.5">{subtitle}</p>
     </div>
   );
@@ -206,6 +206,12 @@ function MobileLoginContent() {
   const rawWebsiteUrl = (process.env.NEXT_PUBLIC_WEBSITE_URL || '').trim();
   const websiteUrl = rawWebsiteUrl.endsWith('/') ? rawWebsiteUrl.slice(0, -1) : rawWebsiteUrl;
 
+  function handleRouterReplace() {
+    return router.replace('/m/login', { locale: isAr ? 'en' : 'ar' });
+  }
+  function handleSetShowPassword() {
+    return setShowPassword((prev) => !prev);
+  }
   return (
     <div
       dir={isAr ? 'rtl' : 'ltr'}
@@ -217,7 +223,7 @@ function MobileLoginContent() {
         isAr={isAr}
         theme={theme}
         onToggleTheme={toggleTheme}
-        onToggleLocale={() => router.replace('/m/login', { locale: isAr ? 'en' : 'ar' })}
+        onToggleLocale={handleRouterReplace}
       />
 
       <div className="max-w-md w-full mx-auto my-auto py-8">
@@ -253,7 +259,7 @@ function MobileLoginContent() {
           <div className="space-y-1.5">
             <label
               htmlFor="m-login-email"
-              className="block text-sm font-semibold text-neutral-800 dark:text-neutral-200"
+              className="block text-base font-bold text-neutral-800 dark:text-neutral-200"
             >
               {copy.emailLabel}
             </label>
@@ -272,7 +278,7 @@ function MobileLoginContent() {
           <div className="space-y-1.5">
             <label
               htmlFor="m-login-password"
-              className="block text-sm font-semibold text-neutral-800 dark:text-neutral-200"
+              className="block text-base font-bold text-neutral-800 dark:text-neutral-200"
             >
               {copy.passwordLabel}
             </label>
@@ -292,7 +298,7 @@ function MobileLoginContent() {
               />
               <button
                 type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
+                onClick={handleSetShowPassword}
                 aria-label={copy.togglePasswordLabel}
                 className="w-12 h-full shrink-0 flex items-center justify-center text-muted-foreground hover:text-neutral-800 dark:hover:text-neutral-200"
               >
@@ -301,8 +307,8 @@ function MobileLoginContent() {
             </div>
           </div>
 
-          <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm font-medium text-neutral-800 dark:text-neutral-200">
-            <input type="checkbox" name="rememberDevice" className="size-4 accent-[#EA580C]" />
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border border-neutral-200 dark:border-neutral-700 px-3 text-base font-semibold text-neutral-800 dark:text-neutral-200">
+            <input type="checkbox" name="rememberDevice" className="size-6 accent-[#EA580C]" />
             {copy.rememberDeviceLabel}
           </label>
 
@@ -316,9 +322,7 @@ function MobileLoginContent() {
         </form>
       </div>
 
-      <p className="text-center text-xs text-muted-foreground dark:text-neutral-500 pb-safe">
-        {copy.footerNote}
-      </p>
+      <p className="text-center text-xs text-muted-foreground dark:text-neutral-500 pb-safe">{copy.footerNote}</p>
     </div>
   );
 }

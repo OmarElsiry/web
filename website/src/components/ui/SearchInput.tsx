@@ -59,10 +59,7 @@ export const SearchInput = React.memo(function SearchInput({
     >
       <Search
         size={isMobile ? 18 : 16}
-        className={clsx(
-          'shrink-0 pointer-events-none',
-          isMobile ? 'text-muted-foreground' : 'text-muted-foreground',
-        )}
+        className={clsx('shrink-0 pointer-events-none', 'text-muted-foreground')}
         aria-hidden="true"
       />
       <input

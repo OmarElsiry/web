@@ -19,14 +19,14 @@ export function InvoiceSettlementDetail({ invoice, ar }: {
     if (!invoice.asOf) return null;
     const needsReview = ar ? 'تحتاج مراجعة' : 'Needs review';
     const locale = ar ? 'ar-EG' : 'en-GB';
-    return <div className="space-y-2 rounded-xl border border-border p-3 text-xs">
+    return <div className="space-y-2 rounded-xl border border-border p-3 text-sm">
         <InvoiceStatus invoice={invoice} ar={ar} />
         <p>{ar ? 'حتى' : 'As of'} {cairoTime(invoice.asOf, ar)} {ar ? 'بتوقيت القاهرة' : '(Cairo)'}</p>
-        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {invoiceFinancials(invoice).slice(5).map(([en, arabic, amount]) => (
-                <div key={en} className="flex flex-wrap justify-between gap-1">
-                    <dt>{ar ? arabic : en}</dt>
-                    <dd className="font-bold tabular-nums">{amount == null
+                <div key={en} className="flex flex-col gap-1 rounded-lg bg-secondary/50 px-3 py-2">
+                    <dt className="font-medium text-muted-foreground">{ar ? arabic : en}</dt>
+                    <dd className="text-base font-bold tabular-nums">{amount == null
                         ? needsReview
                         : amount.toLocaleString(locale, { style: 'currency', currency: 'EGP' })}</dd>
                 </div>

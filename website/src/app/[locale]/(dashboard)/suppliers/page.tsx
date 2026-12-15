@@ -1,5 +1,6 @@
 'use client';
 
+import { localizedText } from '@/lib/localized-text';
 import { useState, useCallback, useMemo } from 'react';
 import { useLocale } from 'next-intl';
 import {
@@ -20,11 +21,7 @@ import {
   type SupplierOverviewItem,
   type SuppliersDashboardPayload,
 } from '@/app/actions/suppliers';
-import {
-  RecordSupplyModal,
-  PaySupplierModal,
-  NewSupplierModal,
-} from '@/components/suppliers/SupplierModals';
+import { RecordSupplyModal, PaySupplierModal, NewSupplierModal } from '@/components/suppliers/SupplierModals';
 import { Link } from '@/i18n/routing';
 import { useSupplierResource } from '@/components/suppliers/useSupplierResource';
 import { SupplierPayablesLink, SupplierPaymentButton } from '@/components/suppliers/SupplierPaymentActions';
@@ -57,6 +54,12 @@ function SupplierRowCard({
   const settledLabel = isAr ? 'خالص' : 'Settled';
   const badgeLabel = hasDebt ? owedLabel : settledLabel;
 
+  function handleOnQuickPay() {
+    return onQuickPay(supplier);
+  }
+  function handleOnQuickSupply() {
+    return onQuickSupply(supplier);
+  }
   return (
     <div
       data-testid={`supplier-card-${supplier.id}`}
@@ -72,9 +75,7 @@ function SupplierRowCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="text-sm sm:text-[15px] font-black text-foreground truncate">
-              {supplier.name}
-            </h3>
+            <h3 className="text-sm sm:text-[15px] font-black text-foreground truncate">{supplier.name}</h3>
             <span
               className={clsx(
                 'px-2 py-0.5 rounded-full text-[10px] font-black',
@@ -124,9 +125,7 @@ function SupplierRowCard({
             data-testid={`supplier-balance-${supplier.id}`}
             className={clsx(
               'text-sm sm:text-base font-black tabular-nums',
-              hasDebt
-                ? 'text-red-700 dark:text-red-400'
-                : 'text-emerald-800 dark:text-emerald-400',
+              hasDebt ? 'text-red-700 dark:text-red-400' : 'text-emerald-800 dark:text-emerald-400',
             )}
           >
             {supplier.balance.toLocaleString(locale)} {currency}
@@ -139,18 +138,18 @@ function SupplierRowCard({
               isAr={isAr}
               supplierName={supplier.name}
               testId={`supplier-quick-pay-${supplier.id}`}
-              onClick={() => onQuickPay(supplier)}
+              onClick={handleOnQuickPay}
             />
           )}
           <button
             type="button"
             data-testid={`supplier-quick-supply-${supplier.id}`}
-            onClick={() => onQuickSupply(supplier)}
+            onClick={handleOnQuickSupply}
             className="min-h-11 min-w-11 justify-center px-2.5 rounded-xl border border-border bg-secondary/40 hover:bg-secondary text-xs font-bold transition-colors inline-flex items-center gap-1"
             title={isAr ? 'استلام بضاعة' : 'Receive Goods'}
           >
             <Plus size={14} />
-            <span className="hidden sm:inline">{isAr ? 'بضاعة' : 'Supply'}</span>
+            <span className="hidden sm:inline">{isAr ? 'استلام بضاعة' : 'Receive goods'}</span>
           </button>
           <Link
             href={`/suppliers/${encodeURIComponent(supplier.id)}`}
@@ -177,67 +176,67 @@ function SuppliersSummaryBanner({
   currency: string;
 }) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-      <div className="rounded-2xl border border-red-500/25 bg-red-500/6 p-3.5 flex items-center justify-between">
-        <div>
-          <p className="text-[11px] font-bold text-red-700 dark:text-red-300">
-            {isAr ? 'إجمالي اللي عليّ للموردين' : 'Total Owed to Suppliers'}
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+      <div className="rounded-2xl border border-red-500/25 bg-red-500/6 px-4 py-3 flex items-center justify-between gap-2">
+        <div className="grid min-w-0 flex-1 items-center gap-1 sm:grid-cols-[1fr_auto] lg:grid-cols-1">
+          <p className="text-base font-semibold text-red-700 dark:text-red-300">
+            {isAr ? 'المستحق للموردين' : 'Total Owed to Suppliers'}
           </p>
           <p
             data-testid="total-owed-to-suppliers"
-            className="text-lg sm:text-xl font-black text-red-700 dark:text-red-400 tabular-nums mt-0.5"
+            className="sm:row-span-2 lg:row-auto text-xl font-bold wrap-anywhere text-red-700 dark:text-red-400 tabular-nums mt-0.5"
           >
             {overview.totalOwedToSuppliers.toLocaleString(locale)} {currency}
           </p>
-          <p className="text-[10px] font-semibold text-muted-foreground mt-0.5">
+          <p className="text-sm text-muted-foreground">
             {isAr
               ? `${overview.suppliersWithDebtCount} مورد له مستحقات`
               : `${overview.suppliersWithDebtCount} suppliers with open balance`}
           </p>
         </div>
-        <div className="h-10 w-10 rounded-xl bg-red-500/15 text-red-700 dark:text-red-400 flex items-center justify-center shrink-0">
+        <div className="order-first h-10 w-10 rounded-xl bg-red-500/15 text-red-700 dark:text-red-400 flex items-center justify-center shrink-0">
           <Wallet size={20} />
         </div>
       </div>
 
-      <div className="rounded-2xl border border-border bg-card p-3.5 flex items-center justify-between">
-        <div>
-          <p className="text-[11px] font-bold text-muted-foreground">
-            {isAr ? 'إجمالي البضاعة المستلمة' : 'Total Goods Received'}
+      <div className="rounded-2xl border border-border bg-card px-4 py-3 flex items-center justify-between gap-2">
+        <div className="grid min-w-0 flex-1 items-center gap-1 sm:grid-cols-[1fr_auto] lg:grid-cols-1">
+          <p className="text-base font-semibold text-muted-foreground">
+            {isAr ? 'قيمة البضاعة المستلمة' : 'Total Goods Received'}
           </p>
           <p
             data-testid="total-billed-all-suppliers"
-            className="text-lg sm:text-xl font-black text-foreground tabular-nums mt-0.5"
+            className="sm:row-span-2 lg:row-auto text-xl font-bold wrap-anywhere text-foreground tabular-nums mt-0.5"
           >
             {overview.totalBilledAllSuppliers.toLocaleString(locale)} {currency}
           </p>
-          <p className="text-[10px] font-semibold text-muted-foreground mt-0.5">
+          <p className="text-sm text-muted-foreground">
             {isAr
               ? `إجمالي الموردين: ${overview.suppliers.length}`
               : `Total suppliers: ${overview.suppliers.length}`}
           </p>
         </div>
-        <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+        <div className="order-first h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
           <Truck size={20} />
         </div>
       </div>
 
-      <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/6 p-3.5 flex items-center justify-between">
-        <div>
-          <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-            {isAr ? 'إجمالي ما تم سداده' : 'Total Paid to Suppliers'}
+      <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/6 px-4 py-3 flex items-center justify-between gap-2">
+        <div className="grid min-w-0 flex-1 items-center gap-1 sm:grid-cols-[1fr_auto] lg:grid-cols-1">
+          <p className="text-base font-semibold text-emerald-700 dark:text-emerald-300">
+            {isAr ? 'إجمالي المدفوع' : 'Total Paid to Suppliers'}
           </p>
           <p
             data-testid="total-paid-all-suppliers"
-            className="text-lg sm:text-xl font-black text-emerald-800 dark:text-emerald-400 tabular-nums mt-0.5"
+            className="sm:row-span-2 lg:row-auto text-xl font-bold wrap-anywhere text-emerald-800 dark:text-emerald-400 tabular-nums mt-0.5"
           >
             {overview.totalPaidAllSuppliers.toLocaleString(locale)} {currency}
           </p>
-          <p className="text-[10px] font-semibold text-muted-foreground mt-0.5">
+          <p className="text-sm text-muted-foreground">
             {isAr ? 'مدفوعات نقدية وتحويلات' : 'Cash & transfer payments'}
           </p>
         </div>
-        <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 flex items-center justify-center shrink-0">
+        <div className="order-first h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 flex items-center justify-center shrink-0">
           <CheckCircle2 size={20} />
         </div>
       </div>
@@ -296,13 +295,17 @@ function SuppliersListSection({
       <div className="rounded-2xl border border-dashed border-border bg-card py-12 px-4 text-center space-y-2.5">
         <Truck size={32} className="mx-auto text-muted-foreground/30" />
         <p className="text-sm font-black text-foreground">
-          {filtered ? (isAr ? 'لا توجد نتائج مطابقة' : 'No matching suppliers') : (isAr ? 'لا يوجد موردون حالياً' : 'No suppliers yet')}
+          {filtered
+            ? localizedText(isAr, 'لا توجد نتائج مطابقة', 'No matching suppliers')
+            : localizedText(isAr, 'لا يوجد موردون حالياً', 'No suppliers yet')}
         </p>
-        {!filtered && <p className="text-xs text-muted-foreground max-w-md mx-auto">
-          {isAr
-            ? 'اضغط على "استلام بضاعة من مورد" لتسجيل أول توريدة وتحديد المبلغ المدفوع والمتبقي بكل سهولة.'
-            : 'Use Receive Goods to record your first supplier shipment.'}
-        </p>}
+        {!filtered && (
+          <p className="text-xs text-muted-foreground max-w-md mx-auto">
+            {isAr
+              ? 'اضغط على "استلام بضاعة من مورد" لتسجيل أول توريدة وتحديد المبلغ المدفوع والمتبقي بكل سهولة.'
+              : 'Use Receive Goods to record your first supplier shipment.'}
+          </p>
+        )}
       </div>
     );
   }
@@ -340,7 +343,6 @@ export default function SuppliersPage() {
   const [payTargetSupplier, setPayTargetSupplier] = useState<SupplierOverviewItem | null>(null);
   const [newSupplierModalOpen, setNewSupplierModalOpen] = useState(false);
 
-
   const handleOpenNewSupply = useCallback((supplier?: SupplierOverviewItem) => {
     setSupplyTargetSupplierId(supplier?.id ?? null);
     setSupplyModalOpen(true);
@@ -355,12 +357,37 @@ export default function SuppliersPage() {
     [overview.suppliers, search, filterMode],
   );
 
-
-
+  function triggerOpenNewSupply() {
+    return handleOpenNewSupply();
+  }
+  function handleSetNewSupplierModalOpen() {
+    return setNewSupplierModalOpen(true);
+  }
+  function handleSetSupplyModalOpen() {
+    return setSupplyModalOpen(false);
+  }
+  function handleRecordSupplyModalSuccess() {
+    setSupplyModalOpen(false);
+    refreshOverview();
+  }
+  function handleSetPayTargetSupplier() {
+    return setPayTargetSupplier(null);
+  }
+  function handlePaySupplierModalSuccess() {
+    setPayTargetSupplier(null);
+    refreshOverview();
+  }
+  function handleSetNewSupplierModalOpen2() {
+    return setNewSupplierModalOpen(false);
+  }
+  function handleNewSupplierModalSuccess() {
+    setNewSupplierModalOpen(false);
+    refreshOverview();
+  }
   return (
     <div
       data-testid="suppliers-page"
-      className="max-w-4xl mx-auto space-y-4"
+      className="workspace-content max-w-4xl mx-auto space-y-4"
       dir={isAr ? 'rtl' : 'ltr'}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -368,9 +395,7 @@ export default function SuppliersPage() {
           <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
             {isAr ? 'الوارد والموردين' : 'Incoming & Suppliers'}
           </p>
-          <h1 className="text-lg sm:text-xl font-black text-foreground">
-            {isAr ? 'الموردون' : 'Suppliers'}
-          </h1>
+          <h1 className="text-lg sm:text-xl font-black text-foreground">{isAr ? 'الموردون' : 'Suppliers'}</h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -378,8 +403,8 @@ export default function SuppliersPage() {
           <button
             type="button"
             data-testid="open-record-supply-btn"
-            onClick={() => handleOpenNewSupply()}
-            className="min-h-11 px-3 rounded-xl border border-border bg-card hover:bg-secondary text-sm font-bold inline-flex items-center gap-1.5 transition-colors"
+            onClick={triggerOpenNewSupply}
+            className="min-h-[44px] px-3 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-bold inline-flex items-center gap-1.5 transition-colors"
           >
             <Truck size={15} />
             <span>{isAr ? 'استلام بضاعة' : 'Receive goods'}</span>
@@ -387,7 +412,7 @@ export default function SuppliersPage() {
           <button
             type="button"
             data-testid="open-new-supplier-btn"
-            onClick={() => setNewSupplierModalOpen(true)}
+            onClick={handleSetNewSupplierModalOpen}
             className="min-h-11 px-3 rounded-xl border border-border bg-card hover:bg-secondary text-sm font-bold inline-flex items-center gap-1.5 transition-colors"
           >
             <UserPlus size={15} />
@@ -403,25 +428,30 @@ export default function SuppliersPage() {
             {isAr ? 'إعادة المحاولة' : 'Retry'}
           </button>
         </div>
-      ) : !loading && <SuppliersSummaryBanner
-        overview={overview}
-        isAr={isAr}
-        locale={locale}
-        currency={currency}
-      />}
+      ) : (
+        !loading && <SuppliersSummaryBanner overview={overview} isAr={isAr} locale={locale} currency={currency} />
+      )}
 
-      <SupplierFilters isAr={isAr} search={search} filterMode={filterMode} setSearch={setSearch} setFilterMode={setFilterMode} />
-
-      {!loadError && <SuppliersListSection
-        loading={loading}
-        filtered={Boolean(search.trim()) || filterMode !== 'all'}
-        suppliers={filteredSuppliers}
+      <SupplierFilters
         isAr={isAr}
-        locale={locale}
-        currency={currency}
-        onQuickPay={handleOpenPay}
-        onQuickSupply={handleOpenNewSupply}
-      />}
+        search={search}
+        filterMode={filterMode}
+        setSearch={setSearch}
+        setFilterMode={setFilterMode}
+      />
+
+      {!loadError && (
+        <SuppliersListSection
+          loading={loading}
+          filtered={Boolean(search.trim()) || filterMode !== 'all'}
+          suppliers={filteredSuppliers}
+          isAr={isAr}
+          locale={locale}
+          currency={currency}
+          onQuickPay={handleOpenPay}
+          onQuickSupply={handleOpenNewSupply}
+        />
+      )}
 
       {supplyModalOpen && (
         <RecordSupplyModal
@@ -431,11 +461,8 @@ export default function SuppliersPage() {
           currency={currency}
           suppliers={overview.suppliers}
           initialSupplierId={supplyTargetSupplierId}
-          onClose={() => setSupplyModalOpen(false)}
-          onSuccess={() => {
-            setSupplyModalOpen(false);
-            refreshOverview();
-          }}
+          onClose={handleSetSupplyModalOpen}
+          onSuccess={handleRecordSupplyModalSuccess}
         />
       )}
 
@@ -445,11 +472,8 @@ export default function SuppliersPage() {
           isAr={isAr}
           locale={locale}
           currency={currency}
-          onClose={() => setPayTargetSupplier(null)}
-          onSuccess={() => {
-            setPayTargetSupplier(null);
-            refreshOverview();
-          }}
+          onClose={handleSetPayTargetSupplier}
+          onSuccess={handlePaySupplierModalSuccess}
         />
       )}
 
@@ -457,14 +481,10 @@ export default function SuppliersPage() {
         <NewSupplierModal
           isOpen={newSupplierModalOpen}
           isAr={isAr}
-          onClose={() => setNewSupplierModalOpen(false)}
-          onSuccess={() => {
-            setNewSupplierModalOpen(false);
-            refreshOverview();
-          }}
+          onClose={handleSetNewSupplierModalOpen2}
+          onSuccess={handleNewSupplierModalSuccess}
         />
       )}
-
     </div>
   );
 }
@@ -477,7 +497,13 @@ const EMPTY_OVERVIEW: SuppliersDashboardPayload = {
   suppliersWithDebtCount: 0,
 };
 
-function SupplierFilters({ isAr, search, filterMode, setSearch, setFilterMode }: {
+function SupplierFilters({
+  isAr,
+  search,
+  filterMode,
+  setSearch,
+  setFilterMode,
+}: {
   isAr: boolean;
   search: string;
   filterMode: SupplierFilter;
@@ -489,29 +515,36 @@ function SupplierFilters({ isAr, search, filterMode, setSearch, setFilterMode }:
     { id: 'owed' as const, label: isAr ? 'عليّ لهم فلوس' : 'Owed' },
     { id: 'settled' as const, label: isAr ? 'خالص' : 'Settled' },
   ];
+  function handleSetSearch(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return setSearch(e.target.value);
+  }
   return (
-      <div className="flex flex-wrap items-center justify-between gap-2.5 bg-card p-2.5 rounded-2xl border border-border">
-        <div className="relative flex-1 min-w-[190px]">
-          <Search
-            size={15}
-            className="absolute top-1/2 -translate-y-1/2 start-3 text-muted-foreground pointer-events-none"
-          />
-          <input
-            type="search"
-            aria-label={isAr ? 'بحث عن مورد' : 'Search for a supplier'}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={isAr ? 'ابحث باسم المورد أو رقم الهاتف...' : 'Search supplier name or phone...'}
-            className="w-full h-9 ps-9 pe-3 rounded-xl bg-background border border-border text-xs font-semibold outline-none focus:border-primary"
-          />
-        </div>
+    <div className="flex flex-wrap items-center justify-between gap-2.5 bg-card p-2.5 rounded-2xl border border-border">
+      <div className="relative flex-1 min-w-[190px]">
+        <Search
+          size={15}
+          className="absolute top-1/2 -translate-y-1/2 start-3 text-muted-foreground pointer-events-none"
+        />
+        <input
+          type="search"
+          aria-label={isAr ? 'بحث عن مورد' : 'Search for a supplier'}
+          value={search}
+          onChange={handleSetSearch}
+          placeholder={isAr ? 'اسم المورد أو الهاتف' : 'Supplier name or phone'}
+          className="w-full h-9 ps-9 pe-3 rounded-xl bg-background border border-border text-xs font-semibold outline-none focus:border-primary"
+        />
+      </div>
 
-        <div className="flex items-center gap-1">
-          {filterTabs.map((tab) => (
+      <div className="flex items-center gap-1">
+        {filterTabs.map((tab) => {
+          function handleSetFilterMode() {
+            return setFilterMode(tab.id);
+          }
+          return (
             <button
               key={tab.id}
               type="button"
-              onClick={() => setFilterMode(tab.id)}
+              onClick={handleSetFilterMode}
               aria-pressed={filterMode === tab.id}
               className={clsx(
                 'h-8 px-3 rounded-xl text-xs font-bold transition-colors',
@@ -522,8 +555,9 @@ function SupplierFilters({ isAr, search, filterMode, setSearch, setFilterMode }:
             >
               {tab.label}
             </button>
-          ))}
-        </div>
+          );
+        })}
       </div>
+    </div>
   );
 }

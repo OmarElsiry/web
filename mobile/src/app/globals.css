@@ -147,7 +147,7 @@
   }
 
   html {
-    font-size: clamp(12px, calc(0.25vw + 11px), 15.5px);
+    font-size: clamp(87.5%, 82% + 0.16vw, 100%);
   }
 }
 
@@ -198,7 +198,7 @@ html.zone-viewport-locked body {
 
 .touch-scroll {
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-y;
+  touch-action: pan-x pan-y pinch-zoom;
   overscroll-behavior-y: contain;
 }
 
@@ -295,5 +295,214 @@ html.zone-viewport-locked body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@media screen {
+  main, dialog, [role="dialog"] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :is(button, a[href], summary, select):not(:disabled) {
+    cursor: pointer;
+  }
+
+  :is(button, a[href], summary, [tabindex]):focus-visible {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: -2px;
+  }
+
+  :is(input, textarea):not(:disabled)::placeholder {
+    color: hsl(var(--muted-foreground));
+    opacity: 1;
+  }
+
+  :is(input, select, textarea, button, a[href]) {
+    scroll-margin-block: 12px;
+  }
+
+  :is(input, textarea, select).border:focus-visible {
+    border-color: hsl(var(--primary));
+    outline: 2px solid hsl(var(--primary) / 0.4);
+    outline-offset: 1px;
+  }
+
+  :is(dialog, [role="dialog"]) button:has(> .lucide-x:only-child) {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  dialog[open], [role="dialog"] {
+    overscroll-behavior: contain;
+  }
+
+  dialog[data-zone-modal] {
+    margin: 0;
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    color: inherit;
+    border: 0;
+    overflow: hidden;
+    padding-inline: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+    padding-block: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-bottom));
+  }
+
+  dialog[data-zone-modal]::backdrop {
+    background: transparent;
+  }
+
+  dialog[data-zone-modal] > :first-child {
+    min-inline-size: 0;
+    max-block-size: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 8px;
+    box-shadow: 0 18px 64px rgb(0 0 0 / 22%);
+  }
+
+  :is(dialog, [role="dialog"]) :is(h2, h3) {
+    overflow-wrap: anywhere;
+  }
+
+  .overflow-x-auto:has(table) {
+    scrollbar-color: hsl(var(--muted-foreground) / 0.5) transparent;
+    scrollbar-width: thin;
+  }
+
+  tbody tr:focus-within {
+    background-color: hsl(var(--primary) / 0.08);
+  }
+}
+
+@media screen and (hover: hover) {
+  tbody tr:hover {
+    background-color: hsl(var(--primary) / 0.05);
+  }
+}
+
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="file"]), textarea {
+    font-size: max(1rem, 16px);
+  }
+
+  :is(dialog, [role="dialog"]) :is(button[type="submit"], input.border, select.border) {
+    min-height: 44px;
+  }
+}
+
+@media screen {
+  [data-testid="mobile-app-main"] {
+    scroll-padding-bottom: 1rem;
+  }
+
+  [data-testid="mobile-app-main"]:has([aria-modal="true"], dialog[open]) {
+    overflow: hidden;
+  }
+}
+
+/* Keep the form reachable even when the footer occupies most of the viewport. */
+@media screen and (max-height: 480px) {
+  .zone-sheet-in[role="dialog"] {
+    overflow-y: auto;
+  }
+
+  .zone-sheet-in[role="dialog"] > .sheet-body {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+@media screen {
+  :is(dialog, [role="dialog"]) label {
+    font-size: max(0.875rem, 13px);
+    line-height: 1.45;
+  }
+
+  :is(dialog, [role="dialog"]) :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="file"]):focus-visible {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: 1px;
+  }
+}
+
+@media screen {
+  [data-testid="mobile-app-main"] :is(.text-\[10px\], .text-\[11px\]) {
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+}
+
+/* Small Arabic captions need room for dots and diacritics. */
+@media screen {
+  html[lang="ar"] :is(.text-xs, .text-\[10px\], .text-\[11px\], .text-\[12px\]) {
+    font-size: max(13px, 0.875rem);
+    line-height: 1.5;
+    letter-spacing: normal;
+  }
+  html[lang="ar"] :is(th, label, nav) {
+    letter-spacing: normal;
+  }
+}
+
+@media screen and (max-width: 700px) {
+  .debt-report :is(table, tbody, tfoot, tr, td) { display: block; }
+  .debt-report thead { display: none; }
+  .debt-report tr.debt-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 1rem;
+    gap: 0.75rem;
+    align-items: center;
+  }
+  .debt-report .debt-row td { padding: 0; overflow-wrap: anywhere; }
+  .debt-row td:first-child { grid-column: 1 / -1; }
+  .debt-row [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 13px;
+    color: var(--color-muted-foreground);
+  }
+  .debt-report tfoot tr { display: flex; align-items: center; justify-content: space-between; }
+  .debt-report tfoot td { padding: 0.75rem; }
+  .debt-report input, .debt-report select { min-width: 0; width: 100%; }
+}
+
+/* Arabic labels remain legible with or without a network font. */
+@media screen {
+  .m3-app[dir="rtl"] > header h1,
+  .m3-app[dir="rtl"] > nav a {
+    font-family: "Cairo", "Noto Sans Arabic", Tahoma, sans-serif;
+  }
+  .m3-app[dir="rtl"] > header h1 {
+    font-size: max(18px, 1.125rem);
+    line-height: 1.55;
+  }
+  .m3-app[dir="rtl"] > nav a > span:last-child {
+    font-size: max(14px, 1rem);
+    line-height: 1.6;
+  }
+
+  .workspace-content:lang(ar) {
+    font-family: "IBM Plex Sans Arabic", "Noto Sans Arabic", Tahoma, sans-serif;
+    line-height: 1.6;
+  }
+  .workspace-content:lang(ar) :is(.text-xs, .text-sm, .text-\[10px\], .text-\[11px\], .text-\[12px\]) {
+    font-size: max(15px, 1rem);
+    line-height: 1.55;
+    letter-spacing: normal;
+  }
+  .dark .workspace-content:lang(ar) :is(.text-muted-foreground, .dark\:text-neutral-400) {
+    color: #cbd5e1;
+  }
+  .workspace-content:lang(ar) :is(.text-base, .text-lg) {
+    font-size: max(17px, 1.125rem);
+  }
+  .workspace-content:lang(ar) :is(input, select) {
+    min-width: 0;
+    font-size: max(16px, 1rem);
   }
 }

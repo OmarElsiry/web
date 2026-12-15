@@ -108,6 +108,13 @@ export function PWAInstallCard() {
     );
   }
 
+  function handleButtonClick() {
+    if (isInstallable) {
+      void install();
+    } else {
+      setShowManualHint((prev) => !prev);
+    }
+  }
   return (
     <div className="p-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 space-y-3">
       <div className="flex items-center justify-between gap-3">
@@ -123,13 +130,7 @@ export function PWAInstallCard() {
         </div>
         <button
           type="button"
-          onClick={() => {
-            if (isInstallable) {
-              void install();
-            } else {
-              setShowManualHint((prev) => !prev);
-            }
-          }}
+          onClick={handleButtonClick}
           className="min-h-[44px] px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 active:scale-[0.98] transition-transform"
         >
           <Download size={16} />
@@ -156,10 +157,7 @@ export function OfflineIndicator() {
   if (isOnline) return null;
 
   return (
-    <div
-      role="alert"
-      className="shrink-0 w-full bg-amber-600 text-white text-xs font-semibold px-4 py-2"
-    >
+    <div role="alert" className="shrink-0 w-full bg-amber-600 text-white text-xs font-semibold px-4 py-2">
       <div className="max-w-5xl mx-auto flex items-center justify-center gap-2">
         <WifiOff size={15} className="shrink-0" />
         <span>

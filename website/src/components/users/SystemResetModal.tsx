@@ -1,16 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import {
-  Lock,
-  ShieldCheck,
-  AlertTriangle,
-  CheckCircle2,
-  X,
-  Eye,
-  EyeOff,
-  RotateCcw,
-} from 'lucide-react';
+import { Lock, ShieldCheck, AlertTriangle, CheckCircle2, X, Eye, EyeOff, RotateCcw } from 'lucide-react';
 import {
   verifySystemResetPasscodeAction,
   executeSystemDataResetAction,
@@ -29,11 +20,7 @@ interface SystemResetModalProps {
 
 type ResetStep = 'passcode' | 'confirm' | 'success';
 
-function resolveErrorMessage(
-  code: SystemResetErrorCode,
-  isAr: boolean,
-  retryAfterSeconds?: number,
-): string {
+function resolveErrorMessage(code: SystemResetErrorCode, isAr: boolean, retryAfterSeconds?: number): string {
   switch (code) {
     case 'NOT_CONFIGURED':
       return isAr
@@ -57,9 +44,7 @@ function resolveErrorMessage(
         ? 'هذا الإجراء متاح لحسابات الإدارة (ROOT / ADMIN) فقط.'
         : 'This action is restricted to ROOT / ADMIN accounts only.';
     default:
-      return isAr
-        ? 'تعذر تنفيذ التصفير. يرجى المحاولة مرة أخرى.'
-        : 'Could not complete reset. Please try again.';
+      return isAr ? 'تعذر تنفيذ التصفير. يرجى المحاولة مرة أخرى.' : 'Could not complete reset. Please try again.';
   }
 }
 
@@ -95,10 +80,7 @@ function PasscodeStepForm({
       </p>
 
       <div className="space-y-1.5">
-        <label
-          htmlFor="system-reset-passcode"
-          className="block text-[11px] font-black text-muted-foreground"
-        >
+        <label htmlFor="system-reset-passcode" className="block text-[11px] font-black text-muted-foreground">
           {isAr ? 'الرمز السري' : 'Security Passcode'}
         </label>
         <div className="relative">
@@ -110,7 +92,7 @@ function PasscodeStepForm({
             required
             value={passcode}
             onChange={onPasscodeChange}
-            placeholder="••••••"
+            placeholder={isAr ? 'أدخل الرمز السري' : 'Enter passcode'}
             className="w-full h-11 px-3.5 pe-11 rounded-xl bg-secondary/40 border border-border text-sm font-black tracking-widest outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
           <button
@@ -206,10 +188,7 @@ function ConfirmResetStepForm({
       </div>
 
       <div className="space-y-1.5">
-        <label
-          htmlFor="system-reset-confirm-phrase"
-          className="block text-[11px] font-bold text-foreground"
-        >
+        <label htmlFor="system-reset-confirm-phrase" className="block text-[11px] font-bold text-foreground">
           {isAr ? 'اكتب ' : 'Type '}
           <bdi className="font-black text-red-700">{RESET_CONFIRMATION_WORD}</bdi>
           {isAr ? ' للتأكيد' : ' to confirm'}
@@ -285,12 +264,7 @@ function SuccessStepView({
   );
 }
 
-export function SystemResetModal({
-  isOpen,
-  isAr,
-  onClose,
-  onCompleted,
-}: SystemResetModalProps) {
+export function SystemResetModal({ isOpen, isAr, onClose, onCompleted }: SystemResetModalProps) {
   const [step, setStep] = useState<ResetStep>('passcode');
   const [passcode, setPasscode] = useState('');
   const [showPasscode, setShowPasscode] = useState(false);
@@ -419,16 +393,17 @@ export function SystemResetModal({
 
   if (!isOpen) return null;
 
+  function handleDialogCancel(event: React.SyntheticEvent<HTMLDialogElement, Event>) {
+    event.preventDefault();
+    handleClose();
+  }
   return (
     <dialog
       ref={dialogRef}
       dir={isAr ? 'rtl' : 'ltr'}
       aria-labelledby="system-reset-modal-title"
       data-testid="system-reset-modal"
-      onCancel={(event) => {
-        event.preventDefault();
-        handleClose();
-      }}
+      onCancel={handleDialogCancel}
       className="m-auto max-h-[88dvh] w-[calc(100%-2rem)] max-w-md space-y-4 overflow-y-auto rounded-2xl border border-border bg-card p-5 text-foreground shadow-xl backdrop:bg-black/60 sm:p-6"
     >
       <div className="flex items-start justify-between gap-3">

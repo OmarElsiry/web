@@ -141,23 +141,23 @@ async function selectSale(page, app, { name = creditProduct, quantity = 1, paid 
       await next.click();
       return page.getByRole('button', { name: 'Confirm and print', exact: true });
     }
-    await page.getByPlaceholder('ابحث عن صنف لإضافته للفاتورة...').fill(name);
+    await page.getByPlaceholder('Search products to add').fill(name);
     await page.getByRole('button', { name: new RegExp(name.split('"')[0]) }).click();
     const row = page.getByRole('row').filter({ has: page.locator('input[value=' + JSON.stringify(name) + ']') });
     if (quantity > 1) await row.locator('input[type=number]').first().fill(String(quantity));
-    await page.getByPlaceholder('اكتب اسم العميل للبحث...').fill('01000001235');
+    await page.getByPlaceholder('Search customers by name').fill('01000001235');
     await page.getByRole('button', { name: /01000001235/ }).click();
     await page.locator('select').filter({ has: page.locator('option[value="CREDIT"]') }).selectOption('CREDIT');
-    await page.getByText('المدفوع', { exact: true }).locator('..').locator('xpath=following-sibling::div[1]').locator('input').fill(String(paid));
-    return page.getByRole('button', { name: 'إصدار وطباعة الفاتورة', exact: true });
+    await page.getByRole('spinbutton', { name: 'Paid', exact: true }).fill(String(paid));
+    return page.getByRole('button', { name: 'Issue and print invoice', exact: true });
   }
   await page.getByRole('button', { name: 'Add ' + name, exact: true }).click();
   await page.getByRole('button', { name: /Review & Checkout/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Order Checkout' });
   for (let i = 1; i < quantity; i++) await sheet.getByRole('button', { name: 'Increase quantity', exact: true }).click();
-  if (unitPrice !== undefined) await sheet.getByLabel('Price', { exact: true }).fill(String(unitPrice));
+  if (unitPrice !== undefined) await sheet.getByLabel('Price (EGP)', { exact: true }).fill(String(unitPrice));
   if (!walkIn) {
-    await sheet.getByPlaceholder('Search customer name or phone...').fill('01000001235');
+    await sheet.getByRole('textbox', {name: 'Search customer', exact:true}).fill('01000001235');
     await sheet.getByRole('button', { name: /01000001235/ }).click();
     await sheet.getByRole('button', { name: 'Credit', exact: true }).click();
     await sheet.getByLabel('Paid Now', { exact: true }).fill(String(paid));
@@ -266,7 +266,7 @@ async function receive(page, app, quantity, total, paid, { cancel = false } = {}
   await sheet.getByText('Warehouse One', { exact: true }).waitFor();
   const line = sheet.getByRole('group', { name: 'Item 1', exact: true });
   await line.locator('select[name="stock.1.productId"]').selectOption('qa-item');
-  await line.getByLabel('Received quantity').fill(String(quantity));
+  await line.getByLabel(web ? 'Quantity (units)' : 'Received quantity').fill(String(quantity));
   await (web ? sheet.getByTestId('supply-total-amount-input') : sheet.locator('input[name=amount]')).fill(String(total));
   await sheet.locator('label').filter({ hasText: paid ? web ? 'Partial payment' : 'Part paid' : 'Unpaid' }).click();
   if (paid) await (web ? sheet.getByTestId('supply-partial-paid-input') : sheet.locator('input[name=partial]')).fill(String(paid));
@@ -280,7 +280,7 @@ async function receive(page, app, quantity, total, paid, { cancel = false } = {}
       });
       await close.click();
       assert.match(message, /unsaved changes/i);
-      if (!discard) await expect(line.getByLabel('Received quantity')).toHaveValue(String(quantity));
+      if (!discard) await expect(line.getByLabel(web ? 'Quantity (units)' : 'Received quantity')).toHaveValue(String(quantity));
     }
   } else {
     await (web ? sheet.getByTestId('supply-submit-btn') : sheet.getByRole('button', { name: 'Record receipt', exact: true })).click();

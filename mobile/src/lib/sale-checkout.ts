@@ -48,13 +48,14 @@ export const balanceReasons = {
 };
 
 export function adjustmentReason(reason: keyof typeof balanceReasons, details: string, isAr: boolean) {
-  return reason === 'other' ? details.trim() : balanceReasons[reason][isAr ? 'ar' : 'en'];
+  if (reason === 'other') return details.trim();
+  return balanceReasons[reason][isAr ? 'ar' : 'en'];
 }
 
 export function readFavorites(value: string | null) {
   try {
     const ids: unknown = JSON.parse(value ?? '[]');
-    return new Set<string>(Array.isArray(ids) ? ids.filter(id => typeof id === 'string') : []);
+    return new Set<string>(Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []);
   } catch {
     return new Set<string>();
   }

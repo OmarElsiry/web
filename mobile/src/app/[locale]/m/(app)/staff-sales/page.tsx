@@ -166,9 +166,7 @@ function StaffSalesDetailSection({
       <section className="p-5 rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
         <div>
           <p className="text-xs text-muted-foreground">{isAr ? 'إجمالي المبيعات' : 'Total Sales'}</p>
-          <p className="text-2xl font-extrabold m3-num mt-1">
-            {formatEgp(detail.totalSales, locale)}
-          </p>
+          <p className="text-2xl font-extrabold m3-num mt-1">{formatEgp(detail.totalSales, locale)}</p>
           <p className="text-xs text-muted-foreground mt-1">
             {detail.totalTransactions} {isAr ? 'فاتورة' : 'invoices'}
           </p>
@@ -202,9 +200,9 @@ function StaffSalesDetailSection({
                     {formatEgp(Number(inv.totalAmount), locale)}
                   </span>
                   <Link
-                    href={`/invoices/${inv.id}/print` as any}
+                    href={`/invoices/${inv.id}/print`}
                     aria-label={isAr ? 'طباعة الفاتورة' : 'Print invoice'}
-                    className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-600 dark:text-neutral-300"
+                    className="size-11 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-600 dark:text-neutral-300"
                   >
                     <ExternalLink size={14} />
                   </Link>
@@ -233,9 +231,7 @@ export default function MobileStaffSalesPage() {
   const locale = useLocale();
   const isAr = locale === 'ar';
 
-  const [staff, setStaff] = useState<StaffRow[]>(
-    () => mobileCache.peek<StaffRow[]>('staff:list') ?? [],
-  );
+  const [staff, setStaff] = useState<StaffRow[]>(() => mobileCache.peek<StaffRow[]>('staff:list') ?? []);
   const [selectedId, setSelectedId] = useState<string>(() => {
     const cached = mobileCache.peek<StaffRow[]>('staff:list');
     return cached?.[0]?.id ?? '';
@@ -261,11 +257,10 @@ export default function MobileStaffSalesPage() {
   useEffect(() => {
     let cancelled = false;
     mobileCache
-      .getOrFetch(
-        'staff:list',
-        async () => (await getStaffList()) as StaffRow[],
-        { ttlMs: 45_000, tags: [MOBILE_CACHE_TAGS.STAFF, MOBILE_CACHE_TAGS.USERS] },
-      )
+      .getOrFetch('staff:list', async () => (await getStaffList()) as StaffRow[], {
+        ttlMs: 45_000,
+        tags: [MOBILE_CACHE_TAGS.STAFF, MOBILE_CACHE_TAGS.USERS],
+      })
       .then((rows) => {
         if (cancelled) return;
         setStaff(rows);
@@ -309,13 +304,9 @@ export default function MobileStaffSalesPage() {
     }
   }, [selectedId, period, detailKey]);
 
-  const loading =
-    !staffLoaded || (Boolean(selectedId) && loadedKey !== detailKey && !mobileCache.peek(detailKey));
+  const loading = !staffLoaded || (Boolean(selectedId) && loadedKey !== detailKey && !mobileCache.peek(detailKey));
 
-  const activeStaff = useMemo(
-    () => staff.find((s) => s.id === selectedId),
-    [staff, selectedId],
-  );
+  const activeStaff = useMemo(() => staff.find((s) => s.id === selectedId), [staff, selectedId]);
   const activePeriodLabel = STAFF_PERIODS.find((p) => p.id === period);
 
   const visibleInvoices = useMemo(
@@ -323,7 +314,7 @@ export default function MobileStaffSalesPage() {
     [detail?.invoices, visibleCount],
   );
 
-  const handlePrintStaffReport = () => {
+  function handlePrintStaffReport() {
     if (!detail) return;
     const html = buildStaffReportHtml({
       detail,
@@ -333,10 +324,20 @@ export default function MobileStaffSalesPage() {
       locale,
     });
     printHtmlDocument(html);
-  };
+  }
 
+  function triggerForceRefresh() {
+    return void handleForceRefresh();
+  }
+  function handleSelectChange(e: React.ChangeEvent<HTMLSelectElement, HTMLSelectElement>) {
+    setSelectedId(e.target.value);
+    setVisibleCount(40);
+  }
+  function handleSetVisibleCount() {
+    return setVisibleCount((prev) => prev + 40);
+  }
   return (
-    <div className="space-y-4">
+    <div className="workspace-content space-y-4">
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <label htmlFor="m-staff-select" className="text-xs font-bold text-muted-foreground">
@@ -347,29 +348,26 @@ export default function MobileStaffSalesPage() {
               <button
                 type="button"
                 onClick={handlePrintStaffReport}
-                className="min-h-[36px] px-3 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold flex items-center gap-1.5"
+                className="min-h-11 px-3 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold flex items-center gap-1.5"
               >
-                <Printer size={13} className="text-primary" />
+                <Printer size={17} className="text-primary" />
                 <span>{isAr ? 'طباعة' : 'Print'}</span>
               </button>
             )}
             <button
               type="button"
-              onClick={() => void handleForceRefresh()}
+              onClick={triggerForceRefresh}
               aria-label={isAr ? 'تحديث مبيعات الموظف' : 'Refresh staff sales'}
-              className="w-9 h-9 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center"
+              className="size-11 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center"
             >
-              <RefreshCw size={14} className={clsx(refreshing && 'animate-spin text-primary')} />
+              <RefreshCw size={18} className={clsx(refreshing && 'animate-spin text-primary')} />
             </button>
           </div>
         </div>
         <select
           id="m-staff-select"
           value={selectedId}
-          onChange={(e) => {
-            setSelectedId(e.target.value);
-            setVisibleCount(40);
-          }}
+          onChange={handleSelectChange}
           className="w-full h-12 px-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-sm font-bold"
         >
           {staff.map((s) => (
@@ -380,25 +378,28 @@ export default function MobileStaffSalesPage() {
         </select>
       </div>
 
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-        {STAFF_PERIODS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => {
-              setPeriod(p.id);
-              setVisibleCount(40);
-            }}
-            className={clsx(
-              'min-h-[40px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0',
-              period === p.id
-                ? 'bg-brand text-white'
-                : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300',
-            )}
-          >
-            {isAr ? p.ar : p.en}
-          </button>
-        ))}
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {STAFF_PERIODS.map((p) => {
+          function selectPeriod() {
+            setPeriod(p.id);
+            setVisibleCount(40);
+          }
+          return (
+            <button
+              key={p.id}
+              type="button"
+              onClick={selectPeriod}
+              className={clsx(
+                'min-h-[44px] px-2 rounded-xl text-sm font-bold whitespace-nowrap shrink-0',
+                period === p.id
+                  ? 'bg-brand text-white'
+                  : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300',
+              )}
+            >
+              {isAr ? p.ar : p.en}
+            </button>
+          );
+        })}
       </div>
 
       <StaffSalesDetailSection
@@ -407,7 +408,7 @@ export default function MobileStaffSalesPage() {
         visibleInvoices={visibleInvoices}
         isAr={isAr}
         locale={locale}
-        onLoadMore={() => setVisibleCount((prev) => prev + 40)}
+        onLoadMore={handleSetVisibleCount}
       />
     </div>
   );

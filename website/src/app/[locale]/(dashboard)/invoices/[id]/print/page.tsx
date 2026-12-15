@@ -1,13 +1,57 @@
 /* eslint-disable react-perf/jsx-no-new-function-as-prop */
 'use client';
 
-import { Fragment, useEffect, useState, useMemo } from 'react';
+import { useLocale } from 'next-intl';
+import { Fragment, useId, useEffect, useState, useMemo } from 'react';
 import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 import { cairoTime, invoiceFinancials, invoiceStatus } from '@/lib/invoice-summary';
 import { useParams } from 'next/navigation';
 import { getInvoiceById } from '@/app/actions/invoices';
-import { Loader2, Printer, Settings2, X, ChevronDown, ChevronUp } from 'lucide-react';
+import { Loader2, Printer, Settings2, X, ChevronDown } from 'lucide-react';
 import { tafqeet } from '@/lib/tafqeet';
+
+function PrintField({
+    label, value, update, visible, toggle, placeholder,
+}: {
+    label: string;
+    value: string;
+    update: (value: string) => void;
+    visible?: boolean;
+    placeholder?: string;
+    toggle?: (include: boolean) => void;
+}) {
+    const id = useId();
+    const ar = useLocale() === 'ar';
+    return (
+        <div>
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2">
+                <label htmlFor={id} className="text-[15px] font-medium text-gray-800">{label}</label>
+                {toggle && (
+                    <label className="flex min-h-[40px] cursor-pointer items-center gap-2 text-sm font-semibold text-gray-700">
+                        <input
+                            type="checkbox"
+                            className="size-6 accent-[#b9470d]"
+                            aria-label={ar ? `إظهار ${label} في الفاتورة` : `Include ${label} on invoice`}
+                            checked={visible}
+                            onChange={e => toggle(e.target.checked)}
+                        />
+                        {ar ? 'إظهار' : 'Include'}
+                    </label>
+                )}
+            </div>
+            <input
+                id={id}
+                type="text"
+                dir="auto"
+                value={value}
+                placeholder={placeholder}
+                onChange={e => update(e.target.value)}
+                className="min-h-[44px] w-full rounded-lg border border-gray-300 bg-white px-3 text-[16px] focus-visible:outline-2 focus-visible:outline-orange-700"
+            />
+        </div>
+    );
+}
+
 
 export default function InvoicePrintPage() {
     const { id, locale } = useParams<{ id: string; locale: string }>();
@@ -54,7 +98,7 @@ export default function InvoicePrintPage() {
                 if (cancelled) return;
                 setInvoice(data);
                 if (data && !data.cancelled) {
-                    setSequenceId(data.id.slice(0, 8).toUpperCase());
+                    setSequenceId((data.id.length <= 12 ? data.id : data.id.slice(0, 8)).toUpperCase());
                     setCustomerCode(data.customerId?.slice(0, 8).toUpperCase() || "—");
                     setEmployeeName(data.user?.name || data.user?.username || '—');
                     setEmployeeId(data.user?.id.slice(0, 8) || "—");
@@ -108,13 +152,40 @@ export default function InvoicePrintPage() {
 
     const formattedDate = cairoTime(invoice.date, ar);
     const status = invoiceStatus(invoice, ar);
+    const methods: Record<string, string> = {
+        CREDIT: label('آجل', 'Credit'),
+        CASH: label('نقدي', 'Cash'),
+        INSTAPAY: label('إنستا باي', 'InstaPay'),
+    };
+    const paymentLabel = methods[invoice.paymentMethod] ?? invoice.paymentMethod;
     const labels = invoiceFinancials(invoice);
     const issued = label('الإصدار بتوقيت القاهرة', 'Issued (Cairo)');
 
     return (
-        <div className="min-h-screen bg-gray-100 flex flex-col md:flex-row print:block" dir={label('rtl', 'ltr')} data-print-invoice-wrapper>
+        <div className="min-h-screen bg-gray-100 flex flex-col xl:flex-row print:block" dir={label('rtl', 'ltr')} data-print-invoice-wrapper>
             {/* Print Styles Injection */}
             <style jsx global>{`
+                @media screen {
+                    [data-print-financials] > * {
+                        font-size: max(14px, 0.95rem);
+                        line-height: 1.4;
+                    }
+                    [data-print-financials] > div.grid > div {
+                        padding-block: 0.25rem;
+                    }
+                    [data-print-financials] > div.grid {
+                        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+                    }
+                    [data-print-words] {
+                        display: block;
+                        padding-top: 0.45rem;
+                        font: 600 max(19px, 1.2rem)/1.7 "IBM Plex Sans Arabic", "Noto Sans Arabic", Tahoma, sans-serif;
+                        overflow-wrap: anywhere;
+                    }
+                    [data-print-signatures] {
+                        margin-top: 1rem;
+                    }
+                }
                 @media print {
                     @page { size: A4; margin: 10mm; }
                     body {
@@ -210,133 +281,112 @@ export default function InvoicePrintPage() {
             `}</style>
 
             {/* --- SETTINGS SIDEBAR (Hidden on Print) --- */}
-            <div className={`print-hidden bg-white border-l border-gray-200 shadow-md transition-[width] duration-200 flex flex-col z-10 ${showSettings ? 'w-full md:w-80 h-auto md:h-screen sticky top-0' : 'w-full md:w-16 h-auto md:h-screen sticky top-0'}`}>
-                <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-blue-50/50">
-                    {showSettings && <h2 className="font-bold text-blue-900 flex items-center gap-2"><Settings2 size={18} /> {label('إعدادات الطباعة', 'Print settings')}</h2>}
-                    <button 
-                        onClick={() => setShowSettings(!showSettings)} 
-                        className="p-2 hover:bg-blue-100 rounded-lg text-blue-700 transition-colors mx-auto md:mx-0"
-                        title={showSettings ? label('إخفاء', 'Hide') : label('إظهار', 'Show')}
+            <section
+                aria-label={label('إعدادات الطباعة', 'Print settings')}
+                className={`print-hidden z-10 flex shrink-0 flex-col border-e border-gray-200 bg-white text-gray-900 xl:sticky xl:top-0 xl:self-start xl:max-h-[calc(100dvh-7rem)] ${showSettings ? 'xl:w-[20rem]' : 'xl:w-[70px]'}`}
+            >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-2.5 py-2">
+                    {showSettings && (
+                        <h2 className="flex items-center gap-2 text-lg font-bold">
+                            <Settings2 size={19} aria-hidden />
+                            {label('إعدادات الطباعة', 'Print settings')}
+                        </h2>
+                    )}
+                    <button
+                        type="button"
+                        aria-expanded={showSettings}
+                        aria-label={showSettings ? label('إخفاء الإعدادات', 'Hide settings') : label('إظهار الإعدادات', 'Show settings')}
+                        onClick={() => setShowSettings(!showSettings)}
+                        className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-xl border border-gray-200 bg-gray-50 px-2 text-[14px] font-semibold text-gray-800 hover:bg-gray-100"
                     >
-                        {showSettings ? <X size={20} className="hidden md:block" /> : <Settings2 size={20} />}
-                        <span className="md:hidden text-sm font-bold flex items-center gap-1">
-                            {showSettings ? <ChevronUp size={16}/> : <ChevronDown size={16}/>} 
-                            {showSettings ? (label('إخفاء الإعدادات', 'Hide settings')) : (label('إظهار الإعدادات', 'Show settings'))}
-                        </span>
+                        {showSettings ? (
+                            <>
+                                <X size={21} aria-hidden />
+                                {label('إخفاء', 'Hide')}
+                            </>
+                        ) : <Settings2 size={20} />}
+                        {!showSettings && <span className="xl:hidden">{label('إظهار الإعدادات', 'Show settings')}</span>}
                     </button>
+                    {!showSettings && (
+                        <button type="button" aria-label={label('طباعة الفاتورة', 'Print invoice')} onClick={() => window.print()} className="flex min-h-[44px] items-center gap-2 rounded-lg bg-[#b9470d] px-3 text-sm font-bold text-white">
+                            <Printer size={18} aria-hidden />
+                            <span className="xl:hidden">{label('طباعة الفاتورة', 'Print invoice')}</span>
+                        </button>
+                    )}
                 </div>
-
                 {showSettings && (
-                    <div onChangeCapture={() => setCustomized(true)} className="p-5 overflow-y-auto flex-1 space-y-4">
-                        <div className="space-y-3">
-                            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider">{label('بيانات الفاتورة', 'Invoice details')}</h3>
-                            <div>
-                                <label className="block text-xs font-medium text-gray-700 mb-1">{label('الرقم المرجعي', 'Reference number')}</label>
-                                <input type="text" value={sequenceId} onChange={e => setSequenceId(e.target.value)} className="w-full text-sm p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
-                            </div>
-                            <div className="flex gap-2 items-center">
-                                <input type="checkbox" checked={showWarehouse} onChange={(e) => setShowWarehouse(e.target.checked)} className="rounded border-gray-300 text-blue-700 focus:ring-blue-500 w-4 h-4" title={label('عرض', 'Show')} />
-                                <div className="flex-1">
-                                    <label className="block text-xs font-medium text-gray-700 mb-1">{label('المخزن / المستودع', 'Warehouse')}</label>
-                                    <input type="text" value={warehouseName} onChange={e => setWarehouseName(e.target.value)} className="w-full text-sm p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="border-t border-gray-100 pt-4 space-y-3">
-                            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider">{label('بيانات العميل', 'Customer details')}</h3>
-                            <div className="flex gap-2">
-                                <div className="flex-1">
-                                    <label className="block text-xs font-medium text-gray-700 mb-1">{label('اسم العميل', 'Customer name')}</label>
-                                    <input type="text" value={customerName} onChange={e => setCustomerName(e.target.value)} className="w-full text-sm p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
-                                </div>
-                            </div>
-                            <div className="flex gap-2 items-center">
-                                <input type="checkbox" checked={showCustomerCode} onChange={(e) => setShowCustomerCode(e.target.checked)} className="rounded border-gray-300 text-blue-700 focus:ring-blue-500 w-4 h-4" title={label('عرض', 'Show')} />
-                                <div className="flex-1">
-                                    <label className="block text-xs font-medium text-gray-700 mb-1">{label('كود العميل', 'Customer code')}</label>
-                                    <input type="text" value={customerCode} onChange={e => setCustomerCode(e.target.value)} className="w-full text-sm p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
-                                </div>
-                            </div>
-                            <div className="grid grid-cols-2 gap-2">
-                                <div className="flex gap-2 items-center">
-                                    <input type="checkbox" checked={showCity} onChange={(e) => setShowCity(e.target.checked)} className="rounded border-gray-300 text-blue-700 focus:ring-blue-500 w-4 h-4 shrink-0" title={label('عرض', 'Show')} />
-                                    <div className="flex-1 min-w-0">
-                                        <label className="block text-xs font-medium text-gray-700 mb-1 truncate">{label('المدينة', 'City')}</label>
-                                        <input type="text" value={city} onChange={e => setCity(e.target.value)} className="w-full text-sm p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
-                                    </div>
-                                </div>
-                                <div className="flex gap-2 items-center">
-                                    <input type="checkbox" checked={showCategory} onChange={(e) => setShowCategory(e.target.checked)} className="rounded border-gray-300 text-blue-700 focus:ring-blue-500 w-4 h-4 shrink-0" title={label('عرض', 'Show')} />
-                                    <div className="flex-1 min-w-0">
-                                        <label className="block text-xs font-medium text-gray-700 mb-1 truncate">{label('الفئة', 'Category')}</label>
-                                        <input type="text" value={category} onChange={e => setCategory(e.target.value)} className="w-full text-sm p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="flex gap-2 items-center">
-                                <input type="checkbox" checked={showAddress} onChange={(e) => setShowAddress(e.target.checked)} className="rounded border-gray-300 text-blue-700 focus:ring-blue-500 w-4 h-4" title={label('عرض', 'Show')} />
-                                <div className="flex-1">
-                                    <label className="block text-xs font-medium text-gray-700 mb-1">{label('العنوان', 'Address')}</label>
-                                    <input type="text" value={address} onChange={e => setAddress(e.target.value)} className="w-full text-sm p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
-                                </div>
-                            </div>
-                            <div className="flex gap-2 items-center">
-                                <input type="checkbox" checked={showPhone1} onChange={(e) => setShowPhone1(e.target.checked)} className="rounded border-gray-300 text-blue-700 focus:ring-blue-500 w-4 h-4 shrink-0" title={label('عرض', 'Show')} />
-                                <div className="flex-1 min-w-0">
-                                    <label className="block text-xs font-medium text-gray-700 mb-1 truncate">{label('الهاتف', 'Phone')}</label>
-                                    <input type="text" value={phone1} onChange={e => setPhone1(e.target.value)} className="w-full text-sm p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="border-t border-gray-100 pt-4 space-y-3">
-                            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider">{label('بيانات الموظف', 'Employee details')}</h3>
-                            <div className="grid grid-cols-3 gap-2">
-                                <div className="col-span-1">
-                                    <label className="block text-xs font-medium text-gray-700 mb-1">{label('الرقم', 'Number')}</label>
-                                    <input type="text" value={employeeId} onChange={e => setEmployeeId(e.target.value)} className="w-full text-sm p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
-                                </div>
-                                <div className="col-span-2">
-                                    <label className="block text-xs font-medium text-gray-700 mb-1">{label('الاسم', 'Name')}</label>
-                                    <input type="text" value={employeeName} onChange={e => setEmployeeName(e.target.value)} className="w-full text-sm p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="border-t border-gray-100 pt-4 space-y-3">
-                            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider">{label('إعدادات الجدول', 'Table settings')}</h3>
-                            <div className="grid grid-cols-2 gap-2">
-                                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer hover:bg-gray-50 p-1 rounded transition-colors">
-                                    <input type="checkbox" checked={showItemCode} onChange={(e) => setShowItemCode(e.target.checked)} className="rounded border-gray-300 text-blue-700 focus:ring-blue-500 w-4 h-4" />
-                                    <span>{label('رقم الصنف', 'SKU')}</span>
-                                </label>
-                                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer hover:bg-gray-50 p-1 rounded transition-colors">
-                                    <input type="checkbox" checked={showUnit} onChange={(e) => setShowUnit(e.target.checked)} className="rounded border-gray-300 text-blue-700 focus:ring-blue-500 w-4 h-4" />
-                                    <span>{label('الوحدة', 'Unit')}</span>
-                                </label>
-                            </div>
-                        </div>
-
-                        <div className="border-t border-gray-100 pt-6 pb-8">
+                    <>
+                        <div className="p-4 pb-2">
                             <button
+                                type="button"
                                 onClick={() => window.print()}
-                                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl shadow-sm transition-colors flex justify-center items-center gap-2"
+                                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#b9470d] px-4 py-2 text-base font-bold text-white hover:bg-[#983909]"
                             >
-                                <Printer size={20} />
-                                <span>{label('طباعة الفاتورة', 'Print invoice')}</span>
+                                <Printer size={19} aria-hidden />
+                                {label('طباعة الفاتورة', 'Print invoice')}
                             </button>
                         </div>
-                    </div>
+                        <div onChangeCapture={() => setCustomized(true)} className="space-y-4 overflow-y-auto px-4 pt-2 pb-5">
+                            <div className="space-y-3">
+                                <h3 className="text-base font-bold">{label('بيانات الفاتورة', 'Invoice details')}</h3>
+                                <PrintField label={label('الرقم المرجعي', 'Reference number')} value={sequenceId} update={setSequenceId} />
+                                <PrintField label={label('المخزن', 'Warehouse')} value={warehouseName} placeholder={label('أدخل اسم المخزن', 'Enter warehouse name')} update={setWarehouseName} visible={showWarehouse} toggle={setShowWarehouse} />
+                            </div>
+                            <details className="group border-t border-gray-200 pt-2">
+                                <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between gap-2 rounded-lg py-1 hover:bg-gray-50">
+                                    <span className="min-w-0">
+                                        <span className="block text-base font-bold">{label('بيانات العميل', 'Customer details')}</span>
+                                        <bdi className="block text-sm text-gray-600 wrap-anywhere group-open:hidden">{customerName}</bdi>
+                                    </span>
+                                    <ChevronDown size={18} className="shrink-0 group-open:rotate-180" aria-hidden />
+                                </summary>
+                                <div className="space-y-3 pt-2">
+                                    <PrintField label={label('اسم العميل', 'Customer name')} value={customerName} update={setCustomerName} />
+                                    <PrintField label={label('كود العميل', 'Customer code')} value={customerCode} update={setCustomerCode} visible={showCustomerCode} toggle={setShowCustomerCode} />
+                                    <PrintField label={label('المدينة', 'City')} value={city} update={setCity} visible={showCity} toggle={setShowCity} />
+                                    <PrintField label={label('الفئة', 'Category')} value={category} update={setCategory} visible={showCategory} toggle={setShowCategory} />
+                                    <PrintField label={label('العنوان', 'Address')} value={address} update={setAddress} visible={showAddress} toggle={setShowAddress} />
+                                    <PrintField label={label('الهاتف', 'Phone')} value={phone1} update={setPhone1} visible={showPhone1} toggle={setShowPhone1} />
+                                </div>
+                            </details>
+                            <details className="group border-t border-gray-200 pt-2">
+                                <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between gap-2 rounded-lg py-1 hover:bg-gray-50">
+                                    <span className="min-w-0">
+                                        <span className="block text-base font-bold">{label('بيانات الموظف', 'Employee details')}</span>
+                                        <bdi className="block text-sm text-gray-600 wrap-anywhere group-open:hidden">{employeeName}</bdi>
+                                    </span>
+                                    <ChevronDown size={18} className="shrink-0 group-open:rotate-180" aria-hidden />
+                                </summary>
+                                <div className="space-y-3 pt-2">
+                                    <PrintField label={label('رقم الموظف', 'Employee number')} value={employeeId} update={setEmployeeId} />
+                                    <PrintField label={label('اسم الموظف', 'Employee name')} value={employeeName} update={setEmployeeName} />
+                                </div>
+                            </details>
+                            <fieldset className="border-t border-gray-200 pt-3">
+                                <legend className="float-start w-full text-base font-bold">{label('أعمدة الجدول', 'Table columns')}</legend>
+                                <div className="grid clear-both grid-cols-2 gap-2 pt-2">
+                                    <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3 text-base font-medium hover:bg-gray-50">
+                                        <input type="checkbox" checked={showItemCode} onChange={e => setShowItemCode(e.target.checked)} className="size-6 shrink-0 accent-[#b9470d]" />
+                                        <span>{label('رقم الصنف', 'SKU')}</span>
+                                    </label>
+                                    <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3 text-base font-medium hover:bg-gray-50">
+                                        <input type="checkbox" checked={showUnit} onChange={e => setShowUnit(e.target.checked)} className="size-6 shrink-0 accent-[#b9470d]" />
+                                        <span>{label('الوحدة', 'Unit')}</span>
+                                    </label>
+                                </div>
+                            </fieldset>
+                        </div>
+                    </>
                 )}
-            </div>
+            </section>
+
 
             {/* --- INVOICE PAPER --- */}
             <div className="flex-1 p-2 sm:p-4 md:p-6 overflow-y-auto overflow-x-hidden min-w-0 @container" data-print-paper-area>
-                <div className="w-full max-w-[210mm] mx-auto bg-white print-shadow-none shadow-md rounded-sm p-2.5 @[480px]:p-4 @[680px]:p-[10mm] print:p-[10mm] min-h-0 @[680px]:min-h-[297mm] border border-gray-200 text-black overflow-hidden" data-print-paper>
+                <div className="w-full max-w-[210mm] mx-auto bg-white print-shadow-none shadow-md rounded-sm p-2.5 @[480px]:p-4 @[680px]:p-6 print:p-[10mm] min-h-0 @[680px]:min-h-[297mm] border border-gray-200 text-black overflow-hidden" data-print-paper>
                     
                     {/* Header */}
-                    <div className="grid grid-cols-1 @[640px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] print:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center @[640px]:items-start gap-3 mb-4 @[640px]:mb-6 border-b-2 border-gray-900 pb-4 @[640px]:pb-6">
+                    <div className="grid grid-cols-1 @[640px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] print:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center @[640px]:items-start gap-3 mb-3 @[640px]:mb-4 border-b-2 border-gray-900 pb-3 @[640px]:pb-4">
                         {/* Company Logo / Name Area */}
                         <div className="flex flex-row @[640px]:flex-col items-center @[640px]:items-start justify-between @[640px]:justify-start gap-2 min-w-0">
                             <div className="flex items-center @[640px]:flex-col @[640px]:items-start gap-2">
@@ -360,9 +410,9 @@ export default function InvoicePrintPage() {
                             <div className="border-2 @[640px]:border-4 border-gray-900 px-4 @[640px]:px-6 py-1 @[640px]:py-2 uppercase tracking-widest text-sm @[640px]:text-xl font-black rounded-lg transform rotate-0 @[640px]:-rotate-2 print:-rotate-2 whitespace-nowrap">
                                 {label('فاتورة مبيعات', 'Sales invoice')}
                             </div>
-                            <a href={invoice.url} className="mt-1 flex flex-col items-center text-[10px] text-gray-800">
+                            <a href={invoice.url} className="mt-1 flex flex-col items-center text-xs font-medium text-gray-800">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={invoice.qr} alt={label('رمز الفاتورة', 'Invoice QR code')} width={108} height={108} />
+                                <img src={invoice.qr} alt={label('رمز الفاتورة', 'Invoice QR code')} width={84} height={84} />
                                 {label('يجب تسجيل دخول الموظف', 'Staff sign-in required')}
                             </a>
                         </div>
@@ -374,7 +424,7 @@ export default function InvoicePrintPage() {
                                 <tbody>
                                     <tr>
                                         <td className="border border-gray-300 px-2.5 @[640px]:px-3 py-1 bg-gray-100 text-gray-700 font-bold whitespace-nowrap">{label('الرقم', 'Number')}</td>
-                                        <td className="border border-gray-300 px-2.5 @[640px]:px-3 py-1 text-center font-bold text-sm @[640px]:text-lg">{sequenceId}</td>
+                                        <td className="border border-gray-300 px-2.5 @[640px]:px-3 py-1 text-center font-bold text-sm @[640px]:text-lg wrap-anywhere">{sequenceId}</td>
                                     </tr>
                                     <tr>
                                         <td className="border border-gray-300 px-2.5 @[640px]:px-3 py-1 bg-gray-100 text-gray-700 font-bold">{issued}</td>
@@ -382,7 +432,7 @@ export default function InvoicePrintPage() {
                                     </tr>
                                     <tr>
                                         <td className="border border-gray-300 px-2.5 @[640px]:px-3 py-1 bg-gray-100 text-gray-700 font-bold whitespace-nowrap">{label('الموظف', 'Employee')}</td>
-                                        <td className="border border-gray-300 px-2.5 @[640px]:px-3 py-1 text-center truncate max-w-[140px] @[640px]:max-w-[160px]">
+                                        <td className="border border-gray-300 px-2.5 @[640px]:px-3 py-1 text-center wrap-anywhere max-w-[140px] @[640px]:max-w-[160px]">
                                             <span className="font-bold">{employeeId}</span> - {employeeName}
                                         </td>
                                     </tr>
@@ -392,7 +442,7 @@ export default function InvoicePrintPage() {
                     </div>
 
                     {/* Customer Info Section */}
-                    <div className="mb-4 @[640px]:mb-6 rounded-lg border border-gray-300 overflow-hidden bg-gray-50/50">
+                    <div className="mb-3 @[640px]:mb-4 rounded-lg border border-gray-300 overflow-hidden bg-gray-50/50">
                         <div className="bg-gray-100 border-b border-gray-300 px-3 @[640px]:px-4 py-2 font-bold text-xs @[480px]:text-sm text-gray-800 flex flex-wrap items-center justify-between gap-2">
                             <span>{label('بيانات العميل', 'Customer details')}</span>
                             {showCustomerCode && <span className="text-xs font-mono bg-white px-2 py-0.5 rounded border border-gray-200">{customerCode}</span>}
@@ -433,7 +483,7 @@ export default function InvoicePrintPage() {
                     </div>
 
                     {/* Line Items */}
-                    <div className="min-h-[120px] overflow-x-auto print:overflow-visible">
+                    <div className="print:min-h-[120px] overflow-x-auto print:overflow-visible">
                         <table className="w-full min-w-[520px] @[620px]:min-w-0 border-collapse border-2 border-gray-900 text-xs @[640px]:text-sm">
                             <thead>
                                 <tr className="bg-gray-100 border-b-2 border-gray-900 text-gray-800">
@@ -454,8 +504,8 @@ export default function InvoicePrintPage() {
                                         <td className="border-l border-gray-300 py-2 px-3 font-bold text-gray-900 text-right">{item.productName}</td>
                                         {showUnit && <td className="border-l border-gray-300 py-2 text-center text-gray-600">{item.productUnit || label('قطعة', 'Unit')}</td>}
                                         <td className="border-l border-gray-300 py-2 text-center font-bold">{item.quantity}</td>
-                                        <td className="border-l border-gray-300 py-2 text-center font-medium">{item.unitPrice.toFixed(2)}</td>
-                                        <td className="py-2 text-center font-bold text-gray-900 bg-gray-50/80">{item.subtotal.toFixed(2)}</td>
+                                        <td className="border-l border-gray-300 py-2 text-center font-medium">{item.unitPrice.toLocaleString(label('ar-EG', 'en-GB'), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                        <td className="py-2 text-center font-bold text-gray-900 bg-gray-50/80">{item.subtotal.toLocaleString(label('ar-EG', 'en-GB'), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -463,56 +513,57 @@ export default function InvoicePrintPage() {
                     </div>
 
                     {/* Footer Totals & Financials */}
-                    <div className="mt-5 flex flex-col @[640px]:flex-row gap-4 @[640px]:gap-5" data-print-footer>
+                    <div className="mt-4 flex flex-col @[640px]:flex-row gap-4 @[640px]:gap-5" data-print-footer>
                         {/* Summary & Word Amount */}
                         <div className="flex-1 flex flex-col justify-between space-y-3 min-w-0">
-                            <div className="flex flex-col @[440px]:flex-row gap-2.5 @[440px]:gap-5 items-stretch @[440px]:items-center bg-gray-50 border border-gray-300 p-2.5 @[440px]:p-3 rounded-lg">
-                                <div className="flex-1 flex items-center justify-between @[440px]:border-l border-gray-300 @[440px]:pl-4">
+                            <div className="flex flex-col gap-2 items-stretch bg-gray-50 border border-gray-300 p-2.5 @[440px]:p-3 rounded-lg">
+                                <div className="flex-1 flex items-center justify-between border-b border-gray-300 pb-2">
                                     <span className="font-bold text-xs @[440px]:text-sm text-gray-700">{label('إجمالي الكمية', 'Total quantity')}</span>
                                     <span className="font-black text-base @[440px]:text-xl text-gray-900 bg-white px-2.5 py-0.5 @[440px]:py-1 rounded border border-gray-200">
                                         {totalQty}
                                     </span>
                                 </div>
                                 <div className="flex-1 flex items-center justify-between">
-                                    <span className="font-bold text-xs @[440px]:text-sm text-gray-700">{label('الإجمالي العام', 'Grand total')}</span>
+                                    <span className="font-bold text-xs @[440px]:text-sm text-gray-700">{label('الإجمالي العام', 'Grand total')}
+                                        <span className="ms-1 text-sm font-semibold">{label('ج.م', 'EGP')}</span></span>
                                     <span className="font-black text-lg @[440px]:text-2xl text-gray-900 bg-white px-2.5 py-0.5 @[440px]:py-1 rounded border border-gray-200">
-                                        {invoice.totalAmount.toFixed(2)}
+                                        {invoice.totalAmount.toLocaleString(label('ar-EG', 'en-GB'), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                     </span>
                                 </div>
                             </div>
 
                             <div className="border border-gray-800 p-2.5 @[440px]:p-3 text-center rounded bg-white relative">
-                                <span className="absolute -top-2.5 right-3 bg-white px-1.5 text-[11px] font-bold text-gray-600">{label('المبلغ بالحروف', 'Amount in Arabic')}</span>
+                                <span className="absolute -top-2.5 start-3 bg-white px-1.5 text-sm font-bold text-gray-700 print:text-xs">{label('المبلغ بالحروف', 'Amount in Arabic')}</span>
                                 <p className="font-bold text-gray-900 text-xs @[440px]:text-sm @[640px]:text-base leading-relaxed">
-                                    فقط وقدره ( {tafqeet(Number(invoice.totalAmount))} ) لا غير.
+                                    <span lang="ar" dir="rtl" data-print-words>{tafqeet(Number(invoice.totalAmount))}</span>
                                 </p>
                             </div>
                         </div>
 
                         {/* Financial Balances */}
-                        <div className="w-full @[640px]:w-64 @[760px]:w-72 border-2 border-gray-900 rounded-lg overflow-hidden bg-white shrink-0" data-print-financials>
+                        <div className="w-full @[640px]:w-[47%] print:w-72 border-2 border-gray-900 rounded-lg overflow-hidden bg-white shrink-0" data-print-financials>
                             <div className="bg-gray-900 text-white text-center p-2 font-bold text-xs">
-                                {status.settlement} · {status.returns} · {invoice.paymentMethod}
+                                {status.settlement} · {status.returns} · {paymentLabel}
                             </div>
-                            <div className="grid grid-cols-[3fr_2fr] text-xs">
+                            <div className="grid grid-cols-[minmax(0,1fr)_auto] text-sm print:text-xs">
                                 {labels.map(([en, arabic, value]) => (
                                     <Fragment key={en}>
                                         <div className="bg-gray-100 p-1.5 font-bold text-gray-700 border-t border-gray-200">{ar ? arabic : en}</div>
-                                        <div className="p-1.5 font-black text-center border-t border-gray-200 break-words">
+                                        <div className="px-3 py-1.5 font-black text-end tabular-nums border-t border-gray-200 wrap-anywhere">
                                             {value == null ? (label('تحتاج مراجعة', 'Needs review')) :
                                                 value.toLocaleString(label('ar-EG', 'en-GB'), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                         </div>
                                     </Fragment>
                                 ))}
                             </div>
-                            <p className="border-t p-1.5 text-center text-[11px]">
+                            <p className="border-t p-1.5 text-center text-xs">
                                 {label('بالجنيه المصري حتى', 'EGP as of')} {cairoTime(invoice.asOf, ar)} {label('بتوقيت القاهرة', '(Cairo)')}
                             </p>
                         </div>
                     </div>
 
                     {/* Signatures */}
-                    <div className="mt-8 @[640px]:mt-12 flex justify-between gap-4 px-2 @[480px]:px-8 @[640px]:px-16 text-sm @[640px]:text-lg font-bold">
+                    <div data-print-signatures className="mt-8 @[640px]:mt-12 flex justify-between gap-4 px-2 @[480px]:px-8 @[640px]:px-16 text-sm @[640px]:text-lg font-bold">
                         <div className="text-center w-28 @[640px]:w-40 flex flex-col items-center">
                             <div className="h-10 @[640px]:h-12 border-b-2 border-dashed border-gray-400 w-full mb-2"></div>
                             <span className="text-gray-600 text-xs @[640px]:text-sm">{label('توقيع المستلم', 'Received by')}</span>

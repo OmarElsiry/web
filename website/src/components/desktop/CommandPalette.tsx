@@ -1,9 +1,12 @@
 'use client';
 
+import { Modal } from '@/components/ui/Modal';
 import React, { useEffect, useMemo, useRef, useState, useDeferredValue, memo } from 'react';
 import {
   Search,
   X,
+  ArrowUp,
+  ArrowDown,
   ArrowRight,
   ArrowLeft,
   Sun,
@@ -50,8 +53,10 @@ interface CommandPaletteProps {
 }
 
 const PAGE_SEARCH_TERMS: Record<string, string> = {
-  '/suppliers/payables': 'pay supplier pay a supplier supplier payment record payment vendor payment supplier debt دفع للمورد ادفع للمورد أدفع للمورد سداد المورد سداد للمورد تسجيل دفعة للمورد مديونية المورد',
-  '/suppliers/incoming': 'receive from supplier supplier receipt supplier delivery استلام بضاعة من مورد تسجيل توريد فاتورة مورد',
+  '/suppliers/payables':
+    'pay supplier pay a supplier supplier payment record payment vendor payment supplier debt دفع للمورد ادفع للمورد أدفع للمورد سداد المورد سداد للمورد تسجيل دفعة للمورد مديونية المورد',
+  '/suppliers/incoming':
+    'receive from supplier supplier receipt supplier delivery استلام بضاعة من مورد تسجيل توريد فاتورة مورد',
   '/customers': 'customer balance customer payment collect payment رصيد العميل تحصيل من العميل دفعة من عميل',
   '/stocktake': 'stock count stocktaking inventory count جرد المخزن جرد المخزون عد المخزون',
 };
@@ -215,7 +220,46 @@ function buildCommandItems(params: {
     onSwitchToMobile,
   });
 
-  return [...pages, ...reports.filter(({ id }) => params.showInventory || id !== 'report:inventory-pdf'), ...preferences];
+  return [
+    ...pages,
+    ...reports.filter(({ id }) => params.showInventory || id !== 'report:inventory-pdf'),
+    ...preferences,
+  ];
+}
+
+function searchCommands(
+  allItems: CommandPaletteItem[],
+  query: string,
+  isAr: boolean,
+  onClose: CommandPaletteProps['onClose'],
+  onNavigate: CommandPaletteProps['onNavigate'],
+): CommandPaletteItem[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return allItems;
+  const matches = allItems.filter(
+    (item) =>
+      item.label.toLowerCase().includes(q) ||
+      (item.keywords && item.keywords.toLowerCase().includes(q)) ||
+      (item.subtitle && item.subtitle.toLowerCase().includes(q)),
+  );
+  const helpGroup = isAr ? 'دليل الاستخدام' : 'Help';
+  const helpTopics = filterGuideItems(GUIDE_FAQ_ITEMS, 'all', q).map((topic): CommandPaletteItem => {
+    const category = GUIDE_CATEGORIES.find(({ id }) => id === topic.category);
+    const categoryLabel = isAr ? category?.labelAr : category?.labelEn;
+
+    return {
+      id: `help:${topic.id}`,
+      label: isAr ? topic.questionAr : topic.questionEn,
+      context: categoryLabel ? `${helpGroup} › ${categoryLabel}` : helpGroup,
+      group: helpGroup,
+      icon: HelpCircle,
+      onSelect: () => {
+        onClose();
+        onNavigate(`/guide?topic=${topic.id}`);
+      },
+    };
+  });
+  return [...matches, ...helpTopics];
 }
 
 export const CommandPalette = memo(function CommandPalette({
@@ -235,6 +279,7 @@ export const CommandPalette = memo(function CommandPalette({
   const deferredQuery = useDeferredValue(query);
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const selectionRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -260,106 +305,113 @@ export const CommandPalette = memo(function CommandPalette({
     [navItems, showInventory, isAr, theme, onClose, onNavigate, onToggleTheme, onToggleLocale, onSwitchToMobile],
   );
 
-  const filtered = useMemo(() => {
-    const q = deferredQuery.trim().toLowerCase();
-    if (!q) return allItems;
-    const matches = allItems.filter(
-      (item) =>
-        item.label.toLowerCase().includes(q) ||
-        (item.keywords && item.keywords.toLowerCase().includes(q)) ||
-        (item.subtitle && item.subtitle.toLowerCase().includes(q)),
-    );
-    const helpGroup = isAr ? 'دليل الاستخدام' : 'Help';
-    const helpTopics = filterGuideItems(GUIDE_FAQ_ITEMS, 'all', q).map((topic): CommandPaletteItem => {
-      const category = GUIDE_CATEGORIES.find(({ id }) => id === topic.category);
-      const categoryLabel = isAr ? category?.labelAr : category?.labelEn;
+  const filtered = useMemo(
+    () => searchCommands(allItems, deferredQuery, isAr, onClose, onNavigate),
+    [allItems, deferredQuery, isAr, onClose, onNavigate],
+  );
 
-      return {
-        id: `help:${topic.id}`,
-        label: isAr ? topic.questionAr : topic.questionEn,
-        context: categoryLabel ? `${helpGroup} › ${categoryLabel}` : helpGroup,
-        group: helpGroup,
-        icon: HelpCircle,
-        onSelect: () => {
-          onClose();
-          onNavigate(`/guide?topic=${topic.id}`);
-        },
-      };
-    });
-    return [...matches, ...helpTopics];
-  }, [allItems, deferredQuery, isAr, onClose, onNavigate]);
-
-  const clampedIdx = filtered.length === 0 ? 0 : Math.min(activeIdx, filtered.length - 1);
+  const clampedIdx = Math.max(0, Math.min(activeIdx, filtered.length - 1));
 
   useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      } else if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setActiveIdx((i) => (filtered.length === 0 ? 0 : (i + 1) % filtered.length));
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setActiveIdx((i) =>
-          filtered.length === 0 ? 0 : (i - 1 + filtered.length) % filtered.length,
-        );
-      } else if (e.key === 'Enter' && filtered[clampedIdx]) {
-        e.preventDefault();
-        filtered[clampedIdx].onSelect();
+    if (open) selectionRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [open, clampedIdx, deferredQuery]);
+
+  const activeResultId = filtered.length ? `quick-result-${clampedIdx}` : undefined;
+
+  function moveSelection(step: number) {
+    if (!filtered.length) return;
+    setActiveIdx((index) => (Math.min(index, filtered.length - 1) + step + filtered.length) % filtered.length);
+    inputRef.current?.focus({ preventScroll: true });
+  }
+
+  function handleSearchKey(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey)
+      return;
+    if (!filtered.length) return;
+    switch (event.key) {
+      case 'ArrowDown':
+      case 'ArrowUp': {
+        event.preventDefault();
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        moveSelection(step);
+        break;
       }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, filtered, clampedIdx, onClose]);
+      case 'Enter':
+        event.preventDefault();
+        if (!event.repeat && query === deferredQuery) filtered[clampedIdx].onSelect();
+        break;
+    }
+  }
 
   if (!open) return null;
 
   const ActionArrow = isAr ? ArrowLeft : ArrowRight;
 
+  function handleEStopPropagation(e: React.MouseEvent<HTMLDivElement, MouseEvent>) {
+    return e.stopPropagation();
+  }
+  function handleSetQuery(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    setQuery(e.target.value);
+    setActiveIdx(0);
+  }
+  function handleMoveSelection() {
+    return moveSelection(-1);
+  }
+  function handleMoveSelection2() {
+    return moveSelection(1);
+  }
+  function openSelectedResult() {
+    return filtered[clampedIdx]?.onSelect();
+  }
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/55 flex items-start justify-center pt-[12vh] px-4 zone-fade-in"
+    <Modal
+      onDismiss={onClose}
+      className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4 zone-fade-in"
       onClick={onClose}
-      role="dialog"
-      aria-modal="true"
       aria-label={isAr ? 'البحث السريع في النظام' : 'Quick Command Search'}
     >
       <div
-        className="w-full max-w-xl rounded-2xl bg-card border border-border shadow-lg overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
+        className="flex w-full max-w-xl max-h-[90dvh] flex-col rounded-2xl bg-card border border-border shadow-lg overflow-hidden"
+        onClick={handleEStopPropagation}
         dir={isAr ? 'rtl' : 'ltr'}
       >
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-border">
+        <div className="flex items-center gap-3 shrink-0 px-4 py-3.5 border-b border-border">
           <Search size={18} className="text-muted-foreground shrink-0" />
           <input
             ref={inputRef}
+            onKeyDown={handleSearchKey}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls="quick-search-results"
+            aria-expanded="true"
+            aria-activedescendant={activeResultId}
             type="text"
             value={query}
-            aria-label={isAr ? 'ابحث عن شاشة أو إجراء أو موضوع مساعدة' : 'Search screens, actions, and help topics'}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setActiveIdx(0);
-            }}
-            placeholder={
-              isAr
-                ? 'ابحث عن شاشة أو إجراء أو موضوع مساعدة…'
-                : 'Search screens, actions, and help topics…'
+            aria-label={
+              isAr ? 'ابحث عن شاشة أو إجراء أو موضوع مساعدة' : 'Search screens, actions, and help topics'
             }
-            className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
+            onChange={handleSetQuery}
+            placeholder={
+              isAr ? 'ابحث عن شاشة أو إجراء أو موضوع مساعدة…' : 'Search screens, actions, and help topics…'
+            }
+            className="min-w-0 flex-1 rounded-lg bg-transparent py-2 text-base text-foreground placeholder:text-muted-foreground outline-none"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label={isAr ? 'إغلاق' : 'Close'}
-            className="w-8 h-8 rounded-lg hover:bg-secondary flex items-center justify-center text-muted-foreground"
+            className="size-[44px] shrink-0 rounded-lg hover:bg-secondary flex items-center justify-center text-muted-foreground"
           >
             <X size={16} />
           </button>
         </div>
 
-        <div className="max-h-[55vh] overflow-y-auto p-2 space-y-1">
+        <div
+          id="quick-search-results"
+          role="listbox"
+          aria-label={isAr ? 'النتائج' : 'Results'}
+          className="min-h-0 max-h-[min(62dvh,462px)] overflow-y-auto overscroll-y-contain p-2 space-y-1 [scrollbar-gutter:stable]"
+        >
           {filtered.length === 0 ? (
             <div className="py-10 text-center text-sm text-muted-foreground">
               {isAr ? 'لا توجد نتائج مطابقة.' : 'No matching results.'}
@@ -369,39 +421,46 @@ export const CommandPalette = memo(function CommandPalette({
               const Icon = item.icon;
               const isSelected = idx === clampedIdx;
               const prevGroup = idx > 0 ? filtered[idx - 1].group : null;
+              function handleButtonPointerMove(event: React.PointerEvent<HTMLButtonElement>) {
+                if (event.pointerType === 'mouse' && !isSelected) setActiveIdx(idx);
+              }
               return (
                 <React.Fragment key={item.id}>
                   {item.group !== prevGroup && (
-                    <div className="px-3 pt-2.5 pb-1 text-xs font-semibold text-muted-foreground">
+                    <div
+                      role="presentation"
+                      className="flex min-h-7 items-center px-3 text-sm font-semibold text-muted-foreground"
+                    >
                       {item.group}
                     </div>
                   )}
                   <button
                     type="button"
-                    onMouseEnter={() => setActiveIdx(idx)}
+                    id={`quick-result-${idx}`}
+                    ref={isSelected ? selectionRef : undefined}
+                    role="option"
+                    aria-selected={isSelected}
+                    tabIndex={-1}
+                    onPointerMove={handleButtonPointerMove}
                     onClick={item.onSelect}
                     className={clsx(
-                      'w-full px-3 py-2.5 rounded-xl flex items-center justify-between gap-3 text-start transition-colors cv-row',
-                      isSelected
-                        ? 'bg-primary/10 text-primary'
-                        : 'text-foreground hover:bg-secondary',
+                      'min-h-12 w-full px-3 py-2 rounded-xl flex items-center justify-between gap-3 text-start transition-colors',
+                      isSelected ? 'bg-primary/10 text-primary' : 'text-foreground hover:bg-secondary',
                     )}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span
                         className={clsx(
                           'w-8 h-8 rounded-lg flex items-center justify-center shrink-0',
-                          isSelected
-                            ? 'bg-primary text-primary-foreground'
-                            : 'bg-secondary text-muted-foreground',
+                          isSelected ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground',
                         )}
                       >
                         <Icon size={16} />
                       </span>
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold truncate">{item.label}</p>
+                        <p className="text-sm font-semibold wrap-anywhere">{item.label}</p>
                         {item.context && (
-                          <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.context}</p>
+                          <p className="mt-0.5 wrap-anywhere text-xs text-muted-foreground">{item.context}</p>
                         )}
                       </div>
                     </div>
@@ -419,16 +478,41 @@ export const CommandPalette = memo(function CommandPalette({
           )}
         </div>
 
-        <div className="px-4 py-2.5 border-t border-border bg-secondary/40 flex items-center justify-between text-xs text-muted-foreground">
-          <span>
-            {isAr ? 'استخدم الأسهم للتنقل' : 'Use arrow keys to navigate'}
+        <div className="flex shrink-0 items-center gap-2 border-t border-border bg-secondary/40 px-3 py-2 text-sm">
+          <button
+            type="button"
+            aria-label={isAr ? 'النتيجة السابقة' : 'Previous result'}
+            aria-controls="quick-search-results"
+            disabled={filtered.length < 2}
+            onClick={handleMoveSelection}
+            className="grid size-[44px] place-items-center rounded-xl border border-border bg-card hover:bg-secondary disabled:opacity-50"
+          >
+            <ArrowUp size={18} aria-hidden />
+          </button>
+          <span className="font-semibold tabular-nums" dir="ltr" aria-live="polite">
+            {Math.min(clampedIdx + 1, filtered.length)} / {filtered.length}
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <CornerDownLeft size={12} />
-            <span>{isAr ? 'Enter للفتح' : 'Enter to open'}</span>
-          </span>
+          <button
+            type="button"
+            aria-label={isAr ? 'النتيجة التالية' : 'Next result'}
+            aria-controls="quick-search-results"
+            disabled={filtered.length < 2}
+            onClick={handleMoveSelection2}
+            className="grid size-[44px] place-items-center rounded-xl border border-border bg-card hover:bg-secondary disabled:opacity-50"
+          >
+            <ArrowDown size={18} aria-hidden />
+          </button>
+          <button
+            type="button"
+            disabled={!filtered.length || query !== deferredQuery}
+            onClick={openSelectedResult}
+            className="ms-auto inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50"
+          >
+            {isAr ? 'فتح' : 'Open'}
+            <CornerDownLeft size={16} aria-hidden />
+          </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 });

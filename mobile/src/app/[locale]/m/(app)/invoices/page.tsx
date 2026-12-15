@@ -1,4 +1,5 @@
 'use client';
+import { localizedText } from '@/lib/localized-text';
 import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
@@ -101,11 +102,7 @@ interface CatalogProduct {
 }
 
 function escapeHtml(value: string) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
 function getPaymentLabel(method: string, isAr: boolean): string {
@@ -123,11 +120,11 @@ async function fetchInvoicesBundle(
       async () => (await getInvoices()) as InvoiceRecord[],
       { ttlMs: 25_000, tags: [MOBILE_CACHE_TAGS.INVOICES, MOBILE_CACHE_TAGS.REFUNDS], force },
     ),
-    mobileCache.getOrFetch<RefundRecord[]>(
-      'refunds:list',
-      async () => (await getRefunds()) as RefundRecord[],
-      { ttlMs: 25_000, tags: [MOBILE_CACHE_TAGS.REFUNDS], force },
-    ),
+    mobileCache.getOrFetch<RefundRecord[]>('refunds:list', async () => (await getRefunds()) as RefundRecord[], {
+      ttlMs: 25_000,
+      tags: [MOBILE_CACHE_TAGS.REFUNDS],
+      force,
+    }),
   ]);
   return { invList, refList };
 }
@@ -140,14 +137,15 @@ function buildInvoicesReportHtml(
 ): string {
   const reportTitle = isAr ? 'تقرير الفواتير — ZONE ERP' : 'Invoices Report — ZONE ERP';
   const totalSales = filteredInvoices.reduce((s, i) => s + i.totalAmount, 0);
-  const invoiceDueAtIssue = (inv: InvoiceRecord) => Math.max(0, Math.round(inv.totalAmount * 100) - Math.round(inv.amountPaid * 100));
+  const invoiceDueAtIssue = (inv: InvoiceRecord) =>
+    Math.max(0, Math.round(inv.totalAmount * 100) - Math.round(inv.amountPaid * 100));
   const totalAtIssue = filteredInvoices.reduce((sum, inv) => sum + invoiceDueAtIssue(inv), 0) / 100;
   const walkInLabel = isAr ? 'عميل نقدي' : 'Walk-in';
   const rowsHtml = filteredInvoices
     .map(
       (inv) => `
         <tr>
-          <td>#${escapeHtml(inv.id.slice(0, 8))}</td>
+          <td>#${escapeHtml(inv.id.length <= 12 ? inv.id : inv.id.slice(0, 8))}</td>
           <td>${escapeHtml(formatShortDate(inv.date, locale))}</td>
           <td>${escapeHtml(inv.customerName || walkInLabel)}</td>
           <td>${escapeHtml(inv.paymentMethod)}</td>
@@ -207,15 +205,25 @@ function InvoiceCard({
   locale: string;
   onSelect: (inv: InvoiceRecord) => void;
 }) {
+  const reference = inv.id.length <= 12 ? inv.id : `${inv.id.slice(0, 8)}…`;
+  function handleOnSelect() {
+    return onSelect(inv);
+  }
+  function resolveInv() {
+    if (inv.items.length === 1) return 'item';
+    return 'items';
+  }
   return (
     <div className="cv-auto p-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 hover:border-[#EA580C]/50 transition-colors space-y-2">
       <div className="flex items-start justify-between gap-2">
-        <button type="button" onClick={() => onSelect(inv)} className="min-w-0 flex-1 text-start">
-          <p className="text-sm font-bold text-neutral-900 dark:text-neutral-50 truncate">
+        <button type="button" onClick={handleOnSelect} className="min-w-0 flex-1 text-start">
+          <p className="text-sm font-bold text-neutral-900 dark:text-neutral-50 wrap-anywhere">
             {inv.customerName || (isAr ? 'عميل نقدي' : 'Walk-in Customer')}
           </p>
-          <p className="text-xs text-muted-foreground dark:text-neutral-400 mt-0.5">
-            <span className="m3-mono">#{inv.id.slice(0, 8)}</span>
+          <p className="text-sm text-muted-foreground dark:text-neutral-300 mt-1">
+            <bdi className="m3-mono" title={inv.id}>
+              #{reference}
+            </bdi>
             {' · '}
             {getPaymentLabel(inv.paymentMethod, isAr)}
             {' · '}
@@ -227,36 +235,37 @@ function InvoiceCard({
           <p className="text-base font-extrabold text-neutral-900 dark:text-neutral-50 m3-num">
             {formatEgp(inv.totalAmount, locale)}
           </p>
-          <Link
-            href={`/invoices/${inv.id}/print` as any}
-            aria-label={
-              isAr ? `طباعة فاتورة ${inv.id.slice(0, 8)}` : `Print invoice ${inv.id.slice(0, 8)}`
-            }
-            className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 flex items-center justify-center"
-          >
-            <Printer size={15} />
-          </Link>
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={() => onSelect(inv)}
-        className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-2 text-start text-xs dark:border-neutral-800"
-      >
-        <span className="text-muted-foreground dark:text-neutral-400">
-          {inv.items.length} {isAr ? 'أصناف' : 'items'}
-
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
+        <span>
+          {inv.items.length} {isAr ? 'أصناف' : resolveInv()}
         </span>
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {inv.currentBalance > 0 && (
-            <span className="font-bold text-red-700 dark:text-red-400 m3-num">
-              {isAr ? 'الرصيد وقت البيع' : 'Balance at issue'} {formatEgp(inv.currentBalance, locale)}
-            </span>
-          )}
-          <InvoiceStatus invoice={inv} ar={isAr} />
-        </span>
-      </button>
+        <InvoiceStatus invoice={inv} ar={isAr} />
+        {inv.currentBalance > 0 && (
+          <span className="w-full font-semibold text-red-700 dark:text-red-400">
+            {isAr ? 'الرصيد وقت البيع' : 'Balance at issue'} <bdi>{formatEgp(inv.currentBalance, locale)}</bdi>
+          </span>
+        )}
+        <div className="flex w-full flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleOnSelect}
+            className="min-h-[44px] flex-1 rounded-xl bg-brand px-3 py-1 font-bold text-white"
+          >
+            {isAr ? 'عرض تفاصيل الفاتورة' : 'View invoice details'}
+          </button>
+          <Link
+            href={`/invoices/${inv.id}/print`}
+            aria-label={isAr ? `طباعة فاتورة ${inv.id}` : `Print invoice ${inv.id}`}
+            className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-border px-3 py-1 font-semibold"
+          >
+            <Printer size={16} aria-hidden />
+            <span>{isAr ? 'طباعة الفاتورة' : 'Print invoice'}</span>
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }
@@ -304,6 +313,38 @@ function InvoicesTabView({
     [filteredInvoices, visibleCount],
   );
 
+  function handleOnStartDateChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onStartDateChange(e.target.value);
+  }
+  function handleOnEndDateChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onEndDateChange(e.target.value);
+  }
+  function resolveFilteredInvoices() {
+    if (filteredInvoices.length === 0)
+      return (
+        <div className="rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 p-10 text-center text-sm text-muted-foreground">
+          {isAr ? 'لا توجد فواتير مطابقة.' : 'No invoices found.'}
+        </div>
+      );
+    return (
+      <div className="space-y-2.5">
+        {visible.items.map((inv) => (
+          <InvoiceCard key={inv.id} inv={inv} isAr={isAr} locale={locale} onSelect={onSelectInvoice} />
+        ))}
+        {visible.hasMore && (
+          <button
+            type="button"
+            onClick={onLoadMore}
+            className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
+          >
+            {isAr
+              ? `عرض المزيد (${visible.remainingCount} فاتورة متبقية)`
+              : `Load more (${visible.remainingCount} remaining)`}
+          </button>
+        )}
+      </div>
+    );
+  }
   return (
     <>
       {showDateFilter && (
@@ -317,7 +358,7 @@ function InvoicesTabView({
                 id="inv-from"
                 type="date"
                 value={startDate}
-                onChange={(e) => onStartDateChange(e.target.value)}
+                onChange={handleOnStartDateChange}
                 className="w-full h-10 px-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-xs"
               />
             </div>
@@ -329,7 +370,7 @@ function InvoicesTabView({
                 id="inv-to"
                 type="date"
                 value={endDate}
-                onChange={(e) => onEndDateChange(e.target.value)}
+                onChange={handleOnEndDateChange}
                 className="w-full h-10 px-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-xs"
               />
             </div>
@@ -347,34 +388,45 @@ function InvoicesTabView({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-          {(['ALL', 'CASH', 'INSTAPAY', 'CREDIT'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => onMethodChange(m)}
-              className={clsx(
-                'min-h-[40px] px-4 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors',
-                methodFilter === m
-                  ? 'bg-brand text-white'
-                  : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300',
-              )}
-            >
-              {m === 'ALL' ? (isAr ? 'الكل' : 'All') : getPaymentLabel(m, isAr)}
-            </button>
-          ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {(['ALL', 'CASH', 'INSTAPAY', 'CREDIT'] as const).map((m) => {
+            function handleOnMethodChange() {
+              return onMethodChange(m);
+            }
+            return (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={methodFilter === m}
+                onClick={handleOnMethodChange}
+                className={clsx(
+                  'min-h-[44px] min-w-[44px] px-3 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors',
+                  methodFilter === m
+                    ? 'bg-brand text-white'
+                    : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300',
+                )}
+              >
+                {m === 'ALL' ? localizedText(isAr, 'الكل', 'All') : getPaymentLabel(m, isAr)}
+              </button>
+            );
+          })}
         </div>
-        <button
-          type="button"
-          onClick={onPrintReport}
-          disabled={filteredInvoices.length === 0 || preparingReport}
-          aria-label={isAr ? 'طباعة تقرير الفواتير' : 'Print invoices report'}
-          className="min-h-[40px] px-3 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold flex items-center gap-1.5 shrink-0 disabled:opacity-40"
-        >
-          <Printer size={14} />
-          <span className="hidden sm:inline">{isAr ? 'طباعة التقرير' : 'Report'}</span>
-        </button>
+        <div className="flex w-full items-center justify-between gap-2 text-sm">
+          <span className="font-medium text-muted-foreground">
+            {isAr ? 'عدد الفواتير' : 'Matching invoices'} · {filteredInvoices.length}
+          </span>
+          <button
+            type="button"
+            onClick={onPrintReport}
+            disabled={filteredInvoices.length === 0 || preparingReport}
+            aria-label={isAr ? 'طباعة تقرير الفواتير' : 'Print invoices report'}
+            className="min-h-[44px] px-3 rounded-xl border border-border text-sm font-semibold flex items-center justify-center gap-1.5 disabled:opacity-60"
+          >
+            <Printer size={16} aria-hidden />
+            <span>{isAr ? 'طباعة التقرير' : 'Print report'}</span>
+          </button>
+        </div>
       </div>
 
       {loading ? (
@@ -386,33 +438,8 @@ function InvoicesTabView({
             />
           ))}
         </div>
-      ) : filteredInvoices.length === 0 ? (
-        <div className="rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 p-10 text-center text-sm text-muted-foreground">
-          {isAr ? 'لا توجد فواتير مطابقة.' : 'No invoices found.'}
-        </div>
       ) : (
-        <div className="space-y-2.5">
-          {visible.items.map((inv) => (
-            <InvoiceCard
-              key={inv.id}
-              inv={inv}
-              isAr={isAr}
-              locale={locale}
-              onSelect={onSelectInvoice}
-            />
-          ))}
-          {visible.hasMore && (
-            <button
-              type="button"
-              onClick={onLoadMore}
-              className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
-            >
-              {isAr
-                ? `عرض المزيد (${visible.remainingCount} فاتورة متبقية)`
-                : `Load more (${visible.remainingCount} remaining)`}
-            </button>
-          )}
-        </div>
+        resolveFilteredInvoices()
       )}
     </>
   );
@@ -442,41 +469,22 @@ function RefundsTabView({
   onLoadMore: () => void;
 }) {
   const corrections = useRefundCorrections(refunds);
-  const visible = useMemo(
-    () => sliceVisibleItems(filteredRefunds, visibleCount),
-    [filteredRefunds, visibleCount],
-  );
+  const visible = useMemo(() => sliceVisibleItems(filteredRefunds, visibleCount), [filteredRefunds, visibleCount]);
 
-  return (
-    <div className="space-y-3">
-      <RefundCorrections state={corrections} onReversed={onReversed} onReplace={onReplace} onDirect={onOpenStandalone} />
-      <div className="flex justify-end">
-        {onOpenStandalone && <button
-          type="button"
-          onClick={onOpenStandalone}
-          className="min-h-[44px] px-4 rounded-2xl bg-brand hover:bg-brand-hover text-white text-xs font-bold flex items-center gap-2"
-        >
-          <RefreshCcw size={16} />
-          <span>{isAr ? 'مرتجع مباشر جديد' : 'New Direct Refund'}</span>
-        </button>}
-      </div>
-
-      {loading ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="h-24 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800"
-            />
-          ))}
-        </div>
-      ) : filteredRefunds.length === 0 ? (
+  function resolveFilteredRefunds() {
+    if (filteredRefunds.length === 0)
+      return (
         <div className="rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 p-10 text-center text-sm text-muted-foreground">
           {isAr ? 'لا توجد مرتجعات مسجلة.' : 'No refunds recorded.'}
         </div>
-      ) : (
-        <div className="space-y-2.5">
-          {visible.items.map((ref) => (
+      );
+    return (
+      <div className="space-y-2.5">
+        {visible.items.map((ref) => {
+          function handleCorrectionsSetSelected() {
+            return corrections.setSelected(ref);
+          }
+          return (
             <div
               key={ref.id}
               className="cv-auto p-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 space-y-2.5"
@@ -485,12 +493,10 @@ function RefundsTabView({
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-neutral-900 dark:text-neutral-50">
                     {ref.invoiceId
-                      ? `${isAr ? 'مرتجع فاتورة' : 'Invoice Refund'} #${ref.invoiceId.slice(0, 8)}`
-                      : isAr
-                        ? 'مرتجع مباشر'
-                        : 'Direct Refund'}
+                      ? `${localizedText(isAr, 'مرتجع فاتورة', 'Invoice Refund')} #${ref.invoiceId}`
+                      : localizedText(isAr, 'مرتجع مباشر', 'Direct Refund')}
                   </p>
-                  <p className="text-xs text-muted-foreground dark:text-neutral-400 mt-0.5">
+                  <p className="text-sm text-muted-foreground dark:text-neutral-300 mt-1">
                     {formatShortDate(ref.createdAt, locale)}
                     {' · '}
                     {ref.user?.name || ref.user?.username || '—'}
@@ -501,14 +507,22 @@ function RefundsTabView({
                 </span>
               </div>
 
-              {ref.debtApplied != null && <p className="text-xs">
-                {isAr ? 'خصم من المديونية ' : 'Debt reduction '}{formatEgp(ref.debtApplied, locale)} ·
-                {isAr ? ' يُردّ للعميل ' : ' Reimburse '}{formatEgp(ref.totalAmount - ref.debtApplied, locale)}
-              </p>}
-              {corrections.history && ref.debtApplied != null && <button type="button" onClick={() => corrections.setSelected(ref)}
-                className="min-h-11 rounded-xl border border-red-300 px-3 text-xs font-bold text-red-700 dark:text-red-300">
-                {isAr ? 'عكس المرتجع' : 'Reverse refund'}
-              </button>}
+              {ref.debtApplied != null && (
+                <p className="text-xs">
+                  {isAr ? 'خصم من المديونية ' : 'Debt reduction '}
+                  {formatEgp(ref.debtApplied, locale)} ·{isAr ? ' يُردّ للعميل ' : ' Reimburse '}
+                  {formatEgp(ref.totalAmount - ref.debtApplied, locale)}
+                </p>
+              )}
+              {corrections.history && ref.debtApplied != null && (
+                <button
+                  type="button"
+                  onClick={handleCorrectionsSetSelected}
+                  className="min-h-11 rounded-xl border border-red-300 px-3 text-xs font-bold text-red-700 dark:text-red-300"
+                >
+                  {isAr ? 'عكس المرتجع' : 'Reverse refund'}
+                </button>
+              )}
               {ref.reason && (
                 <p className="text-xs text-neutral-600 dark:text-neutral-300 bg-[#F8F9FA] dark:bg-[#0F1115] px-3 py-2 rounded-xl">
                   {isAr ? 'السبب:' : 'Reason:'} {ref.reason}
@@ -545,19 +559,54 @@ function RefundsTabView({
                 ))}
               </div>
             </div>
+          );
+        })}
+        {visible.hasMore && (
+          <button
+            type="button"
+            onClick={onLoadMore}
+            className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
+          >
+            {isAr
+              ? `عرض المزيد (${visible.remainingCount} مرتجع متبقي)`
+              : `Load more (${visible.remainingCount} remaining)`}
+          </button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-3">
+      <RefundCorrections
+        state={corrections}
+        onReversed={onReversed}
+        onReplace={onReplace}
+        onDirect={onOpenStandalone}
+      />
+      <div className="flex justify-end">
+        {onOpenStandalone && (
+          <button
+            type="button"
+            onClick={onOpenStandalone}
+            className="min-h-[44px] px-4 rounded-2xl bg-brand hover:bg-brand-hover text-white text-xs font-bold flex items-center gap-2"
+          >
+            <RefreshCcw size={16} />
+            <span>{isAr ? 'مرتجع مباشر جديد' : 'New Direct Refund'}</span>
+          </button>
+        )}
+      </div>
+
+      {loading ? (
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="h-24 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800"
+            />
           ))}
-          {visible.hasMore && (
-            <button
-              type="button"
-              onClick={onLoadMore}
-              className="w-full min-h-[44px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-primary dark:text-[#FB923C]"
-            >
-              {isAr
-                ? `عرض المزيد (${visible.remainingCount} مرتجع متبقي)`
-                : `Load more (${visible.remainingCount} remaining)`}
-            </button>
-          )}
         </div>
+      ) : (
+        resolveFilteredRefunds()
       )}
     </div>
   );
@@ -565,24 +614,24 @@ function RefundsTabView({
 
 function InvoiceAmounts({ invoice, locale, isAr }: { invoice: InvoiceRecord; locale: string; isAr: boolean }) {
   return (
-    <div className="p-4 rounded-2xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-800 space-y-1.5 text-xs">
-      <div className="flex justify-between">
+    <div className="p-4 rounded-2xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-800 space-y-1.5 text-base">
+      <div className="flex flex-wrap gap-x-3 justify-between">
         <span className="text-muted-foreground">{isAr ? 'إجمالي الفاتورة' : 'Invoice Total'}</span>
         <span className="font-bold m3-num">{formatEgp(invoice.totalAmount, locale)}</span>
       </div>
       <InvoiceSettlementDetail invoice={invoice} ar={isAr} />
       {invoice.previousBalance !== 0 && (
-        <div className="flex justify-between">
+        <div className="flex flex-wrap gap-x-3 justify-between">
           <span className="text-muted-foreground">{isAr ? 'رصيد سابق' : 'Previous Balance'}</span>
           <span className="font-bold m3-num">{formatEgp(invoice.previousBalance, locale)}</span>
         </div>
       )}
-      <div className="flex justify-between">
+      <div className="flex flex-wrap gap-x-3 justify-between">
         <span className="text-muted-foreground">{isAr ? 'المدفوع' : 'Paid'}</span>
         <span className="font-bold m3-num">{formatEgp(invoice.amountPaid, locale)}</span>
       </div>
-      <div className="flex justify-between pt-1.5 border-t border-neutral-200 dark:border-neutral-800">
-        <span className="font-bold">{isAr ? 'الرصيد وقت البيع' : 'Balance at issue'}</span>
+      <div className="flex flex-wrap gap-x-3 justify-between pt-1.5 mt-2 border-t border-neutral-200 dark:border-neutral-800">
+        <span className="font-bold">{isAr ? 'الرصيد وقت البيع' : 'Balance when issued'}</span>
         <span
           className={clsx(
             'font-extrabold m3-num',
@@ -634,32 +683,48 @@ function InvoiceDetailsSheet({
     }
   }
 
+  function shortInvoiceId(invoice: InvoiceRecord) {
+    if (invoice.id.length <= 12) return invoice.id;
+    return invoice.id.slice(0, 8);
+  }
+  function startRefund() {
+    if (invoice) onOpenRefund(invoice);
+  }
+  function editInvoice() {
+    if (invoice) onOpenEdit(invoice);
+  }
+  function handleAClick(event: React.MouseEvent<HTMLAnchorElement, MouseEvent>) {
+    if (invoice) void handlePdfClick(event, invoice.id);
+  }
   return (
     <BottomSheet
       open={!!invoice}
       onClose={onClose}
-      title={invoice ? `${isAr ? 'فاتورة' : 'Invoice'} #${invoice.id.slice(0, 8).toUpperCase()}` : ''}
+      title={
+        invoice ? `${localizedText(isAr, 'فاتورة', 'Invoice')} #${shortInvoiceId(invoice).toUpperCase()}` : ''
+      }
       subtitle={
         invoice
-          ? `${invoice.customerName || (isAr ? 'عميل نقدي' : 'Walk-in')} · ${formatShortDate(invoice.date, locale)}`
+          ? `${invoice.customerName || localizedText(isAr, 'عميل نقدي', 'Walk-in')} · ${formatShortDate(invoice.date, locale)}`
           : undefined
       }
       footer={
-        invoice && allowInvoiceChanges && (
+        invoice &&
+        allowInvoiceChanges && (
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
               disabled={invoice.items.every((i) => i.refundableQuantity <= 0)}
-              onClick={() => onOpenRefund(invoice)}
-              className="min-h-[48px] rounded-2xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45"
+              onClick={startRefund}
+              className="min-h-[48px] rounded-2xl border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950 font-bold text-sm flex items-center justify-center gap-1.5 disabled:opacity-45"
             >
               <RefreshCcw size={16} />
               <span>{isAr ? 'إجراء مرتجع' : 'Process Refund'}</span>
             </button>
             <button
               type="button"
-              onClick={() => onOpenEdit(invoice)}
-              className="min-h-[48px] rounded-2xl bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 font-bold text-xs flex items-center justify-center gap-1.5"
+              onClick={editInvoice}
+              className="min-h-[48px] rounded-2xl bg-brand text-white hover:bg-brand-hover font-bold text-sm flex items-center justify-center gap-1.5"
             >
               <Edit3 size={16} />
               <span>{isAr ? 'تعديل الفاتورة' : 'Edit Invoice'}</span>
@@ -673,18 +738,18 @@ function InvoiceDetailsSheet({
           <div className="grid grid-cols-2 gap-2.5">
             <a
               href={`/${locale}/invoices/${invoice.id}/print`}
-              className="min-h-[44px] rounded-xl border border-neutral-200 dark:border-neutral-700 flex items-center justify-center gap-1.5 text-xs font-bold"
+              className="min-h-[44px] rounded-xl border border-neutral-200 dark:border-neutral-700 flex items-center justify-center gap-1.5 text-sm font-bold"
             >
-              <Printer size={15} />
+              <Printer size={18} />
               <span>{isAr ? 'طباعة' : 'Print'}</span>
             </a>
             <a
               href={`/api/invoices/${invoice.id}/pdf`}
-              onClick={(event) => { void handlePdfClick(event, invoice.id); }}
+              onClick={handleAClick}
               aria-busy={openingPdf}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[44px] rounded-xl border border-neutral-200 dark:border-neutral-700 flex items-center justify-center gap-1.5 text-xs font-bold"
+              className="min-h-[44px] rounded-xl border border-neutral-200 dark:border-neutral-700 flex items-center justify-center gap-1.5 text-sm font-bold"
             >
               <FileDown size={15} />
               <span>{isAr ? 'تحميل PDF' : 'PDF'}</span>
@@ -693,9 +758,9 @@ function InvoiceDetailsSheet({
 
           <div className="divide-y divide-neutral-100 dark:divide-neutral-800 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
             {invoice.items.map((it) => (
-              <div key={it.id} className="p-3 flex items-center justify-between gap-2 text-xs">
+              <div key={it.id} className="p-3 flex items-center justify-between gap-2 text-sm">
                 <div className="min-w-0">
-                  <p className="font-bold text-neutral-900 dark:text-neutral-100 truncate">
+                  <p className="font-bold text-neutral-900 dark:text-neutral-100 wrap-anywhere">
                     {it.product?.name || it.productId}
                   </p>
                   <p className="text-muted-foreground m3-num mt-0.5">
@@ -710,9 +775,7 @@ function InvoiceDetailsSheet({
                     )}
                   </p>
                 </div>
-                <span className="font-extrabold m3-num shrink-0">
-                  {formatEgp(it.subtotal, locale)}
-                </span>
+                <span className="font-extrabold m3-num shrink-0">{formatEgp(it.subtotal, locale)}</span>
               </div>
             ))}
           </div>
@@ -741,31 +804,40 @@ function StandaloneRefundPicker({
   onSelectStandalone: (id: string) => void;
   onAddStandalone: () => void;
 }) {
+  function handleOnSelectStandalone(e: React.ChangeEvent<HTMLSelectElement, HTMLSelectElement>) {
+    return onSelectStandalone(e.target.value);
+  }
   return (
-    <div className="flex gap-2">
-      {loadingCatalog ? (
-        <div className="flex-1 h-11 rounded-xl bg-neutral-100 dark:bg-neutral-800" />
-      ) : (
-        <select
-          value={standaloneProductId}
-          onChange={(e) => onSelectStandalone(e.target.value)}
-          aria-label={isAr ? 'اختر الصنف' : 'Select product'}
-          className="flex-1 h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-xs font-medium"
+    <div className="space-y-2">
+      <label htmlFor="direct-refund-item" className="block text-sm font-bold">
+        {isAr ? 'الصنف المرتجع' : 'Product to return'}
+      </label>
+      <div className="flex gap-2">
+        {loadingCatalog ? (
+          <div className="min-w-0 flex-1 h-11 rounded-xl bg-neutral-100 dark:bg-neutral-800" />
+        ) : (
+          <select
+            id="direct-refund-item"
+            value={standaloneProductId}
+            onChange={handleOnSelectStandalone}
+            aria-label={isAr ? 'اختر الصنف' : 'Select product'}
+            className="min-w-0 flex-1 h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm font-medium"
+          >
+            {catalog.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} ({formatEgp(p.baseSellingPrice, locale)})
+              </option>
+            ))}
+          </select>
+        )}
+        <button
+          type="button"
+          onClick={onAddStandalone}
+          className="min-h-[44px] px-4 rounded-xl bg-brand text-white text-sm font-bold shrink-0"
         >
-          {catalog.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name} ({formatEgp(p.baseSellingPrice, locale)})
-            </option>
-          ))}
-        </select>
-      )}
-      <button
-        type="button"
-        onClick={onAddStandalone}
-        className="min-h-[44px] px-4 rounded-xl bg-brand text-white text-xs font-bold shrink-0"
-      >
-        {isAr ? 'إضافة' : 'Add'}
-      </button>
+          {isAr ? 'إضافة' : 'Add'}
+        </button>
+      </div>
     </div>
   );
 }
@@ -783,13 +855,28 @@ function RefundLineCard({
   locale: string;
   onUpdateLine: (productId: string, updater: (line: RefundDraftLine) => RefundDraftLine) => void;
 }) {
-  const maxText = refundInvoiceId ? ` · ${isAr ? 'الحد الأقصى' : 'Max'} ${line.maxQuantity}` : '';
+  const maxText = refundInvoiceId ? ` · ${localizedText(isAr, 'الحد الأقصى', 'Max')} ${line.maxQuantity}` : '';
+  function handleOnUpdateLine() {
+    return onUpdateLine(line.itemId ?? line.productId, (l) => ({ ...l, quantity: Math.max(0, l.quantity - 1) }));
+  }
+  function handleOnUpdateLine2() {
+    return onUpdateLine(line.itemId ?? line.productId, (l) => ({
+      ...l,
+      quantity: Math.min(l.maxQuantity, l.quantity + 1),
+    }));
+  }
+  function handleOnUpdateLine3() {
+    return onUpdateLine(line.itemId ?? line.productId, (l) => ({ ...l, condition: 'NEW' }));
+  }
+  function handleOnUpdateLine4() {
+    return onUpdateLine(line.itemId ?? line.productId, (l) => ({ ...l, condition: 'DEFECTIVE' }));
+  }
   return (
     <div className="p-3.5 rounded-2xl border border-neutral-200 dark:border-neutral-800 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-bold truncate">{line.productName}</p>
-          <p className="text-xs text-muted-foreground m3-num">
+          <p className="text-sm text-muted-foreground m3-num">
             {formatEgp(line.unitPrice, locale)}
             {maxText}
           </p>
@@ -797,27 +884,20 @@ function RefundLineCard({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() =>
-              onUpdateLine(line.itemId ?? line.productId, (l) => ({ ...l, quantity: Math.max(0, l.quantity - 1) }))
-            }
+            onClick={handleOnUpdateLine}
             aria-label={`Decrease refund for ${line.productName}`}
-            className="w-10 h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center"
+            className="w-11 h-11 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center"
           >
-            <Minus size={15} />
+            <Minus size={18} />
           </button>
           <span className="w-8 text-center text-sm font-extrabold m3-num">{line.quantity}</span>
           <button
             type="button"
-            onClick={() =>
-              onUpdateLine(line.itemId ?? line.productId, (l) => ({
-                ...l,
-                quantity: Math.min(l.maxQuantity, l.quantity + 1),
-              }))
-            }
+            onClick={handleOnUpdateLine2}
             aria-label={`Increase refund for ${line.productName}`}
-            className="w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center"
+            className="w-11 h-11 rounded-xl bg-brand text-white flex items-center justify-center"
           >
-            <Plus size={15} />
+            <Plus size={18} />
           </button>
         </div>
       </div>
@@ -825,9 +905,9 @@ function RefundLineCard({
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
-          onClick={() => onUpdateLine(line.itemId ?? line.productId, (l) => ({ ...l, condition: 'NEW' }))}
+          onClick={handleOnUpdateLine3}
           className={clsx(
-            'min-h-[40px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border',
+            'min-h-[40px] rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 border',
             line.condition === 'NEW'
               ? 'bg-emerald-700 border-emerald-600 text-white'
               : 'bg-[#F8F9FA] dark:bg-[#0F1115] border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300',
@@ -838,7 +918,7 @@ function RefundLineCard({
         </button>
         <button
           type="button"
-          onClick={() => onUpdateLine(line.itemId ?? line.productId, (l) => ({ ...l, condition: 'DEFECTIVE' }))}
+          onClick={handleOnUpdateLine4}
           className={clsx(
             'min-h-[40px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border',
             line.condition === 'DEFECTIVE'
@@ -906,16 +986,17 @@ function RefundProcessSheet({
   onReasonChange: (v: string) => void;
   onSubmit: () => void;
 }) {
-  const label = (arabic: string, english: string) => isAr ? arabic : english;
+  const label = (arabic: string, english: string) => (isAr ? arabic : english);
   const subtitle = refundInvoiceId
-    ? `${label('مرتبط بالفاتورة', 'Linked to')} #${refundInvoiceId.slice(0, 8)}`
-    : isAr
-      ? 'مرتجع مباشر للمخزون أو التالف'
-      : 'Direct return to stock or defective';
+    ? `${label('مرتبط بالفاتورة', 'Linked to')} #${refundInvoiceId}`
+    : localizedText(isAr, 'مرتجع مباشر للمخزون أو التالف', 'Direct return to stock or defective');
   const summaryCounts = isAr
     ? `سليم: ${refundValidation.restockCount} · تالف: ${refundValidation.defectiveCount}`
     : `Restock: ${refundValidation.restockCount} · Defective: ${refundValidation.defectiveCount}`;
 
+  function handleOnReasonChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onReasonChange(e.target.value);
+  }
   return (
     <BottomSheet
       open={open}
@@ -924,8 +1005,13 @@ function RefundProcessSheet({
       subtitle={subtitle}
       footer={
         <div className="space-y-2.5">
+          {!refundValidation.selectedItems.length && (
+            <p role="status" className="text-sm font-semibold">
+              {refundInvoiceId ? label('اختر كمية واحدة على الأقل لتأكيد المرتجع.', 'Set a quantity of at least 1 to confirm the refund.') : label('أضف صنفًا ثم راجع الكمية وحالة الصنف.', 'Add an item, then review its quantity and condition.')}
+            </p>
+          )}
           <div className="flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">{summaryCounts}</span>
+            <span className="text-sm font-semibold">{summaryCounts}</span>
             <span className="text-base font-extrabold text-red-700 dark:text-red-400 m3-num">
               {formatEgp(preview.quote?.total ?? refundValidation.totalAmount, locale)}
             </span>
@@ -934,7 +1020,7 @@ function RefundProcessSheet({
             type="button"
             disabled={!refundValidation.valid || submittingRefund || Boolean(refundInvoiceId && !preview.quote)}
             onClick={onSubmit}
-            className="w-full h-12 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full h-12 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm flex items-center justify-center gap-2 disabled:bg-secondary disabled:text-foreground disabled:cursor-not-allowed"
           >
             {submittingRefund ? (
               <Loader2 size={18} className="animate-spin" />
@@ -954,7 +1040,12 @@ function RefundProcessSheet({
             {isAr
               ? 'المرتجع المباشر لا يخصم من مديونية أي عميل. لخصم المديونية، ابدأ المرتجع من فاتورة البيع.'
               : 'A direct refund leaves customer debt unchanged. To reduce debt, start the return from the original invoice.'}
-            <button type="button" onClick={onFindInvoice} disabled={submittingRefund} className="block min-h-11 font-bold underline">
+            <button
+              type="button"
+              onClick={onFindInvoice}
+              disabled={submittingRefund}
+              className="block min-h-11 font-bold underline"
+            >
               {label('ابحث عن الفاتورة', 'Find the invoice')}
             </button>
           </div>
@@ -972,7 +1063,7 @@ function RefundProcessSheet({
         )}
 
         {refundLines.length === 0 ? (
-          <div className="p-6 text-center text-xs text-muted-foreground border border-dashed border-neutral-300 dark:border-neutral-700 rounded-2xl">
+          <div className="p-6 text-center text-sm text-muted-foreground border border-dashed border-neutral-300 dark:border-neutral-700 rounded-2xl">
             {getRefundEmptyMessage(refundInvoiceId, isAr)}
           </div>
         ) : (
@@ -998,7 +1089,7 @@ function RefundProcessSheet({
             id="m-refund-reason"
             type="text"
             value={refundReason}
-            onChange={(e) => onReasonChange(e.target.value)}
+            onChange={handleOnReasonChange}
             placeholder={label('مثال: تبديل صنف أو عبوة تالفة', 'e.g. Damaged packaging or exchange')}
             className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
           />
@@ -1022,11 +1113,17 @@ function InvoicesRefundsTabSwitch({
   isAr: boolean;
   onSelect: (tab: 'invoices' | 'refunds') => void;
 }) {
+  function handleInvoicesChange() {
+    return onSelect('invoices');
+  }
+  function handleRefundsChange() {
+    return onSelect('refunds');
+  }
   return (
     <div className="grid grid-cols-2 p-1 rounded-2xl bg-neutral-200/75 dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800">
       <button
         type="button"
-        onClick={() => onSelect('invoices')}
+        onClick={handleInvoicesChange}
         className={clsx(
           'min-h-[44px] rounded-xl text-sm font-bold transition-colors',
           activeTab === 'invoices'
@@ -1038,7 +1135,7 @@ function InvoicesRefundsTabSwitch({
       </button>
       <button
         type="button"
-        onClick={() => onSelect('refunds')}
+        onClick={handleRefundsChange}
         className={clsx(
           'min-h-[44px] rounded-xl text-sm font-bold transition-colors',
           activeTab === 'refunds'
@@ -1155,8 +1252,13 @@ export default function MobileInvoicesAndRefundsPage() {
   const [refundInvoiceId, setRefundInvoiceId] = useState<string | undefined>(undefined);
   const [refundLines, setRefundLines] = useState<RefundDraftLine[]>([]);
   const [refundReason, setRefundReason] = useState('');
-  const confirmDiscard = useUnsavedChanges(refundOpen && Boolean(refundReason || refundLines.some(line =>
-    line.quantity > 0 || line.condition !== 'NEW' || !line.itemId)), locale);
+  const confirmDiscard = useUnsavedChanges(
+    refundOpen &&
+      Boolean(
+        refundReason || refundLines.some((line) => line.quantity > 0 || line.condition !== 'NEW' || !line.itemId),
+      ),
+    locale,
+  );
   const [submittingRefund, setSubmittingRefund] = useState(false);
   const [standaloneProductId, setStandaloneProductId] = useState('');
 
@@ -1253,7 +1355,7 @@ export default function MobileInvoicesAndRefundsPage() {
     setVisibleCount(40);
   }, []);
 
-  const openInvoiceRefundSheet = (inv: Pick<InvoiceRecord, 'id' | 'items'>) => {
+  function openInvoiceRefundSheet(inv: Pick<InvoiceRecord, 'id' | 'items'>) {
     const lines: RefundDraftLine[] = inv.items
       .filter((it) => it.refundableQuantity > 0)
       .map((it) => ({
@@ -1271,9 +1373,9 @@ export default function MobileInvoicesAndRefundsPage() {
     refundRequest.current = null;
     setRefundReason('');
     setRefundOpen(true);
-  };
+  }
 
-  const openStandaloneRefundSheet = async () => {
+  async function openStandaloneRefundSheet() {
     setRefundInvoiceId(undefined);
     setRefundLines([]);
     refundRequest.current = null;
@@ -1281,9 +1383,9 @@ export default function MobileInvoicesAndRefundsPage() {
     setRefundOpen(true);
     const list = await ensureCatalogLoaded();
     if (list[0]) setStandaloneProductId(list[0].id);
-  };
+  }
 
-  const addStandaloneRefundProduct = () => {
+  function addStandaloneRefundProduct() {
     const prod = catalog.find((p) => p.id === standaloneProductId);
     if (!prod) return;
     setRefundLines((prev) => {
@@ -1300,7 +1402,7 @@ export default function MobileInvoicesAndRefundsPage() {
         },
       ];
     });
-  };
+  }
 
   const refundValidation = useMemo(() => validateRefundDraft(refundLines), [refundLines]);
 
@@ -1363,7 +1465,79 @@ export default function MobileInvoicesAndRefundsPage() {
     }
   };
 
-
+  function handleInvoicesRefundsTabSwitchSelect(tab: 'invoices' | 'refunds') {
+    setActiveTab(tab);
+    setVisibleCount(40);
+  }
+  function handleSetShowDateFilter() {
+    return setShowDateFilter((v) => !v);
+  }
+  function handleRefreshData() {
+    return void refreshData();
+  }
+  function handleSetEditingOrderId() {
+    return setEditingOrderId(null);
+  }
+  function handleInvoicesTabViewStartDateChange(v: string) {
+    setStartDate(v);
+    setVisibleCount(40);
+  }
+  function handleInvoicesTabViewEndDateChange(v: string) {
+    setEndDate(v);
+    setVisibleCount(40);
+  }
+  function handleInvoicesTabViewClearDates() {
+    setStartDate('');
+    setEndDate('');
+    setVisibleCount(40);
+  }
+  function handleInvoicesTabViewMethodChange(m: 'ALL' | PaymentMethodType) {
+    setMethodFilter(m);
+    setVisibleCount(40);
+  }
+  async function handleInvoicesTabViewPrintReport() {
+    const invoicesForReport = filteredInvoices;
+    setPreparingReport(true);
+    try {
+      const due = await getCurrentInvoiceReportDue(invoicesForReport.map(({ id }) => id));
+      printHtmlDocument(buildInvoicesReportHtml(invoicesForReport, due, isAr, locale), {
+        locale: isAr ? 'ar' : 'en',
+      });
+    } catch {
+      showToast(isAr ? 'تعذّر تجهيز تقرير الفواتير.' : 'Could not prepare the invoice report.', 'error');
+    } finally {
+      setPreparingReport(false);
+    }
+  }
+  function handleSetVisibleCount() {
+    return setVisibleCount((prev) => prev + 40);
+  }
+  function handleSetSelectedInvoice() {
+    return setSelectedInvoice(null);
+  }
+  function handleInvoiceDetailsSheetOpenEdit(inv: InvoiceRecord) {
+    setSelectedInvoice(null);
+    setEditingOrderId(inv.id);
+  }
+  function handleRefundProcessSheetFindInvoice() {
+    if (!confirmDiscard()) return;
+    setRefundOpen(false);
+    setActiveTab('invoices');
+    handleSearchChange('');
+    setMethodFilter('ALL');
+    setStartDate('');
+    setEndDate('');
+  }
+  function handleRefundProcessSheetClose() {
+    if (!submittingRefund && confirmDiscard()) setRefundOpen(false);
+  }
+  function handleSetRefundLines(productId: string, updater: (line: RefundDraftLine) => RefundDraftLine) {
+    return;
+    setRefundLines((prev) => prev.map((l) => ((l.itemId ?? l.productId) === productId ? updater(l) : l)));
+  }
+  function triggerSubmitRefund() {
+    return void handleSubmitRefund();
+  }
   return (
     <div className="space-y-4">
       <InvoicesRefundsTabSwitch
@@ -1371,10 +1545,7 @@ export default function MobileInvoicesAndRefundsPage() {
         invoicesCount={invoices.length}
         refundsCount={refunds.length}
         isAr={isAr}
-        onSelect={(tab) => {
-          setActiveTab(tab);
-          setVisibleCount(40);
-        }}
+        onSelect={handleInvoicesRefundsTabSwitchSelect}
       />
 
       <InvoicesSearchHeader
@@ -1384,12 +1555,17 @@ export default function MobileInvoicesAndRefundsPage() {
         refreshing={refreshing}
         isAr={isAr}
         onSearchChange={handleSearchChange}
-        onToggleDateFilter={() => setShowDateFilter((v) => !v)}
-        onRefresh={() => void refreshData()}
+        onToggleDateFilter={handleSetShowDateFilter}
+        onRefresh={handleRefreshData}
       />
 
       {activeTab === 'invoices' && <CancelledInvoices ar={isAr} />}
-      <OrderEditing kind="sale" orderId={editingOrderId} onClose={() => setEditingOrderId(null)} onChanged={refreshData} />
+      <OrderEditing
+        kind="sale"
+        orderId={editingOrderId}
+        onClose={handleSetEditingOrderId}
+        onChanged={refreshData}
+      />
 
       {activeTab === 'invoices' ? (
         <InvoicesTabView
@@ -1402,38 +1578,14 @@ export default function MobileInvoicesAndRefundsPage() {
           loading={loading}
           isAr={isAr}
           locale={locale}
-          onStartDateChange={(v) => {
-            setStartDate(v);
-            setVisibleCount(40);
-          }}
-          onEndDateChange={(v) => {
-            setEndDate(v);
-            setVisibleCount(40);
-          }}
-          onClearDates={() => {
-            setStartDate('');
-            setEndDate('');
-            setVisibleCount(40);
-          }}
-          onMethodChange={(m) => {
-            setMethodFilter(m);
-            setVisibleCount(40);
-          }}
+          onStartDateChange={handleInvoicesTabViewStartDateChange}
+          onEndDateChange={handleInvoicesTabViewEndDateChange}
+          onClearDates={handleInvoicesTabViewClearDates}
+          onMethodChange={handleInvoicesTabViewMethodChange}
           preparingReport={preparingReport}
-          onPrintReport={async () => {
-            const invoicesForReport = filteredInvoices;
-            setPreparingReport(true);
-            try {
-              const due = await getCurrentInvoiceReportDue(invoicesForReport.map(({ id }) => id));
-              printHtmlDocument(buildInvoicesReportHtml(invoicesForReport, due, isAr, locale), { locale: isAr ? 'ar' : 'en' });
-            } catch {
-              showToast(isAr ? 'تعذّر تجهيز تقرير الفواتير.' : 'Could not prepare the invoice report.', 'error');
-            } finally {
-              setPreparingReport(false);
-            }
-          }}
+          onPrintReport={handleInvoicesTabViewPrintReport}
           onSelectInvoice={setSelectedInvoice}
-          onLoadMore={() => setVisibleCount((prev) => prev + 40)}
+          onLoadMore={handleSetVisibleCount}
         />
       ) : (
         <RefundsTabView
@@ -1445,8 +1597,8 @@ export default function MobileInvoicesAndRefundsPage() {
           visibleCount={visibleCount}
           isAr={isAr}
           locale={locale}
-          onOpenStandalone={allowInvoiceChanges ? () => void openStandaloneRefundSheet() : undefined}
-          onLoadMore={() => setVisibleCount((prev) => prev + 40)}
+          onOpenStandalone={allowInvoiceChanges ? openStandaloneRefundSheet : undefined}
+          onLoadMore={handleSetVisibleCount}
         />
       )}
 
@@ -1454,13 +1606,10 @@ export default function MobileInvoicesAndRefundsPage() {
         invoice={selectedInvoice}
         isAr={isAr}
         locale={locale}
-        onClose={() => setSelectedInvoice(null)}
+        onClose={handleSetSelectedInvoice}
         allowInvoiceChanges={allowInvoiceChanges}
         onOpenRefund={openInvoiceRefundSheet}
-        onOpenEdit={(inv) => {
-          setSelectedInvoice(null);
-          setEditingOrderId(inv.id);
-        }}
+        onOpenEdit={handleInvoiceDetailsSheetOpenEdit}
       />
 
       <RefundProcessSheet
@@ -1473,28 +1622,17 @@ export default function MobileInvoicesAndRefundsPage() {
         refundReason={refundReason}
         refundValidation={refundValidation}
         preview={preview}
-        onFindInvoice={() => {
-          if (!confirmDiscard()) return;
-          setRefundOpen(false);
-          setActiveTab('invoices');
-          handleSearchChange('');
-          setMethodFilter('ALL');
-          setStartDate('');
-          setEndDate('');
-        }}
+        onFindInvoice={handleRefundProcessSheetFindInvoice}
         submittingRefund={submittingRefund}
         isAr={isAr}
         locale={locale}
-        onClose={() => { if (!submittingRefund && confirmDiscard()) setRefundOpen(false); }}
+        onClose={handleRefundProcessSheetClose}
         onSelectStandalone={setStandaloneProductId}
         onAddStandalone={addStandaloneRefundProduct}
-        onUpdateLine={(productId, updater) =>
-          setRefundLines((prev) => prev.map((l) => ((l.itemId ?? l.productId) === productId ? updater(l) : l)))
-        }
+        onUpdateLine={handleSetRefundLines}
         onReasonChange={setRefundReason}
-        onSubmit={() => void handleSubmitRefund()}
+        onSubmit={triggerSubmitRefund}
       />
-
     </div>
   );
 }

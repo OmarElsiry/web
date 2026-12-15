@@ -36,14 +36,15 @@ export function ChunkRecoveryGuard() {
 
     const onUnhandledRejection = (event: PromiseRejectionEvent) => {
       const reason = event.reason;
-      const msg =
-        typeof reason === 'string'
-          ? reason
-          : reason instanceof Error
-            ? reason.message
-            : typeof reason?.message === 'string'
-              ? reason.message
-              : '';
+      function resolveTypeof() {
+        if (typeof reason?.message === 'string') return reason.message;
+        return '';
+      }
+      function resolveReason() {
+        if (reason instanceof Error) return reason.message;
+        return resolveTypeof();
+      }
+      const msg = typeof reason === 'string' ? reason : resolveReason();
       if (isStaleAssetOrActionError(msg)) {
         event.preventDefault();
         attemptGuardedReload();

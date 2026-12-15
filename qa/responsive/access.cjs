@@ -91,10 +91,10 @@ async function stars(){
  await db.query(`INSERT INTO "Inventory"(id,"productId","locationId",quantity) SELECT $1,$1,id,10 FROM "Location" WHERE type='WAREHOUSE' ORDER BY name,id LIMIT 1`,[id]);
  const web=await open('website','ROOT'),mobile=await open('mobile','ROOT'),other=await open('website','ADMIN');
  const selected=async()=> (await db.query('SELECT selected FROM zone_internal.favorites WHERE actor=$1 AND product=$2',[users[0].id,id])).rows[0]?.selected;
- const star=p=>p.getByRole('button',{name:'Mark as favorite'}).and(p.locator('[aria-description="'+id+'"]')).first();
+ const star=p=>p.getByRole('button',{name:'Mark as favorite '+id,exact:true}).first();
  async function show(p){
   await p.goto(path(p===mobile?'mobile':'website','/sales'));
-  await p.getByPlaceholder(p===mobile?'Search product by name or SKU...':'ابحث عن صنف لإضافته للفاتورة...').fill(id);
+  await p.getByPlaceholder(p===mobile?'Search product by name or SKU...':'Search products to add').fill(id);
   await star(p).waitFor();
  }
  await show(web);
@@ -126,7 +126,7 @@ async function invoiceControls(){
   const mobile=app==='mobile';
   try{
    await p.goto(path(app,'/invoices'+(mobile?'?open='+invoice.id:'')));
-   if(!mobile)await p.locator('div[data-id="'+invoice.id+'"]').getByText('# '+invoice.id.slice(0,8).toUpperCase(),{exact:true}).first().click();
+   if(!mobile)await p.locator('div[data-id="'+invoice.id+'"]').getByText('# '+invoice.id.toUpperCase(),{exact:true}).first().click();
    else await p.getByRole('dialog',{name:/^Invoice #/}).waitFor();
    const refund=p.getByRole('button',{name:mobile?/Process Refund/:/Process Item Refund/});
    if(role==='READ_ONLY'){

@@ -66,13 +66,13 @@ const EMPTY_WEEKLY_DATA: DashboardData['weeklyData'] = [];
 const EMPTY_RECENT_SALES: DashboardData['recentSales'] = [];
 
 const AR_DAY_MAP: Record<string, string> = {
-  Mon: 'إثنين',
-  Tue: 'ثلاثاء',
-  Wed: 'أربعاء',
-  Thu: 'خميس',
-  Fri: 'جمعة',
-  Sat: 'سبت',
-  Sun: 'أحد',
+  Mon: 'الاثنين',
+  Tue: 'الثلاثاء',
+  Wed: 'الأربعاء',
+  Thu: 'الخميس',
+  Fri: 'الجمعة',
+  Sat: 'السبت',
+  Sun: 'الأحد',
 };
 
 async function fetchDashboardBundle(canViewLogs: boolean, force: boolean) {
@@ -176,14 +176,6 @@ export default function MobileDashboardPage() {
     () =>
       [
         {
-          href: '/m/sales',
-          icon: ShoppingBag,
-          labelAr: 'أوردر جديد',
-          labelEn: 'New Order',
-          allowed: canPerm('sales'),
-          accent: true,
-        },
-        {
           href: '/m/invoices?tab=refunds',
           icon: RefreshCcw,
           labelAr: 'مرتجع',
@@ -208,8 +200,11 @@ export default function MobileDashboardPage() {
     [canPerm],
   );
 
+  function triggerRefresh() {
+    return void handleRefresh();
+  }
   return (
-    <div className="space-y-3.5">
+    <div className="workspace-content space-y-3.5">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground dark:text-neutral-400">
@@ -222,12 +217,13 @@ export default function MobileDashboardPage() {
         </div>
         <button
           type="button"
-          onClick={() => void handleRefresh()}
+          onClick={triggerRefresh}
           disabled={refreshing}
           aria-label={isAr ? 'تحديث البيانات' : 'Refresh data'}
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors shrink-0"
+          className="min-h-[44px] min-w-[44px] flex items-center gap-2 px-3 text-sm font-semibold justify-center rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors shrink-0"
         >
-          <RotateCw size={18} className={refreshing ? 'animate-spin' : ''} />
+          <RotateCw size={16} className={refreshing ? 'animate-spin' : ''} />
+          <span>{isAr ? 'تحديث' : 'Refresh'}</span>
         </button>
       </div>
 
@@ -245,19 +241,19 @@ export default function MobileDashboardPage() {
               </p>
             )}
             <p className="text-xs text-muted-foreground dark:text-neutral-400 mt-1">
-              {isAr ? 'إجمالي الإيرادات التراكمي:' : 'Cumulative net revenue:'}{' '}
-              <span className="font-bold text-neutral-800 dark:text-neutral-200 m3-num">
+              {isAr ? 'إجمالي الإيرادات:' : 'Cumulative net revenue:'}{' '}
+              <span className="whitespace-nowrap font-bold text-neutral-800 dark:text-neutral-200 m3-num">
                 {formatEgp(stats?.revenue || 0, locale)}
               </span>
             </p>
           </div>
           {canPerm('sales') && (
             <Link
-              href={'/m/sales' as any}
+              href={'/m/sales'}
               className="min-h-[44px] px-3.5 rounded-xl bg-brand hover:bg-brand-hover text-white font-bold text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-[0.98] transition-transform"
             >
               <ShoppingBag size={16} />
-              <span>{isAr ? 'أوردر' : 'Sale'}</span>
+              <span>{isAr ? 'بيع جديد' : 'New sale'}</span>
             </Link>
           )}
         </div>
@@ -265,22 +261,16 @@ export default function MobileDashboardPage() {
 
       {quickActions.length > 0 && (
         <section aria-label={isAr ? 'إجراءات سريعة' : 'Quick actions'}>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {quickActions.map((action) => {
               const Icon = action.icon;
               return (
                 <Link
                   key={action.href}
-                  href={action.href as any}
+                  href={action.href}
                   className="min-h-[64px] p-2 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex flex-col items-center justify-center gap-1 text-center active:scale-[0.97] transition-transform"
                 >
-                  <span
-                    className={
-                      action.accent
-                        ? 'w-8 h-8 rounded-lg bg-orange-100 dark:bg-orange-500/20 text-primary dark:text-[#FB923C] flex items-center justify-center'
-                        : 'w-8 h-8 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 flex items-center justify-center'
-                    }
-                  >
+                  <span className="w-8 h-8 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 flex items-center justify-center">
                     <Icon size={16} />
                   </span>
                   <span className="text-[11px] font-bold text-neutral-800 dark:text-neutral-200 leading-tight">
@@ -293,37 +283,41 @@ export default function MobileDashboardPage() {
         </section>
       )}
 
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+      <DashboardWeeklyChart loading={loading} isAr={isAr} weeklyData={stats?.weeklyData ?? EMPTY_WEEKLY_DATA} />
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {user && canPerm('movements') && (
           <Link
             href="/m/suppliers/debts"
-            className="flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-orange-200 bg-orange-50 px-3.5 text-xs font-bold text-orange-900 dark:border-orange-900/50 dark:bg-orange-950/40 dark:text-orange-100"
+            className="flex min-h-[44px] shrink-0 items-center gap-1.5 justify-center text-center rounded-xl border border-orange-200 bg-orange-50 px-2 text-xs font-bold text-orange-900 dark:border-orange-900/50 dark:bg-orange-950/40 dark:text-orange-100"
           >
             <Wallet aria-hidden size={14} />
             {isAr ? 'مستحقات الموردين' : 'Supplier Payables'}
           </Link>
         )}
         <Link
-          href={'/m/customers?tab=debts' as any}
-          className="min-h-[40px] px-3.5 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-neutral-700 dark:text-neutral-200 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          href={'/m/customers?tab=debts'}
+          className="min-h-[44px] px-2 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-neutral-700 dark:text-neutral-200 flex items-center gap-1.5 justify-center text-center shrink-0"
         >
           <Wallet size={14} className="text-red-500" />
           <span>{isAr ? 'مديونيات العملاء' : 'Customer Debts'}</span>
         </Link>
-        {canViewInventoryReport(user) && (<a
-          href="/api/reports/inventory/pdf"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="min-h-[40px] px-3.5 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-neutral-700 dark:text-neutral-200 flex items-center gap-1.5 whitespace-nowrap shrink-0"
-        >
-          <FileDown size={14} className="text-primary" />
-          <span>{isAr ? 'تقرير المخزون PDF' : 'Inventory PDF'}</span>
-        </a>)}
+        {canViewInventoryReport(user) && (
+          <a
+            href="/api/reports/inventory/pdf"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[44px] px-2 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-neutral-700 dark:text-neutral-200 flex items-center gap-1.5 justify-center text-center shrink-0"
+          >
+            <FileDown size={14} className="text-primary" />
+            <span>{isAr ? 'تقرير المخزون PDF' : 'Inventory PDF'}</span>
+          </a>
+        )}
         <a
           href="/api/exports?type=daily"
           target="_blank"
           rel="noopener noreferrer"
-          className="min-h-[40px] px-3.5 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-neutral-700 dark:text-neutral-200 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          className="min-h-[44px] px-2 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-neutral-700 dark:text-neutral-200 flex items-center gap-1.5 justify-center text-center shrink-0"
         >
           <FileSpreadsheet size={14} className="text-emerald-800" />
           <span>{isAr ? 'مبيعات اليوم CSV' : 'Daily Sales CSV'}</span>
@@ -340,12 +334,6 @@ export default function MobileDashboardPage() {
         activeVehicles={stats?.activeVehicles ?? 0}
       />
 
-      <DashboardWeeklyChart
-        loading={loading}
-        isAr={isAr}
-        weeklyData={stats?.weeklyData ?? EMPTY_WEEKLY_DATA}
-      />
-
       <RecentInvoicesSection
         loading={loading}
         isAr={isAr}
@@ -355,12 +343,7 @@ export default function MobileDashboardPage() {
       />
 
       {canViewLogs && (
-        <RecentAuditFeedSection
-          loading={loading}
-          isAr={isAr}
-          locale={locale}
-          recentLogs={recentLogs}
-        />
+        <RecentAuditFeedSection loading={loading} isAr={isAr} locale={locale} recentLogs={recentLogs} />
       )}
     </div>
   );
@@ -386,35 +369,39 @@ function DashboardKpiGrid({
   return (
     <section className="grid grid-cols-3 gap-2">
       <Link
-        href={'/m/inventory' as any}
+        href={'/m/inventory'}
         className="p-2.5 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex flex-col justify-between gap-1 min-w-0"
       >
         <div className="flex items-center justify-between gap-1 text-muted-foreground dark:text-neutral-400">
-          <span className="text-[11px] font-medium truncate">{isAr ? 'وحدات المخزون' : 'Stock Units'}</span>
-          <Package size={13} className="shrink-0" />
+          <span className="text-sm font-semibold text-foreground wrap-anywhere">
+            {isAr ? 'وحدات المخزون' : 'Stock Units'}
+          </span>
+          <Package size={15} className="hidden sm:block shrink-0" />
         </div>
         {loading ? (
           <div className="h-5 w-14 rounded-lg bg-neutral-200 dark:bg-neutral-800" />
         ) : (
-          <p className="text-base font-extrabold text-neutral-900 dark:text-neutral-50 m3-num truncate">
+          <p className="text-base font-extrabold text-neutral-900 dark:text-neutral-50 m3-num wrap-anywhere">
             {activeInventory.toLocaleString(isAr ? 'ar-EG' : 'en-EG')}
           </p>
         )}
       </Link>
 
       <Link
-        href={'/m/customers?tab=debts' as any}
+        href={'/m/customers?tab=debts'}
         className="p-2.5 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex flex-col justify-between gap-1 min-w-0"
       >
         <div className="flex items-center justify-between gap-1 text-muted-foreground dark:text-neutral-400">
-          <span className="text-[11px] font-medium truncate">{isAr ? 'مديونيات العملاء' : 'Client Debts'}</span>
-          <Wallet size={13} className="shrink-0" />
+          <span className="text-sm font-semibold text-foreground wrap-anywhere">
+            {isAr ? 'مديونيات العملاء' : 'Client Debts'}
+          </span>
+          <Wallet size={15} className="hidden sm:block shrink-0" />
         </div>
         {loading ? (
           <div className="h-5 w-16 rounded-lg bg-neutral-200 dark:bg-neutral-800" />
         ) : (
           <div className="min-w-0">
-            <p className="text-base font-extrabold text-red-700 dark:text-red-400 m3-num truncate">
+            <p className="text-base font-extrabold text-red-700 dark:text-red-400 m3-num wrap-anywhere">
               {formatEgp(totalClientDebt, locale)}
             </p>
             <p className="text-[10px] text-muted-foreground dark:text-neutral-400 truncate">
@@ -426,13 +413,15 @@ function DashboardKpiGrid({
 
       <div className="p-2.5 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex flex-col justify-between gap-1 min-w-0">
         <div className="flex items-center justify-between gap-1 text-muted-foreground dark:text-neutral-400">
-          <span className="text-[11px] font-medium truncate">{isAr ? 'سيارات التوزيع' : 'Vehicles'}</span>
-          <Truck size={13} className="shrink-0" />
+          <span className="text-sm font-semibold text-foreground wrap-anywhere">
+            {isAr ? 'سيارات التوزيع' : 'Vehicles'}
+          </span>
+          <Truck size={15} className="hidden sm:block shrink-0" />
         </div>
         {loading ? (
           <div className="h-5 w-10 rounded-lg bg-neutral-200 dark:bg-neutral-800" />
         ) : (
-          <p className="text-base font-extrabold text-neutral-900 dark:text-neutral-50 m3-num truncate">
+          <p className="text-base font-extrabold text-neutral-900 dark:text-neutral-50 m3-num wrap-anywhere">
             {activeVehicles}
           </p>
         )}
@@ -458,17 +447,17 @@ function DashboardWeeklyChart({
   const hasNegative = weeklyData.some(({ amount }) => amount < 0);
   const locale = isAr ? 'ar-EG' : 'en-EG';
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const selectedPoint = weeklyData.find(point => point.day === selectedDay);
+  const selectedPoint = weeklyData.find((point) => point.day === selectedDay);
 
   return (
-    <section className="rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 p-4 space-y-3">
+    <section className="rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 p-3.5 space-y-2">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-bold text-neutral-900 dark:text-neutral-100">
-            {isAr ? 'مبيعات آخر 7 أيام' : 'Last 7 Days Net Sales'}
+          <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100">
+            {isAr ? 'مبيعات آخر 7 أيام (ج.م)' : 'Last 7 days (EGP)'}
           </h3>
           <p className="text-xs text-muted-foreground dark:text-neutral-400">
-            {isAr ? 'صافي الفواتير بعد خصم المرتجعات' : 'Net invoices minus processed refunds'}
+            {isAr ? 'صافي الفواتير بعد خصم المرتجعات' : 'Net sales after refunds'}
           </p>
         </div>
         <TrendingUp size={16} className="text-primary dark:text-[#FB923C]" />
@@ -477,40 +466,53 @@ function DashboardWeeklyChart({
       {loading ? (
         <div className="h-32 rounded-2xl bg-neutral-100 dark:bg-neutral-800/60" />
       ) : (
-        <div className="grid grid-cols-7 gap-1 items-end pt-2">
+        <div className="divide-y divide-border">
           {weeklyData.map((point) => {
-            const height = (Math.abs(point.amount) / maxWeekly) * (hasNegative ? 50 : 100);
+            const width = (Math.abs(point.amount) / maxWeekly) * (hasNegative ? 50 : 100);
             const dayLabel = isAr ? AR_DAY_MAP[point.day] || point.day : point.day;
+            const selected = selectedDay === point.day;
+            function handleSetSelectedDay() {
+              return setSelectedDay(selected ? null : point.day);
+            }
+            function getStyle() {
+              return { width: `${width}%` };
+            }
             return (
-              <div key={point.day} className="flex min-w-0 flex-col items-center gap-1.5 h-full">
-                <button
-                  type="button"
-                  dir="ltr"
-                  aria-label={`${dayLabel}, ${formatEgp(point.amount, locale)}`}
-                  aria-pressed={selectedDay === point.day}
-                  onClick={() => setSelectedDay(point.day)}
-                  className="mt-auto min-h-8 max-w-full rounded text-center text-[9px] font-semibold tracking-tight text-neutral-600 focus-visible:outline-2 focus-visible:outline-orange-700 dark:text-neutral-300 m3-num"
-                >
-                  {Math.abs(point.amount) >= 1000
-                    ? point.amount.toLocaleString(locale, { notation: 'compact', maximumFractionDigits: 1 })
-                    : point.amount.toLocaleString(locale)}
-                </button>
-                <div className="relative h-24 w-full" aria-hidden="true">
-                  {hasNegative && <div className="absolute inset-x-0 top-1/2 border-t border-neutral-400" />}
-                  <div
-                    style={{
-                      height: `${height}%`,
-                      ...(point.amount < 0 ? { top: '50%' } : { bottom: hasNegative ? '50%' : '0' }),
-                    }}
-                    className={clsx('absolute inset-x-0 mx-auto w-full max-w-7', point.amount < 0
-                      ? 'rounded-b bg-red-700 dark:bg-red-400'
-                      : 'rounded-t bg-orange-700 dark:bg-orange-400')}
+              <button
+                key={point.day}
+                type="button"
+                aria-label={`${dayLabel}, ${formatEgp(point.amount, locale)}`}
+                aria-pressed={selected}
+                onClick={handleSetSelectedDay}
+                className="grid min-h-[44px] w-full grid-cols-[5rem_minmax(0,1fr)_5.5rem] items-center gap-2 rounded-lg px-1 text-start text-sm hover:bg-secondary aria-pressed:bg-primary/10"
+              >
+                <span className="font-semibold">{dayLabel}</span>
+                <span aria-hidden className="relative h-2.5 rounded-full bg-neutral-100 dark:bg-neutral-700">
+                  {hasNegative && <span className="absolute -inset-y-1 start-1/2 border-s border-neutral-400" />}
+                  <span
+                    className={clsx(
+                      'absolute inset-y-0 rounded-full',
+                      point.amount < 0 ? 'end-1/2 bg-red-700 dark:bg-red-400' : 'bg-orange-700 dark:bg-orange-400',
+                      point.amount >= 0 && (hasNegative ? 'start-1/2' : 'start-0'),
+                    )}
+                    style={getStyle()}
                   />
-                </div>
-                <span className="text-[10px] font-medium text-neutral-600 dark:text-neutral-400">
-                  {dayLabel}
                 </span>
-              </div>
+                <bdi
+                  dir="ltr"
+                  className={clsx(
+                    'm3-num text-right font-bold wrap-anywhere',
+                    isAr && 'text-left',
+                    point.amount < 0 && 'text-red-700 dark:text-red-400',
+                  )}
+                >
+                  {point.amount.toLocaleString(locale, {
+                    numberingSystem: 'latn',
+                    maximumFractionDigits: 2,
+                    ...(Math.abs(point.amount) >= 100000 ? { notation: 'compact', maximumFractionDigits: 1 } : {}),
+                  })}
+                </bdi>
+              </button>
             );
           })}
         </div>
@@ -546,6 +548,55 @@ function RecentInvoicesSection({
   canCreateSale: boolean;
   recentSales: DashboardData['recentSales'];
 }) {
+  function resolveRecentSales() {
+    if (recentSales.length === 0)
+      return (
+        <div className="p-6 text-center space-y-2">
+          <p className="text-sm font-medium text-neutral-600 dark:text-neutral-400">
+            {isAr ? 'لا توجد فواتير مسجلة بعد.' : 'No invoices recorded yet.'}
+          </p>
+          {canCreateSale && (
+            <Link
+              href={'/m/sales'}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-primary dark:text-[#FB923C]"
+            >
+              {isAr ? 'ابدأ أول أوردر الآن' : 'Create your first order'}
+            </Link>
+          )}
+        </div>
+      );
+    return (
+      <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
+        {recentSales.map((inv) => (
+          <Link
+            key={inv.id}
+            href={`/m/invoices?open=${inv.id}`}
+            className="min-h-[54px] px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition-colors"
+          >
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-neutral-900 dark:text-neutral-100 truncate">
+                {inv.customerName || (isAr ? 'عميل نقدي' : 'Walk-in Customer')}
+              </p>
+              <p className="text-xs text-muted-foreground dark:text-neutral-400 truncate mt-0.5">
+                {getPaymentLabel(inv.paymentMethod, isAr)} · {inv.items.length} {isAr ? 'أصناف' : 'items'} ·{' '}
+                {formatShortDate(inv.date, locale)}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-sm font-extrabold text-neutral-900 dark:text-neutral-50 m3-num">
+                {formatEgp(inv.totalAmount, locale)}
+              </span>
+              {isAr ? (
+                <ChevronLeft size={16} className="text-muted-foreground" />
+              ) : (
+                <ChevronRight size={16} className="text-muted-foreground" />
+              )}
+            </div>
+          </Link>
+        ))}
+      </div>
+    );
+  }
   return (
     <section className="rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 overflow-hidden">
       <div className="px-4 py-3 flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800">
@@ -553,7 +604,7 @@ function RecentInvoicesSection({
           {isAr ? 'أحدث الفواتير' : 'Recent Invoices'}
         </h3>
         <Link
-          href={'/m/invoices' as any}
+          href={'/m/invoices'}
           className="text-xs font-bold text-primary dark:text-[#FB923C] flex items-center gap-1"
         >
           <span>{isAr ? 'عرض الكل' : 'View all'}</span>
@@ -567,50 +618,8 @@ function RecentInvoicesSection({
             <div key={k} className="h-12 rounded-xl bg-neutral-100 dark:bg-neutral-800/60" />
           ))}
         </div>
-      ) : recentSales.length === 0 ? (
-        <div className="p-6 text-center space-y-2">
-          <p className="text-sm font-medium text-neutral-600 dark:text-neutral-400">
-            {isAr ? 'لا توجد فواتير مسجلة بعد.' : 'No invoices recorded yet.'}
-          </p>
-          {canCreateSale && (
-            <Link
-              href={'/m/sales' as any}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-primary dark:text-[#FB923C]"
-            >
-              {isAr ? 'ابدأ أول أوردر الآن' : 'Create your first order'}
-            </Link>
-          )}
-        </div>
       ) : (
-        <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
-          {recentSales.map((inv) => (
-            <Link
-              key={inv.id}
-              href={`/m/invoices?open=${inv.id}` as any}
-              className="min-h-[54px] px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition-colors"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-neutral-900 dark:text-neutral-100 truncate">
-                  {inv.customerName || (isAr ? 'عميل نقدي' : 'Walk-in Customer')}
-                </p>
-                <p className="text-xs text-muted-foreground dark:text-neutral-400 truncate mt-0.5">
-                  {getPaymentLabel(inv.paymentMethod, isAr)} · {inv.items.length}{' '}
-                  {isAr ? 'أصناف' : 'items'} · {formatShortDate(inv.date, locale)}
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-sm font-extrabold text-neutral-900 dark:text-neutral-50 m3-num">
-                  {formatEgp(inv.totalAmount, locale)}
-                </span>
-                {isAr ? (
-                  <ChevronLeft size={16} className="text-muted-foreground" />
-                ) : (
-                  <ChevronRight size={16} className="text-muted-foreground" />
-                )}
-              </div>
-            </Link>
-          ))}
-        </div>
+        resolveRecentSales()
       )}
     </section>
   );
@@ -627,6 +636,38 @@ function RecentAuditFeedSection({
   locale: string;
   recentLogs: RecentAuditLog[];
 }) {
+  function resolveRecentLogs() {
+    if (recentLogs.length === 0)
+      return (
+        <p className="p-5 text-center text-xs text-muted-foreground">
+          {isAr ? 'لا يوجد نشاط مسجل مؤخراً.' : 'No recent activity logged.'}
+        </p>
+      );
+    return (
+      <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
+        {recentLogs.map((log) => (
+          <div key={log.id} className="px-4 py-2.5 flex items-start justify-between gap-3">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-xs font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
+                {log.status ? (
+                  <CheckCircle2 size={13} className="text-emerald-800 shrink-0" />
+                ) : (
+                  <XCircle size={13} className="text-red-500 shrink-0" />
+                )}
+                <span className="truncate">{log.action}</span>
+              </p>
+              {log.details && (
+                <p className="text-xs text-neutral-600 dark:text-neutral-400 line-clamp-1">{log.details}</p>
+              )}
+              <p className="text-[11px] text-muted-foreground">
+                {log.user?.name || log.user?.username || 'System'} · {formatShortDate(log.timestamp, locale)}
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
   return (
     <section className="rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 overflow-hidden">
       <div className="px-4 py-3 flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800">
@@ -635,7 +676,7 @@ function RecentAuditFeedSection({
           <span>{isAr ? 'سجل النشاط المباشر' : 'Live Activity Feed'}</span>
         </h3>
         <Link
-          href={'/m/logs' as any}
+          href={'/m/logs'}
           className="text-xs font-bold text-primary dark:text-[#FB923C] flex items-center gap-1"
         >
           <span>{isAr ? 'السجل الكامل' : 'Full logs'}</span>
@@ -649,36 +690,8 @@ function RecentAuditFeedSection({
             <div key={k} className="h-11 rounded-xl bg-neutral-100 dark:bg-neutral-800/60" />
           ))}
         </div>
-      ) : recentLogs.length === 0 ? (
-        <p className="p-5 text-center text-xs text-muted-foreground">
-          {isAr ? 'لا يوجد نشاط مسجل مؤخراً.' : 'No recent activity logged.'}
-        </p>
       ) : (
-        <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
-          {recentLogs.map((log) => (
-            <div key={log.id} className="px-4 py-2.5 flex items-start justify-between gap-3">
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-xs font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
-                  {log.status ? (
-                    <CheckCircle2 size={13} className="text-emerald-800 shrink-0" />
-                  ) : (
-                    <XCircle size={13} className="text-red-500 shrink-0" />
-                  )}
-                  <span className="truncate">{log.action}</span>
-                </p>
-                {log.details && (
-                  <p className="text-xs text-neutral-600 dark:text-neutral-400 line-clamp-1">
-                    {log.details}
-                  </p>
-                )}
-                <p className="text-[11px] text-muted-foreground">
-                  {log.user?.name || log.user?.username || 'System'} ·{' '}
-                  {formatShortDate(log.timestamp, locale)}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
+        resolveRecentLogs()
       )}
     </section>
   );

@@ -38,7 +38,7 @@ async function check(runtime, browser, app) {
   try {
     const incoming = mobile ? '/inventory?tab=movements&sub=incoming' : '/incoming';
     await go(incoming, 'ar');
-    const guide = page.getByRole('link', { name: 'فتح توريدات الموردين' });
+    const guide = page.getByRole('link', { name: mobile ? 'فتح توريدات الموردين' : 'استلام من مورد', exact: true });
     await page.waitForLoadState('networkidle');
     await guide.click();
     await expect(page).toHaveURL(path(app, '/suppliers/incoming', 'ar'));
@@ -61,7 +61,7 @@ async function check(runtime, browser, app) {
     assert.deepEqual(movement.rows, [{ supplierId: null, quantity: 6 }]);
 
     await go(mobile ? '/inventory' : '/products');
-    await page.getByPlaceholder(mobile ? 'Search by name, SKU, or category...' : 'Search products...').filter({ visible: true }).fill(name);
+    await page.getByPlaceholder(mobile ? 'Name, SKU or category' : 'Search products...').filter({ visible: true }).fill(name);
     const item = page.getByText(name, { exact: true });
     await expect(item).toBeVisible();
     const low = page.getByRole('button', { name: /^Low stock \(/ });
@@ -71,7 +71,7 @@ async function check(runtime, browser, app) {
     const threshold = page.getByLabel('Low stock threshold (at or below)');
     await expect(threshold).toHaveValue('10');
     await threshold.fill('5');
-    await button(mobile ? 'Save Product' : 'Update').click();
+    await button(mobile ? 'Save changes' : 'Update').click();
     await expect(threshold).toBeHidden();
     await expect(item).toBeHidden();
     assert.deepEqual(await product(), { threshold: 5, price: 100, retail: 120 });

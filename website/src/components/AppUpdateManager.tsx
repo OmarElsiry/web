@@ -1,17 +1,9 @@
 'use client';
 
+import { Modal } from '@/components/ui/Modal';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocale } from 'next-intl';
-import {
-  Download,
-  RefreshCw,
-  ShieldCheck,
-  X,
-  AlertCircle,
-  CheckCircle2,
-  Settings,
-  Sparkles,
-} from 'lucide-react';
+import { Download, RefreshCw, ShieldCheck, X, AlertCircle, CheckCircle2, Settings, Sparkles } from 'lucide-react';
 import clsx from 'clsx';
 import { useMobileTheme } from '@/components/ThemeProvider';
 import {
@@ -65,14 +57,7 @@ interface CapacitorWindow extends Window {
 }
 
 type UpdateUiPhase =
-  | 'idle'
-  | 'prompt'
-  | 'downloading'
-  | 'verifying'
-  | 'needs_permission'
-  | 'installing'
-  | 'error'
-  | 'up_to_date';
+  'idle' | 'prompt' | 'downloading' | 'verifying' | 'needs_permission' | 'installing' | 'error' | 'up_to_date';
 
 const DISMISSED_VERSION_STORAGE_KEY = 'zone-erp-dismissed-update-code';
 const MANUAL_CHECK_EVENT = 'zone:check-app-update';
@@ -163,13 +148,7 @@ function resolveInstallingMessage(isLegacy: boolean, isAr: boolean): string {
     : 'Download complete! Tap "Update" in the Android installer prompt.';
 }
 
-function UpToDateToast({
-  isAr,
-  installedInfo,
-}: {
-  isAr: boolean;
-  installedInfo: ZoneUpdaterAppInfo | null;
-}) {
+function UpToDateToast({ isAr, installedInfo }: { isAr: boolean; installedInfo: ZoneUpdaterAppInfo | null }) {
   return (
     <div
       role="status"
@@ -184,9 +163,7 @@ function UpToDateToast({
           {isAr ? 'التطبيق محدث لآخر إصدار' : 'You are on the latest version'}
         </p>
         {installedInfo && (
-          <p className="text-[11px] text-muted-foreground">
-            ZONE ERP v{installedInfo.versionName}
-          </p>
+          <p className="text-[11px] text-muted-foreground">ZONE ERP v{installedInfo.versionName}</p>
         )}
       </div>
     </div>
@@ -229,10 +206,7 @@ function UpdateProgressSection({
         <span className="m3-num text-primary font-bold">{progress}%</span>
       </div>
       <div className="w-full h-2.5 rounded-full bg-secondary overflow-hidden">
-        <div
-          className="h-full bg-primary rounded-full transition-[width] duration-150"
-          style={barStyle}
-        />
+        <div className="h-full bg-primary rounded-full transition-[width] duration-150" style={barStyle} />
       </div>
       {totalBytes > 0 && (
         <p dir="ltr" className="text-[11px] text-muted-foreground m3-num text-start">
@@ -259,9 +233,7 @@ function UpdateStatusNotice({
       <div className="rounded-2xl bg-amber-500/10 border border-amber-500/25 p-3.5 space-y-2">
         <p className="text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
           <Settings size={14} className="shrink-0" />
-          {isAr
-            ? 'فعّل إذن تثبيت التطبيقات من هذا المصدر'
-            : 'Allow installing updates from this app'}
+          {isAr ? 'فعّل إذن تثبيت التطبيقات من هذا المصدر' : 'Allow installing updates from this app'}
         </p>
         <p className="text-[11px] leading-relaxed text-muted-foreground">
           {isAr
@@ -313,10 +285,7 @@ function UpdateModalHeader({
           <Sparkles size={20} />
         </div>
         <div>
-          <h2
-            id="zone-update-dialog-title"
-            className="text-base font-extrabold text-foreground"
-          >
+          <h2 id="zone-update-dialog-title" className="text-base font-extrabold text-foreground">
             {isAr ? 'تحديث جديد متوفر للتطبيق' : 'New App Update Available'}
           </h2>
           {remoteInfo && (
@@ -378,10 +347,12 @@ function UpdateModalDialog({
   const canDismiss = !forceUpdate && !isBusy;
   const primaryLabel = resolvePrimaryActionLabel(phase, isAr);
 
+  function handleModalDismiss() {
+    return canDismiss && onDismiss();
+  }
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <Modal
+      onDismiss={handleModalDismiss}
       aria-labelledby="zone-update-dialog-title"
       data-testid="app-update-modal"
       dir={isAr ? 'rtl' : 'ltr'}
@@ -437,11 +408,7 @@ function UpdateModalDialog({
                 disabled={isBusy}
                 className="flex-1 h-11 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center gap-2 hover:opacity-95 transition-opacity disabled:opacity-60"
               >
-                {isBusy ? (
-                  <RefreshCw size={15} className="animate-spin" />
-                ) : (
-                  <Download size={15} />
-                )}
+                {isBusy ? <RefreshCw size={15} className="animate-spin" /> : <Download size={15} />}
                 <span>{primaryLabel}</span>
               </button>
             )}
@@ -458,7 +425,7 @@ function UpdateModalDialog({
           </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -466,11 +433,7 @@ export function AppUpdateManager() {
   const locale = useLocale();
   const isAr = locale === 'ar';
   const { theme } = useMobileTheme();
-  const isNative = useSyncExternalStore(
-    subscribeNoop,
-    getIsNativeAndroid,
-    getServerIsNativeAndroid,
-  );
+  const isNative = useSyncExternalStore(subscribeNoop, getIsNativeAndroid, getServerIsNativeAndroid);
 
   const [phase, setPhase] = useState<UpdateUiPhase>('idle');
   const [installedInfo, setInstalledInfo] = useState<ZoneUpdaterAppInfo | null>(null);
@@ -569,10 +532,7 @@ export function AppUpdateManager() {
           return;
         }
 
-        const forceUpdate = isForceUpdateRequired(
-          current.versionCode,
-          latest.minSupportedVersionCode,
-        );
+        const forceUpdate = isForceUpdateRequired(current.versionCode, latest.minSupportedVersionCode);
         const shouldShow =
           manual ||
           shouldAutoPromptUpdate({
@@ -714,11 +674,7 @@ export function AppUpdateSidebarButton({
   collapsed?: boolean;
   onAfterClick?: () => void;
 }) {
-  const isNative = useSyncExternalStore(
-    subscribeNoop,
-    getIsNativeAndroid,
-    getServerIsNativeAndroid,
-  );
+  const isNative = useSyncExternalStore(subscribeNoop, getIsNativeAndroid, getServerIsNativeAndroid);
   const [versionLabel, setVersionLabel] = useState<string | null>(null);
 
   useEffect(() => {
@@ -763,9 +719,7 @@ export function AppUpdateSidebarButton({
       {!collapsed && (
         <span className="flex-1 flex items-center justify-between gap-2 min-w-0">
           <span className="font-bold text-xs whitespace-nowrap truncate">{label}</span>
-          {versionLabel && (
-            <span className="text-[10px] font-mono opacity-80 shrink-0">{versionLabel}</span>
-          )}
+          {versionLabel && <span className="text-[10px] font-mono opacity-80 shrink-0">{versionLabel}</span>}
         </span>
       )}
     </button>

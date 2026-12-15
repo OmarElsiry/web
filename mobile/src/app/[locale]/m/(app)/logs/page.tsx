@@ -111,9 +111,7 @@ function AuditLogList({
             <span className="text-muted-foreground">{formatShortDate(log.timestamp, locale)}</span>
           </div>
           {log.details && (
-            <p className="text-xs text-neutral-800 dark:text-neutral-200 leading-relaxed">
-              {log.details}
-            </p>
+            <p className="text-xs text-neutral-800 dark:text-neutral-200 leading-relaxed">{log.details}</p>
           )}
           <p className="text-[11px] text-muted-foreground">
             {log.user?.name || log.user?.username || 'System'}
@@ -139,23 +137,18 @@ function AuditLogsContent() {
 
   const queryKey = `logs:page:${page}:${selectedUserId}`;
   const cachedInitial = mobileCache.peek<LogsPayload>(queryKey);
-  const [staff, setStaff] = useState<StaffOption[]>(
-    () => mobileCache.peek<StaffOption[]>('staff:list') ?? [],
-  );
+  const [staff, setStaff] = useState<StaffOption[]>(() => mobileCache.peek<StaffOption[]>('staff:list') ?? []);
   const [logs, setLogs] = useState<AuditLogRow[]>(cachedInitial?.logs ?? []);
   const [totalPages, setTotalPages] = useState<number>(cachedInitial?.pages ?? 1);
-  const [loadedKey, setLoadedKey] = useState<string | null>(
-    cachedInitial ? queryKey : null,
-  );
+  const [loadedKey, setLoadedKey] = useState<string | null>(cachedInitial ? queryKey : null);
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     mobileCache
-      .getOrFetch(
-        'staff:list',
-        async () => (await getStaffList()) as StaffOption[],
-        { ttlMs: 45_000, tags: [MOBILE_CACHE_TAGS.STAFF, MOBILE_CACHE_TAGS.USERS] },
-      )
+      .getOrFetch('staff:list', async () => (await getStaffList()) as StaffOption[], {
+        ttlMs: 45_000,
+        tags: [MOBILE_CACHE_TAGS.STAFF, MOBILE_CACHE_TAGS.USERS],
+      })
       .then((rows) => setStaff(rows))
       .catch(() => {});
   }, []);
@@ -209,25 +202,45 @@ function AuditLogsContent() {
 
   const hasFilters = Boolean(selectedUserId || actionFilter !== 'ALL' || search.trim());
 
+  function triggerForceRefresh() {
+    return void handleForceRefresh();
+  }
+  function handleSelectChange(e: React.ChangeEvent<HTMLSelectElement, HTMLSelectElement>) {
+    setSelectedUserId(e.target.value);
+    setPage(1);
+  }
+  function clearUserFilter() {
+    setSelectedUserId('');
+    setActionFilter('ALL');
+    setSearch('');
+    setPage(1);
+  }
+  function handleSetPage() {
+    return setPage((p) => Math.max(1, p - 1));
+  }
+  function handleSetPage2() {
+    return setPage((p) => Math.min(totalPages, p + 1));
+  }
   return (
-    <div className="space-y-3.5">
+    <div className="workspace-content space-y-3.5">
       <ChangeJournal />
       <div className="flex items-center gap-2">
         <SearchInput
           variant="mobile"
           value={search}
           onChange={setSearch}
-          placeholder={isAr ? 'بحث بنوع العملية أو الموظف...' : 'Filter by action or user...'}
+          placeholder={isAr ? 'العملية أو الموظف' : 'Action or user'}
           clearLabel={isAr ? 'مسح البحث' : 'Clear search'}
-          className="flex-1"
+          className="min-w-0 flex-1"
         />
         <button
           type="button"
-          onClick={() => void handleForceRefresh()}
+          onClick={triggerForceRefresh}
           aria-label={isAr ? 'تحديث السجل' : 'Refresh logs'}
-          className="w-12 h-12 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center shrink-0"
+          className="min-h-[44px] shrink-0 gap-1.5 px-2 text-sm font-semibold rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center shrink-0"
         >
           <RefreshCw size={16} className={clsx(refreshing && 'animate-spin text-primary')} />
+          <span>{isAr ? 'تحديث' : 'Refresh'}</span>
         </button>
       </div>
 
@@ -235,11 +248,8 @@ function AuditLogsContent() {
         <select
           aria-label={isAr ? 'تصفية حسب الموظف' : 'Filter by staff'}
           value={selectedUserId}
-          onChange={(e) => {
-            setSelectedUserId(e.target.value);
-            setPage(1);
-          }}
-          className="flex-1 h-11 px-3.5 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold"
+          onChange={handleSelectChange}
+          className="flex-1 min-h-[44px] px-3.5 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold"
         >
           <option value="">{isAr ? 'كل الموظفين' : 'All Staff Members'}</option>
           {staff.map((s) => (
@@ -252,12 +262,7 @@ function AuditLogsContent() {
         {hasFilters && (
           <button
             type="button"
-            onClick={() => {
-              setSelectedUserId('');
-              setActionFilter('ALL');
-              setSearch('');
-              setPage(1);
-            }}
+            onClick={clearUserFilter}
             className="h-11 px-3.5 rounded-2xl bg-neutral-200/80 dark:bg-neutral-800 text-xs font-bold flex items-center gap-1 shrink-0"
           >
             <X size={14} />
@@ -266,22 +271,28 @@ function AuditLogsContent() {
         )}
       </div>
 
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-        {ACTION_FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setActionFilter(f.id)}
-            className={clsx(
-              'min-h-[38px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0',
-              actionFilter === f.id
-                ? 'bg-brand text-white'
-                : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300',
-            )}
-          >
-            {isAr ? f.ar : f.en}
-          </button>
-        ))}
+      <div className="flex items-center gap-2 flex-wrap">
+        {ACTION_FILTERS.map((f) => {
+          function handleSetActionFilter() {
+            return setActionFilter(f.id);
+          }
+          return (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={actionFilter === f.id}
+              onClick={handleSetActionFilter}
+              className={clsx(
+                'min-h-[44px] px-4 rounded-xl text-sm font-bold whitespace-nowrap shrink-0',
+                actionFilter === f.id
+                  ? 'bg-brand text-white'
+                  : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300',
+              )}
+            >
+              {isAr ? f.ar : f.en}
+            </button>
+          );
+        })}
       </div>
 
       <AuditLogList loading={loading} filtered={filtered} isAr={isAr} locale={locale} />
@@ -291,7 +302,7 @@ function AuditLogsContent() {
           <button
             type="button"
             disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            onClick={handleSetPage}
             className="min-h-[44px] px-4 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold disabled:opacity-40"
           >
             {isAr ? 'السابق' : 'Previous'}
@@ -302,7 +313,7 @@ function AuditLogsContent() {
           <button
             type="button"
             disabled={page >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            onClick={handleSetPage2}
             className="min-h-[44px] px-4 rounded-xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-xs font-bold disabled:opacity-40"
           >
             {isAr ? 'التالي' : 'Next'}

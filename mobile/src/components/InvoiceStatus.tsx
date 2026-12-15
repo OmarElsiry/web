@@ -19,7 +19,7 @@ export function InvoiceSettlementDetail({ invoice, ar }: {
     if (!invoice.asOf) return null;
     const needsReview = ar ? 'تحتاج مراجعة' : 'Needs review';
     const locale = ar ? 'ar-EG' : 'en-GB';
-    return <div className="space-y-2 rounded-xl border border-border p-3 text-xs">
+    return <div className="space-y-2 rounded-xl border border-border p-3 text-sm">
         <InvoiceStatus invoice={invoice} ar={ar} />
         <p>{ar ? 'حتى' : 'As of'} {cairoTime(invoice.asOf, ar)} {ar ? 'بتوقيت القاهرة' : '(Cairo)'}</p>
         <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">

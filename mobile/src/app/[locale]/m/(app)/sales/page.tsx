@@ -1,5 +1,6 @@
 'use client';
 
+import { localizedText } from '@/lib/localized-text';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
@@ -40,7 +41,14 @@ import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
 import { tafqeet } from '@/lib/tafqeet';
 import { normalizeSearch } from '@/lib/customer-search';
 import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
-import { BalanceAdjustment, CashTender, CheckoutStatus, FavoriteButton, useFavorites, useSaleCheckout } from '@/components/sales/CheckoutTools';
+import {
+  BalanceAdjustment,
+  CashTender,
+  CheckoutStatus,
+  FavoriteButton,
+  useFavorites,
+  useSaleCheckout,
+} from '@/components/sales/CheckoutTools';
 import WalkInPaymentDialog from '@/components/sales/WalkInPaymentDialog';
 import { BottomSheet } from '@/components/mobile/BottomSheet';
 import { useMobileSession } from '@/components/mobile/MobileShell';
@@ -128,9 +136,7 @@ function buildSaleBuyerInfo(params: {
     };
   }
   if (isNewCustomerMode && newCustomerName.trim()) {
-    const fullAddress = [newCustomerGov.trim(), newCustomerAddress.trim()]
-      .filter(Boolean)
-      .join(' - ');
+    const fullAddress = [newCustomerGov.trim(), newCustomerAddress.trim()].filter(Boolean).join(' - ');
     return {
       customerName: newCustomerName.trim(),
       customerPhone: newCustomerPhone.trim(),
@@ -142,20 +148,16 @@ function buildSaleBuyerInfo(params: {
 
 async function fetchPosCatalog(force: boolean): Promise<[PosProduct[], PosCategory[]]> {
   return Promise.all([
-    mobileCache.getOrFetch<PosProduct[]>(
-      'pos:products',
-      async () => (await getProducts()) as PosProduct[],
-      {
-        ttlMs: 30_000,
-        tags: [MOBILE_CACHE_TAGS.SALES, MOBILE_CACHE_TAGS.PRODUCTS, MOBILE_CACHE_TAGS.INVENTORY],
-        force,
-      },
-    ),
-    mobileCache.getOrFetch<PosCategory[]>(
-      'pos:categories',
-      async () => (await getCategories()) as PosCategory[],
-      { ttlMs: 60_000, tags: [MOBILE_CACHE_TAGS.CATEGORIES], force },
-    ),
+    mobileCache.getOrFetch<PosProduct[]>('pos:products', async () => (await getProducts()) as PosProduct[], {
+      ttlMs: 30_000,
+      tags: [MOBILE_CACHE_TAGS.SALES, MOBILE_CACHE_TAGS.PRODUCTS, MOBILE_CACHE_TAGS.INVENTORY],
+      force,
+    }),
+    mobileCache.getOrFetch<PosCategory[]>('pos:categories', async () => (await getCategories()) as PosCategory[], {
+      ttlMs: 60_000,
+      tags: [MOBILE_CACHE_TAGS.CATEGORIES],
+      force,
+    }),
   ]);
 }
 
@@ -175,13 +177,16 @@ function PosQtyControls({
   onDecrement: (id: string) => void;
 }) {
   if (qty === 0) {
+    function handleOnAdd() {
+      return onAdd(product);
+    }
     return (
       <button
         type="button"
         disabled={outOfStock}
-        onClick={() => onAdd(product)}
+        onClick={handleOnAdd}
         aria-label={isAr ? `إضافة ${product.name}` : `Add ${product.name}`}
-        className="w-full min-h-[44px] rounded-xl bg-neutral-100 dark:bg-neutral-800 hover:bg-orange-50 dark:hover:bg-orange-500/15 hover:text-primary dark:hover:text-[#FB923C] text-neutral-900 dark:text-neutral-100 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-colors disabled:opacity-40"
+        className="w-full min-h-[44px] rounded-xl bg-brand text-white hover:bg-brand-hover text-sm font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-colors disabled:opacity-40"
       >
         <Plus size={16} />
         <span>{isAr ? 'إضافة' : 'Add'}</span>
@@ -189,22 +194,26 @@ function PosQtyControls({
     );
   }
 
+  function handleOnDecrement() {
+    return onDecrement(product.id);
+  }
+  function handleOnAdd2() {
+    return onAdd(product);
+  }
   return (
     <div className="flex items-center justify-between gap-1 bg-orange-50 dark:bg-orange-500/15 rounded-xl p-1">
       <button
         type="button"
-        onClick={() => onDecrement(product.id)}
+        onClick={handleOnDecrement}
         aria-label={isAr ? `إنقاص ${product.name}` : `Decrease ${product.name}`}
         className="w-10 h-10 rounded-lg bg-white dark:bg-[#181B21] text-neutral-800 dark:text-neutral-100 flex items-center justify-center shadow-xs active:scale-95"
       >
         <Minus size={16} />
       </button>
-      <span className="text-sm font-extrabold text-primary dark:text-[#FB923C] m3-num px-1">
-        {qty}
-      </span>
+      <span className="text-sm font-extrabold text-primary dark:text-[#FB923C] m3-num px-1">{qty}</span>
       <button
         type="button"
-        onClick={() => onAdd(product)}
+        onClick={handleOnAdd2}
         aria-label={isAr ? `زيادة ${product.name}` : `Increase ${product.name}`}
         className="w-10 h-10 rounded-lg bg-brand text-white flex items-center justify-center active:scale-95"
       >
@@ -250,9 +259,7 @@ const PosProductCard = React.memo(function PosProductCard({
         <p className="text-[11px] text-muted-foreground dark:text-neutral-400 m3-mono truncate">
           {product.sku}
           {' · '}
-          <span className={clsx('font-sans font-semibold', stockMeta.colorClass)}>
-            {stockMeta.text}
-          </span>
+          <span className={clsx('font-sans font-semibold', stockMeta.colorClass)}>{stockMeta.text}</span>
         </p>
       </div>
 
@@ -423,12 +430,24 @@ function PosNewCustomerFields({
   isAr: boolean;
   onNewCustomerField: (field: NewCustomerField, val: string) => void;
 }) {
+  function handleOnNewCustomerField(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onNewCustomerField('name', e.target.value);
+  }
+  function handleOnNewCustomerField2(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onNewCustomerField('phone', e.target.value);
+  }
+  function handleOnNewCustomerField3(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onNewCustomerField('gov', e.target.value);
+  }
+  function handleOnNewCustomerField4(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onNewCustomerField('address', e.target.value);
+  }
   return (
     <div className="space-y-2.5">
       <input
         type="text"
         value={newCustomerName}
-        onChange={(e) => onNewCustomerField('name', e.target.value)}
+        onChange={handleOnNewCustomerField}
         placeholder={isAr ? 'اسم العميل الجديد' : 'New customer name'}
         className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
       />
@@ -437,14 +456,14 @@ function PosNewCustomerFields({
           type="tel"
           dir="ltr"
           value={newCustomerPhone}
-          onChange={(e) => onNewCustomerField('phone', e.target.value)}
+          onChange={handleOnNewCustomerField2}
           placeholder={isAr ? 'الهاتف' : 'Phone'}
           className="h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
         />
         <input
           type="text"
           value={newCustomerGov}
-          onChange={(e) => onNewCustomerField('gov', e.target.value)}
+          onChange={handleOnNewCustomerField3}
           placeholder={isAr ? 'المحافظة' : 'Governorate'}
           className="h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
         />
@@ -452,7 +471,7 @@ function PosNewCustomerFields({
       <input
         type="text"
         value={newCustomerAddress}
-        onChange={(e) => onNewCustomerField('address', e.target.value)}
+        onChange={handleOnNewCustomerField4}
         placeholder={isAr ? 'العنوان بالتفصيل' : 'Street address'}
         className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
       />
@@ -484,7 +503,7 @@ function PosCustomerSearchField({
         variant="mobile"
         value={customerQuery}
         onChange={onCustomerQueryChange}
-        placeholder={isAr ? 'ابحث باسم العميل أو رقم الهاتف...' : 'Search customer name or phone...'}
+        placeholder={isAr ? 'اسم العميل أو الهاتف' : 'Customer name or phone'}
         ariaLabel={isAr ? 'بحث عن عميل' : 'Search customer'}
         clearLabel={isAr ? 'مسح' : 'Clear'}
         className="h-11 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115]"
@@ -494,22 +513,27 @@ function PosCustomerSearchField({
       )}
       {showResults && (
         <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl divide-y divide-neutral-100 dark:divide-neutral-800 max-h-40 overflow-y-auto">
-          {customerResults.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => onSelectCustomer(c)}
-              className="w-full px-3.5 py-2.5 text-start flex items-center justify-between hover:bg-neutral-50 dark:hover:bg-neutral-800"
-            >
-              <div>
-                <p className="text-sm font-bold">{c.name}</p>
-                <p className="text-[11px] text-muted-foreground">{c.phone}</p>
-              </div>
-              <span className="text-xs font-bold m3-num text-neutral-600 dark:text-neutral-300">
-                {formatEgp(c.balance, locale)}
-              </span>
-            </button>
-          ))}
+          {customerResults.map((c) => {
+            function handleOnSelectCustomer() {
+              return onSelectCustomer(c);
+            }
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={handleOnSelectCustomer}
+                className="w-full px-3.5 py-2.5 text-start flex items-center justify-between hover:bg-neutral-50 dark:hover:bg-neutral-800"
+              >
+                <div>
+                  <p className="text-sm font-bold">{c.name}</p>
+                  <p className="text-[11px] text-muted-foreground">{c.phone}</p>
+                </div>
+                <span className="text-xs font-bold m3-num text-neutral-600 dark:text-neutral-300">
+                  {formatEgp(c.balance, locale)}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
@@ -554,23 +578,20 @@ function PosCustomerPicker({
   onCustomerQueryChange: (q: string) => void;
 }) {
   const modeLabel = isNewCustomerMode
-    ? isAr
-      ? 'بحث عميل حالي'
-      : 'Search existing'
-    : isAr
-      ? 'عميل جديد'
-      : 'New customer';
+    ? localizedText(isAr, 'بحث عميل حالي', 'Search existing')
+    : localizedText(isAr, 'عميل جديد', 'New customer');
 
+  function getSelectedCustomer(customer: NonNullable<typeof selectedCustomer>) {
+    return { ...customer, balance: totals.previousBalance };
+  }
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-1">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-bold text-muted-foreground dark:text-neutral-400">
-          {isAr ? 'العميل (اختياري)' : 'Customer (Optional)'}
-        </h3>
+        <h3 className="text-sm font-semibold text-foreground">{isAr ? 'العميل' : 'Customer'}</h3>
         <button
           type="button"
           onClick={onToggleMode}
-          className="text-xs font-bold text-primary dark:text-[#FB923C] flex items-center gap-1"
+          className="min-h-[44px] px-2 rounded-xl bg-primary/10 text-sm font-semibold text-primary dark:text-[#FB923C] flex items-center gap-1"
         >
           <UserPlus size={14} />
           <span>{modeLabel}</span>
@@ -579,7 +600,7 @@ function PosCustomerPicker({
 
       {selectedCustomer && (
         <PosSelectedCustomerCard
-          selectedCustomer={{ ...selectedCustomer, balance: totals.previousBalance }}
+          selectedCustomer={getSelectedCustomer(selectedCustomer)}
           currentBalance={totals.currentBalance}
           isAr={isAr}
           locale={locale}
@@ -641,82 +662,100 @@ function PosCheckoutCartSection({
   onUpdateUnitPrice: (id: string, price: number) => void;
 }) {
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-1">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-bold text-muted-foreground dark:text-neutral-400">
-          {isAr ? 'الأصناف المختارة' : 'Selected Items'}
-        </h3>
+        <h3 className="text-sm font-semibold text-foreground">{isAr ? 'الأصناف المختارة' : 'Selected Items'}</h3>
         <button
           type="button"
           onClick={onClearCart}
-          className="text-xs font-bold text-red-700 dark:text-red-400 flex items-center gap-1"
+          className="min-h-[44px] px-3 rounded-xl border border-red-200 dark:border-red-900 text-sm font-semibold text-red-700 dark:text-red-400 flex items-center gap-1"
         >
           <Trash2 size={13} />
           <span>{isAr ? 'تفريغ السلة' : 'Clear cart'}</span>
         </button>
       </div>
       <div className="divide-y divide-neutral-100 dark:divide-neutral-800 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
-        {cart.map((item) => (
-          <div key={item.productId} className="p-3 flex flex-col gap-2">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-neutral-900 dark:text-neutral-100 truncate">
-                  {item.name}
-                </p>
-                <p className="text-[11px] text-muted-foreground m3-mono">
-                  {item.sku} · {formatEgp(item.quantity * item.unitPrice, locale)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onRemoveItem(item.productId)}
-                aria-label={isAr ? `حذف ${item.name}` : `Remove ${item.name}`}
-                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40"
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
+        {cart.map((item) => {
+          function handleOnRemoveItem() {
+            return onRemoveItem(item.productId);
+          }
+          function handleOnDecrement2() {
+            return onDecrement(item.productId);
+          }
+          function selectLineProduct() {
+            const prod = productMap.get(item.productId);
+            if (prod) onIncrementByProduct(prod);
+          }
+          function handleOnUpdateUnitPrice(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+            return onUpdateUnitPrice(item.productId, Number(e.target.value));
+          }
+          return (
+            <div key={item.productId} className="p-2.5 flex flex-col gap-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-neutral-900 dark:text-neutral-100 wrap-anywhere">
+                    {item.name}
+                  </p>
+                  <p className="text-sm text-muted-foreground wrap-anywhere">
+                    {item.sku} · {formatEgp(item.quantity * item.unitPrice, locale)}
+                  </p>
+                </div>
                 <button
                   type="button"
-                  onClick={() => onDecrement(item.productId)}
-                  aria-label="Decrease quantity"
-                  className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center"
+                  onClick={handleOnRemoveItem}
+                  aria-label={isAr ? `حذف ${item.name}` : `Remove ${item.name}`}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-950/40"
                 >
-                  <Minus size={15} />
-                </button>
-                <span className="w-8 text-center text-sm font-bold m3-num">{item.quantity}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const prod = productMap.get(item.productId);
-                    if (prod) onIncrementByProduct(prod);
-                  }}
-                  aria-label="Increase quantity"
-                  className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center"
-                >
-                  <Plus size={15} />
+                  <Trash2 size={16} />
                 </button>
               </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleOnDecrement2}
+                    aria-label={isAr ? 'تقليل الكمية' : 'Decrease quantity'}
+                    className="size-[44px] rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center"
+                  >
+                    <Minus size={15} />
+                  </button>
+                  <span className="w-8 text-center text-sm font-bold m3-num">{item.quantity}</span>
+                  <button
+                    type="button"
+                    onClick={selectLineProduct}
+                    aria-label={isAr ? 'زيادة الكمية' : 'Increase quantity'}
+                    className="size-[44px] rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center"
+                  >
+                    <Plus size={15} />
+                  </button>
+                </div>
 
-              <div className="flex items-center gap-1.5">
-                <label className="text-[11px] text-muted-foreground" htmlFor={`price-${item.productId}`}>
-                  {isAr ? 'السعر' : 'Price'}
-                </label>
-                <input
-                  id={`price-${item.productId}`}
-                  type="number"
-                  min={0}
-                  step="0.5"
-                  value={item.unitPrice}
-                  onChange={(e) => onUpdateUnitPrice(item.productId, Number(e.target.value))}
-                  className="w-24 h-9 px-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-xs font-bold text-center m3-num"
-                />
+                <div className="flex items-center gap-1.5">
+                  <label className="text-sm font-medium text-muted-foreground" htmlFor={`price-${item.productId}`}>
+                    {isAr ? 'السعر (ج.م)' : 'Price (EGP)'}
+                  </label>
+                  <div className="relative w-24">
+                    <input
+                      id={`price-${item.productId}`}
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      value={item.unitPrice}
+                      onChange={handleOnUpdateUnitPrice}
+                      className="peer w-full min-h-[44px] px-2 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-base font-bold text-center m3-num"
+                    />
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-px grid place-items-center overflow-hidden rounded-xl bg-[#F8F9FA] px-1 text-base font-bold tabular-nums peer-focus:hidden dark:bg-[#0F1115]"
+                    >
+                      {item.unitPrice.toLocaleString(locale, { maximumFractionDigits: 20 })}
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -732,25 +771,14 @@ function PosSalespersonBadge({
   isAr: boolean;
 }) {
   return (
-    <div className="space-y-1.5">
-      <span className="block text-xs font-bold text-muted-foreground dark:text-neutral-400">
-        {isAr ? 'المندوب / البائع' : 'Salesperson'}
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <UserCheck size={16} className="shrink-0 text-primary" aria-hidden />
+      <span className="text-muted-foreground">{isAr ? 'البائع' : 'Salesperson'}</span>
+      <bdi className="font-semibold wrap-anywhere">{userDisplayName}</bdi>
+      <span className="ms-auto inline-flex items-center gap-1 text-muted-foreground">
+        <Lock size={14} aria-hidden />
+        {userRole}
       </span>
-      <div
-        aria-readonly="true"
-        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-neutral-100/90 dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-2 select-none"
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <UserCheck size={16} className="text-primary shrink-0" />
-          <span className="text-sm font-bold text-neutral-900 dark:text-neutral-100 truncate">
-            {userDisplayName}
-          </span>
-        </div>
-        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground dark:text-neutral-400 shrink-0">
-          <Lock size={12} />
-          <span>{userRole}</span>
-        </span>
-      </div>
     </div>
   );
 }
@@ -768,21 +796,24 @@ function PosPaymentSelector({
 }) {
   return (
     <div className="space-y-1.5">
-      <span className="block text-xs font-bold text-muted-foreground dark:text-neutral-400">
+      <span className="block text-sm font-semibold text-foreground">
         {isAr ? 'طريقة الدفع' : 'Payment Method'}
       </span>
       <div className="grid grid-cols-3 gap-2">
         {PAYMENT_OPTIONS.map((m) => {
           const Icon = m.icon;
           const active = paymentMethod === m.id;
+          function handleOnSelectPaymentMethod() {
+            return onSelectPaymentMethod(m.id);
+          }
           return (
             <button
               key={m.id}
               type="button"
               disabled={walkIn && m.id === 'CREDIT'}
-              onClick={() => onSelectPaymentMethod(m.id)}
+              onClick={handleOnSelectPaymentMethod}
               className={clsx(
-                'min-h-[46px] rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40',
+                'min-h-[46px] rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-70 disabled:cursor-not-allowed disabled:border-dashed',
                 active
                   ? 'bg-brand border-[#EA580C] text-white'
                   : 'bg-[#F8F9FA] dark:bg-[#0F1115] border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300',
@@ -796,6 +827,11 @@ function PosPaymentSelector({
       </div>
     </div>
   );
+}
+
+function invoicePaymentLabel(walkIn: boolean, isAr: boolean) {
+  if (walkIn) return isAr ? 'المطلوب (ج.م)' : 'Amount due (EGP)';
+  return isAr ? 'دفعة الفاتورة (ج.م)' : 'Invoice payment (EGP)';
 }
 
 function PosDiscountPaidGrid({
@@ -820,22 +856,38 @@ function PosDiscountPaidGrid({
   onCustomPaidChange: (v: string) => void;
 }) {
   const paidBtnLabel =
-    totals.amountPaid === 0 ? (isAr ? 'كامل المبلغ' : 'Pay full') : isAr ? 'تصفير' : 'Set 0';
-  const discountUnitLabel = discountType === 'FIXED' ? (isAr ? 'ج.م' : 'EGP') : '%';
+    totals.amountPaid === 0
+      ? localizedText(isAr, 'كامل المبلغ', 'Pay full')
+      : localizedText(isAr, 'تصفير', 'Set 0');
+  const discountUnitLabel = discountType === 'FIXED' ? localizedText(isAr, 'ج.م', 'EGP') : '%';
 
+  function handleOnDiscountInputChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onDiscountInputChange(e.target.value);
+  }
+  function handleOnCustomPaidChange() {
+    return onCustomPaidChange(totals.amountPaid === 0 ? String(totals.netTotal) : '0');
+  }
+  function handleOnCustomPaidChange2(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onCustomPaidChange(e.target.value);
+  }
   return (
     <div className="grid grid-cols-2 gap-3">
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <label htmlFor="m-pos-discount" className="text-xs font-bold text-muted-foreground">
+        <div className="flex min-h-[40px] flex-wrap items-center gap-x-2">
+          <label htmlFor="m-pos-discount" className="text-sm font-semibold text-foreground">
             {isAr ? 'الخصم' : 'Discount'}
           </label>
           <button
             type="button"
             onClick={onToggleDiscountType}
-            className="text-[11px] font-bold text-primary dark:text-[#FB923C]"
+            aria-label={
+              isAr
+                ? `وحدة الخصم ${discountUnitLabel}، اضغط للتغيير`
+                : `Discount unit ${discountUnitLabel}, press to change`
+            }
+            className="min-h-[40px] min-w-[44px] rounded-lg bg-secondary px-2 text-sm font-bold text-primary dark:text-[#FB923C]"
           >
-            {discountUnitLabel}
+            {discountUnitLabel} <span aria-hidden="true">⇄</span>
           </button>
         </div>
         <input
@@ -843,34 +895,38 @@ function PosDiscountPaidGrid({
           type="number"
           min={0}
           value={discountInput}
-          onChange={(e) => onDiscountInputChange(e.target.value)}
+          onChange={handleOnDiscountInputChange}
           placeholder="0"
           className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm font-bold m3-num"
         />
       </div>
 
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <label htmlFor="m-pos-paid" className="text-xs font-bold text-muted-foreground">
-            {isAr ? 'المدفوع الآن' : 'Paid Now'}
+        <div className="flex min-h-[40px] flex-wrap items-center gap-x-2">
+          <label htmlFor="m-pos-paid" className="text-sm font-semibold text-foreground">
+            {invoicePaymentLabel(walkIn, isAr)}
           </label>
-          {!walkIn && <button
-            type="button"
-            onClick={() =>
-              onCustomPaidChange(totals.amountPaid === 0 ? String(totals.netTotal) : '0')
-            }
-            className="text-[11px] font-bold text-primary dark:text-[#FB923C]"
-          >
-            {paidBtnLabel}
-          </button>}
+          {!walkIn && (
+            <button
+              type="button"
+              onClick={handleOnCustomPaidChange}
+              className="min-h-[40px] min-w-[44px] rounded-lg bg-secondary px-2 text-sm font-bold text-primary dark:text-[#FB923C]"
+            >
+              {paidBtnLabel}
+            </button>
+          )}
         </div>
         <input
           id="m-pos-paid"
-          type="number"
+          type={walkIn ? 'text' : 'number'}
           min={0}
-          value={walkIn || customPaidInput === '' ? String(totals.amountPaid) : customPaidInput}
+          value={
+            walkIn
+              ? totals.amountPaid.toLocaleString(localizedText(isAr, 'ar', 'en'), { maximumFractionDigits: 20 })
+              : customPaidInput || String(totals.amountPaid)
+          }
           readOnly={walkIn}
-          onChange={(e) => onCustomPaidChange(e.target.value)}
+          onChange={handleOnCustomPaidChange2}
           className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm font-bold m3-num"
         />
       </div>
@@ -889,6 +945,15 @@ function PosTotalsSummary({
   isAr: boolean;
   locale: string;
 }) {
+  function handleInputFocus(e: React.FocusEvent<HTMLInputElement, Element>) {
+    return e.target.select();
+  }
+  function handleEditPrevious(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return balance?.editPrevious(e.target.value);
+  }
+  function handleEditCurrent(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return balance?.editCurrent(e.target.value);
+  }
   return (
     <div className="p-4 rounded-2xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-800 space-y-2 text-xs">
       <div className="flex justify-between">
@@ -903,17 +968,35 @@ function PosTotalsSummary({
       )}
       <div className="flex justify-between">
         <span className="text-muted-foreground">{isAr ? 'الرصيد السابق' : 'Previous Balance'}</span>
-        {balance ? <input type="number" step="0.01" aria-label={isAr ? 'الرصيد السابق' : 'Previous Balance'}
-          className="w-24 p-2 border rounded-lg bg-transparent font-bold text-end"
-          value={balance.previousInput} onFocus={e => e.target.select()}
-          onChange={e => balance.editPrevious(e.target.value)} /> : formatEgp(totals.previousBalance, locale)}
+        {balance ? (
+          <input
+            type="number"
+            step="0.01"
+            aria-label={localizedText(isAr, 'الرصيد السابق', 'Previous Balance')}
+            className="w-24 p-2 border rounded-lg bg-transparent font-bold text-end"
+            value={balance.previousInput}
+            onFocus={handleInputFocus}
+            onChange={handleEditPrevious}
+          />
+        ) : (
+          formatEgp(totals.previousBalance, locale)
+        )}
       </div>
       <div className="flex items-center justify-between gap-1 pt-2 border-t border-neutral-200 dark:border-neutral-800">
         <span className="font-bold">{isAr ? 'الرصيد الحالي' : 'New Balance'}</span>
-        {balance ? <input type="number" step="0.01" aria-label={isAr ? 'الرصيد الحالي' : 'New Balance'}
-          className="w-24 p-2 border rounded-lg bg-transparent font-bold text-end"
-          value={balance.currentInput} onFocus={e => e.target.select()}
-          onChange={e => balance.editCurrent(e.target.value)} /> : formatEgp(totals.currentBalance, locale)}
+        {balance ? (
+          <input
+            type="number"
+            step="0.01"
+            aria-label={localizedText(isAr, 'الرصيد الحالي', 'New Balance')}
+            className="w-24 p-2 border rounded-lg bg-transparent font-bold text-end"
+            value={balance.currentInput}
+            onFocus={handleInputFocus}
+            onChange={handleEditCurrent}
+          />
+        ) : (
+          formatEgp(totals.currentBalance, locale)
+        )}
       </div>
       {balance && <BalanceAdjustment balance={balance} isAr={isAr} />}
       {totals.netTotal > 0 && (
@@ -982,7 +1065,11 @@ function PosCheckoutSheet({
   onCustomPaidChange: (v: string) => void;
   onConfirmSale: () => void;
 }) {
-  const unitLabel = isAr ? 'وحدة' : 'units';
+  function resolveTotals() {
+    if (totals.itemCount === 1) return 'unit';
+    return 'units';
+  }
+  const unitLabel = isAr ? 'وحدة' : resolveTotals();
 
   return (
     <BottomSheet
@@ -991,8 +1078,8 @@ function PosCheckoutSheet({
       title={isAr ? 'إتمام الأوردر والدفع' : 'Order Checkout'}
       subtitle={`${totals.itemCount} ${unitLabel} · ${formatEgp(totals.netTotal, locale)}`}
       footer={
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between text-xs text-muted-foreground dark:text-neutral-400">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-sm text-foreground">
             <span>{isAr ? 'الإجمالي النهائي' : 'Net Total'}</span>
             <span className="text-base font-extrabold text-neutral-900 dark:text-neutral-50 m3-num">
               {formatEgp(totals.netTotal, locale)}
@@ -1017,7 +1104,7 @@ function PosCheckoutSheet({
         </div>
       }
     >
-      <div inert={checkout.locked} className="space-y-5">
+      <div inert={checkout.locked} className="space-y-2">
         <PosCheckoutCartSection
           cart={cart}
           productMap={productMap}
@@ -1030,10 +1117,9 @@ function PosCheckoutSheet({
           onUpdateUnitPrice={onUpdateUnitPrice}
         />
         <PosCustomerPicker {...customerPickerProps} totals={totals} isAr={isAr} locale={locale} />
-        <PosSalespersonBadge userDisplayName={userDisplayName} userRole={userRole} isAr={isAr} />
         {walkIn && (
-          <p className="rounded-xl bg-amber-50 p-3 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-100">
-            {isAr ? 'البيع بدون عميل يتطلب سداد كامل المبلغ. اختار عميل أو سجّل عميل جديد للبيع الآجل.' : 'A sale without a customer must be paid in full. Select or add a customer to sell on credit.'}
+          <p className="rounded-xl bg-amber-50 px-2 py-1.5 text-sm font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+            {isAr ? 'اختر عميلاً للبيع الآجل أو ادفع بالكامل.' : 'Select a customer for credit or pay in full.'}
           </p>
         )}
         <PosPaymentSelector
@@ -1054,7 +1140,10 @@ function PosCheckoutSheet({
           onCustomPaidChange={onCustomPaidChange}
         />
         <CashTender checkout={checkout} total={totals.netTotal} />
-        <PosTotalsSummary balance={walkIn ? undefined : balance} totals={totals} isAr={isAr} locale={locale} />
+        <div className="mt-4 space-y-3 border-t border-border pt-4">
+          <PosSalespersonBadge userDisplayName={userDisplayName} userRole={userRole} isAr={isAr} />
+          <PosTotalsSummary balance={walkIn ? undefined : balance} totals={totals} isAr={isAr} locale={locale} />
+        </div>
       </div>
     </BottomSheet>
   );
@@ -1101,9 +1190,11 @@ function PosOrderSuccessSheet({
             </p>
           </div>
 
-          {completedInvoice.change > 0 && <p className="font-bold">
-            {isAr ? 'الباقي للعميل' : 'Change due'} {formatEgp(completedInvoice.change, locale)}
-          </p>}
+          {completedInvoice.change > 0 && (
+            <p className="font-bold">
+              {isAr ? 'الباقي للعميل' : 'Change due'} {formatEgp(completedInvoice.change, locale)}
+            </p>
+          )}
           {completedInvoice.currentBalance > 0 && (
             <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs font-semibold flex items-center justify-center gap-2">
               <AlertTriangle size={15} />
@@ -1116,7 +1207,7 @@ function PosOrderSuccessSheet({
 
           <div className="grid grid-cols-2 gap-2.5 pt-2">
             <Link
-              href={`/invoices/${completedInvoice.id}/print` as any}
+              href={`/invoices/${completedInvoice.id}/print`}
               className="min-h-[46px] rounded-2xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#0F1115] text-xs font-bold flex items-center justify-center gap-2"
             >
               <Printer size={16} />
@@ -1134,7 +1225,7 @@ function PosOrderSuccessSheet({
           </div>
 
           <Link
-            href={`/m/invoices?open=${completedInvoice.id}` as any}
+            href={`/m/invoices?open=${completedInvoice.id}`}
             className="block text-xs font-bold text-primary dark:text-[#FB923C] pt-1"
           >
             {isAr ? 'عرض الفاتورة في سجل الفواتير' : 'View in Invoices History'}
@@ -1155,9 +1246,10 @@ function filterPosProducts(
   const q = normalizeSearch(deferredSearch);
   return products.filter((p) => {
     if (inStockOnly && p.stock <= 0) return false;
-    const matchesCat = selectedCategory === 'FAVORITES'
-      ? favorites.has(p.id)
-      : selectedCategory === 'ALL' || p.categoryId === selectedCategory;
+    const matchesCat =
+      selectedCategory === 'FAVORITES'
+        ? favorites.has(p.id)
+        : selectedCategory === 'ALL' || p.categoryId === selectedCategory;
     if (!matchesCat) return false;
     if (!q) return true;
     return normalizeSearch(p.name).includes(q) || normalizeSearch(p.sku).includes(q);
@@ -1199,6 +1291,12 @@ function PosFilterBar({
   onToggleInStock: () => void;
   onSelectCategory: (catId: string) => void;
 }) {
+  function handleALLChange() {
+    return onSelectCategory('ALL');
+  }
+  function handleFAVORITESChange() {
+    return onSelectCategory('FAVORITES');
+  }
   return (
     <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
       <button
@@ -1217,7 +1315,7 @@ function PosFilterBar({
 
       <button
         type="button"
-        onClick={() => onSelectCategory('ALL')}
+        onClick={handleALLChange}
         className={clsx(
           'min-h-[40px] px-4 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors',
           selectedCategory === 'ALL'
@@ -1228,26 +1326,34 @@ function PosFilterBar({
         {isAr ? 'كل الأصناف' : 'All items'} ({productsCount})
       </button>
 
-      <button type="button" onClick={() => onSelectCategory('FAVORITES')}
+      <button
+        type="button"
+        onClick={handleFAVORITESChange}
         aria-pressed={selectedCategory === 'FAVORITES'}
-        className="min-h-[40px] shrink-0 rounded-xl border border-neutral-200 bg-white px-4 text-xs font-bold aria-pressed:bg-brand aria-pressed:text-white dark:border-neutral-800 dark:bg-[#181B21]">
+        className="min-h-[40px] shrink-0 rounded-xl border border-neutral-200 bg-white px-4 text-xs font-bold aria-pressed:bg-brand aria-pressed:text-white dark:border-neutral-800 dark:bg-[#181B21]"
+      >
         {isAr ? 'المفضلة' : 'Favorites'}
       </button>
-      {categories.map((cat) => (
-        <button
-          key={cat.id}
-          type="button"
-          onClick={() => onSelectCategory(cat.id)}
-          className={clsx(
-            'min-h-[40px] px-4 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors',
-            selectedCategory === cat.id
-              ? 'bg-brand text-white'
-              : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300',
-          )}
-        >
-          {cat.name}
-        </button>
-      ))}
+      {categories.map((cat) => {
+        function handleOnSelectCategory3() {
+          return onSelectCategory(cat.id);
+        }
+        return (
+          <button
+            key={cat.id}
+            type="button"
+            onClick={handleOnSelectCategory3}
+            className={clsx(
+              'min-h-[40px] px-4 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors',
+              selectedCategory === cat.id
+                ? 'bg-brand text-white'
+                : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300',
+            )}
+          >
+            {cat.name}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -1329,9 +1435,7 @@ function nextCartWithProduct(
     onLimitHit();
     return prev;
   }
-  return prev.map((i) =>
-    i.productId === product.id ? { ...i, quantity: i.quantity + 1 } : i,
-  );
+  return prev.map((i) => (i.productId === product.id ? { ...i, quantity: i.quantity + 1 } : i));
 }
 
 export default function MobilePosSalesPage() {
@@ -1473,9 +1577,7 @@ export default function MobilePosSalesPage() {
       const limitMsg = isAr
         ? `الحد الأقصى المتاح في المخزون ${product.stock}`
         : `Maximum stock available is ${product.stock}`;
-      setCart((prev) =>
-        nextCartWithProduct(prev, product, () => showToast(limitMsg, 'info')),
-      );
+      setCart((prev) => nextCartWithProduct(prev, product, () => showToast(limitMsg, 'info')));
     },
     [isAr, showToast],
   );
@@ -1483,9 +1585,7 @@ export default function MobilePosSalesPage() {
   const decrementOrRemove = useCallback((productId: string) => {
     setCart((prev) =>
       prev
-        .map((item) =>
-          item.productId === productId ? { ...item, quantity: item.quantity - 1 } : item,
-        )
+        .map((item) => (item.productId === productId ? { ...item, quantity: item.quantity - 1 } : item))
         .filter((item) => item.quantity > 0),
     );
   }, []);
@@ -1493,9 +1593,7 @@ export default function MobilePosSalesPage() {
   const updateCartUnitPrice = useCallback((productId: string, nextPrice: number) => {
     if (!Number.isFinite(nextPrice) || nextPrice < 0) return;
     setCart((prev) =>
-      prev.map((item) =>
-        item.productId === productId ? { ...item, unitPrice: nextPrice } : item,
-      ),
+      prev.map((item) => (item.productId === productId ? { ...item, unitPrice: nextPrice } : item)),
     );
   }, []);
 
@@ -1519,8 +1617,17 @@ export default function MobilePosSalesPage() {
 
   const balance = useInvoiceBalance(totals.previousBalance, totals.netTotal, totals.amountPaid, isAr);
   const checkout = useSaleCheckout(locale, checkoutMethod, totals.amountPaid, balance);
-  const dirty = !!(cart.length || selectedCustomer || newCustomerName || newCustomerPhone || newCustomerGov ||
-    newCustomerAddress || checkout.tender || customPaidInput || discountInput);
+  const dirty = !!(
+    cart.length ||
+    selectedCustomer ||
+    newCustomerName ||
+    newCustomerPhone ||
+    newCustomerGov ||
+    newCustomerAddress ||
+    checkout.tender ||
+    customPaidInput ||
+    discountInput
+  );
   const confirmDiscard = useUnsavedChanges(dirty && !completedInvoice, locale);
   const { reset: resetBalance } = balance;
   const resetOrderDraft = useCallback(() => {
@@ -1540,12 +1647,12 @@ export default function MobilePosSalesPage() {
     setCheckoutOpen(false);
   }, [resetBalance]);
 
-  const handleClearCart = () => {
+  function handleClearCart() {
     if (!confirmDiscard()) return;
     checkout.reset();
     resetOrderDraft();
     showToast(isAr ? 'تم تفريغ السلة.' : 'Cart cleared.', 'info');
-  };
+  }
 
   const handleConfirmSale = async (paymentConfirmed = false) => {
     if (cart.length === 0 || checkout.saving || checkout.invalid || completedInvoice) return;
@@ -1564,7 +1671,7 @@ export default function MobilePosSalesPage() {
     });
     const invoice = await checkout.submit({
       sellerId: user?.id,
-      items: cart.map(item => ({
+      items: cart.map((item) => ({
         productId: item.productId,
         quantity: item.quantity,
         unitPrice: totals.effectiveUnitPrices[item.productId] ?? item.unitPrice,
@@ -1590,10 +1697,6 @@ export default function MobilePosSalesPage() {
     invalidatePosSaleCaches();
     checkout.reset();
     resetOrderDraft();
-    showToast(
-      isAr ? 'تم تسجيل الأوردر وخصم المخزون بنجاح.' : 'Order completed successfully.',
-      'success',
-    );
     void refreshPosData();
   };
 
@@ -1627,7 +1730,10 @@ export default function MobilePosSalesPage() {
         setSelectedCustomer(null);
         setIsNewCustomerMode((prev) => !prev);
       },
-      onClearCustomer: () => { resetBalance(); setSelectedCustomer(null); },
+      onClearCustomer: () => {
+        resetBalance();
+        setSelectedCustomer(null);
+      },
       onSelectCustomer: (c: CustomerOption) => {
         resetBalance();
         setSelectedCustomer(c);
@@ -1656,6 +1762,55 @@ export default function MobilePosSalesPage() {
   const userDisplayName = user?.name ?? user?.username ?? (isAr ? 'المستخدم الحالي' : 'Signed-in user');
   const userRole = user?.role ?? (isAr ? 'ثابت' : 'Locked');
 
+  function handleRefreshPosData() {
+    return void refreshPosData();
+  }
+  function handlePosFilterBarToggleInStock() {
+    setInStockOnly((v) => !v);
+    setVisibleCount(40);
+  }
+  function handlePosFilterBarSelectCategory(catId: string) {
+    setSelectedCategory(catId);
+    setVisibleCount(40);
+  }
+  function handlePosProductGridResetFilters() {
+    setSearch('');
+    setSelectedCategory('ALL');
+    setInStockOnly(false);
+    setVisibleCount(40);
+  }
+  function handleSetVisibleCount() {
+    return setVisibleCount((prev) => prev + 40);
+  }
+  function handleSetCheckoutOpen() {
+    return setCheckoutOpen(true);
+  }
+  function getTotals() {
+    return { ...totals, previousBalance: balance.previous, currentBalance: balance.current };
+  }
+  function handlePosCheckoutSheetClose() {
+    if (!checkout.locked) setCheckoutOpen(false);
+  }
+  function handlePosCheckoutSheetSelectPaymentMethod(m: PaymentMethodType) {
+    checkout.setTender('');
+    setPaymentMethod(m);
+    setCustomPaidInput('');
+  }
+  function handleSetDiscountType() {
+    return setDiscountType((prev) => (prev === 'FIXED' ? 'PERCENTAGE' : 'FIXED'));
+  }
+  function triggerConfirmSale() {
+    return void handleConfirmSale();
+  }
+  function handleSetConfirmWalkIn() {
+    return setConfirmWalkIn(false);
+  }
+  function triggerConfirmSale2() {
+    return void handleConfirmSale(true);
+  }
+  function handleSetCompletedInvoice() {
+    return setCompletedInvoice(null);
+  }
   return (
     <div className={clsx('space-y-4', cart.length > 0 ? 'pb-24' : 'pb-4')}>
       <div className="flex items-center gap-2">
@@ -1670,7 +1825,7 @@ export default function MobilePosSalesPage() {
         />
         <button
           type="button"
-          onClick={() => void refreshPosData()}
+          onClick={handleRefreshPosData}
           disabled={refreshing}
           aria-label={isAr ? 'تحديث الأصناف' : 'Refresh catalog'}
           className="min-h-[48px] min-w-[48px] rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center text-neutral-600 dark:text-neutral-300 shrink-0"
@@ -1685,14 +1840,8 @@ export default function MobilePosSalesPage() {
         productsCount={products.length}
         categories={categories}
         isAr={isAr}
-        onToggleInStock={() => {
-          setInStockOnly((v) => !v);
-          setVisibleCount(40);
-        }}
-        onSelectCategory={(catId) => {
-          setSelectedCategory(catId);
-          setVisibleCount(40);
-        }}
+        onToggleInStock={handlePosFilterBarToggleInStock}
+        onSelectCategory={handlePosFilterBarSelectCategory}
       />
 
       <PosProductGrid
@@ -1703,15 +1852,10 @@ export default function MobilePosSalesPage() {
         favorites={favorites}
         isAr={isAr}
         locale={locale}
-        onResetFilters={() => {
-          setSearch('');
-          setSelectedCategory('ALL');
-          setInStockOnly(false);
-          setVisibleCount(40);
-        }}
+        onResetFilters={handlePosProductGridResetFilters}
         onAdd={addOrIncrement}
         onDecrement={decrementOrRemove}
-        onLoadMore={() => setVisibleCount((prev) => prev + 40)}
+        onLoadMore={handleSetVisibleCount}
       />
 
       {cart.length > 0 && (
@@ -1722,7 +1866,7 @@ export default function MobilePosSalesPage() {
           isAr={isAr}
           locale={locale}
           onClearCart={handleClearCart}
-          onOpenCheckout={() => setCheckoutOpen(true)}
+          onOpenCheckout={handleSetCheckoutOpen}
         />
       )}
 
@@ -1731,7 +1875,7 @@ export default function MobilePosSalesPage() {
         open={checkoutOpen}
         cart={cart}
         productMap={productMap}
-        totals={{ ...totals, previousBalance: balance.previous, currentBalance: balance.current }}
+        totals={getTotals()}
         checkout={checkout}
         walkIn={walkIn}
         paymentMethod={checkoutMethod}
@@ -1743,31 +1887,25 @@ export default function MobilePosSalesPage() {
         userRole={userRole}
         isAr={isAr}
         locale={locale}
-        onClose={() => { if (!checkout.locked) setCheckoutOpen(false); }}
+        onClose={handlePosCheckoutSheetClose}
         onClearCart={handleClearCart}
         onDecrement={decrementOrRemove}
         onIncrementByProduct={addOrIncrement}
         onUpdateUnitPrice={updateCartUnitPrice}
         onRemoveItem={removeCartItem}
-        onSelectPaymentMethod={(m) => {
-          checkout.setTender('');
-          setPaymentMethod(m);
-          setCustomPaidInput('');
-        }}
-        onToggleDiscountType={() =>
-          setDiscountType((prev) => (prev === 'FIXED' ? 'PERCENTAGE' : 'FIXED'))
-        }
+        onSelectPaymentMethod={handlePosCheckoutSheetSelectPaymentMethod}
+        onToggleDiscountType={handleSetDiscountType}
         onDiscountInputChange={setDiscountInput}
         onCustomPaidChange={setCustomPaidInput}
-        onConfirmSale={() => void handleConfirmSale()}
+        onConfirmSale={triggerConfirmSale}
       />
 
       {confirmWalkIn && (
         <WalkInPaymentDialog
           total={totals.netTotal}
           locale={locale}
-          onBack={() => setConfirmWalkIn(false)}
-          onConfirm={() => void handleConfirmSale(true)}
+          onBack={handleSetConfirmWalkIn}
+          onConfirm={triggerConfirmSale2}
         />
       )}
 
@@ -1775,7 +1913,7 @@ export default function MobilePosSalesPage() {
         completedInvoice={completedInvoice}
         isAr={isAr}
         locale={locale}
-        onClose={() => setCompletedInvoice(null)}
+        onClose={handleSetCompletedInvoice}
       />
     </div>
   );

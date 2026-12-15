@@ -4,23 +4,9 @@ import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 import { useIntent } from '@/lib/use-intent';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'next-intl';
-import {
-  Plus,
-  Trash2,
-  Loader2,
-  DollarSign,
-  Printer,
-  Calendar,
-  RotateCw,
-  X,
-} from 'lucide-react';
+import { Plus, Trash2, Loader2, DollarSign, Printer, Calendar, RotateCw, X } from 'lucide-react';
 import clsx from 'clsx';
-import {
-  getExpenses,
-  createExpense,
-  deleteExpense,
-  getSalaryReport,
-} from '@/app/actions/expenses';
+import { getExpenses, createExpense, deleteExpense, getSalaryReport } from '@/app/actions/expenses';
 import { getStaffList } from '@/app/actions/staff';
 import { formatEgp, formatShortDate, sliceVisibleItems } from '@/lib/mobile-erp';
 import { mobileCache, MOBILE_CACHE_TAGS } from '@/lib/mobile-cache';
@@ -64,11 +50,7 @@ const EXPENSE_CATEGORIES = [
 ] as const;
 
 function escapeHtml(value: string) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
 async function fetchExpensesBundle(
@@ -91,11 +73,11 @@ async function fetchExpensesBundle(
       },
       { ttlMs: 25_000, tags: [MOBILE_CACHE_TAGS.EXPENSES], force },
     ),
-    mobileCache.getOrFetch<StaffOption[]>(
-      'staff:list',
-      async () => (await getStaffList()) as StaffOption[],
-      { ttlMs: 60_000, tags: [MOBILE_CACHE_TAGS.STAFF, MOBILE_CACHE_TAGS.USERS], force },
-    ),
+    mobileCache.getOrFetch<StaffOption[]>('staff:list', async () => (await getStaffList()) as StaffOption[], {
+      ttlMs: 60_000,
+      tags: [MOBILE_CACHE_TAGS.STAFF, MOBILE_CACHE_TAGS.USERS],
+      force,
+    }),
   ]);
   return { expRes, staffList };
 }
@@ -287,32 +269,37 @@ function ExpensesListSection({
 
   return (
     <div className="space-y-2.5">
-      {visible.items.map((exp) => (
-        <div
-          key={exp.id}
-          className="cv-auto p-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-3"
-        >
-          <div className="min-w-0">
-            <p className="text-sm font-bold truncate">{exp.description}</p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {exp.category || 'GENERAL'} · {exp.userName} · {formatShortDate(exp.date, locale)}
-            </p>
+      {visible.items.map((exp) => {
+        function handleOnDelete() {
+          return onDelete(exp);
+        }
+        return (
+          <div
+            key={exp.id}
+            className="cv-auto p-4 rounded-2xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-3"
+          >
+            <div className="min-w-0">
+              <p className="text-sm font-bold truncate">{exp.description}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {exp.category || 'GENERAL'} · {exp.userName} · {formatShortDate(exp.date, locale)}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-sm font-extrabold text-red-700 dark:text-red-400 m3-num">
+                {formatEgp(exp.amount, locale)}
+              </span>
+              <button
+                type="button"
+                onClick={handleOnDelete}
+                aria-label={`Delete ${exp.description}`}
+                className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 flex items-center justify-center"
+              >
+                <Trash2 size={15} />
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="text-sm font-extrabold text-red-700 dark:text-red-400 m3-num">
-              {formatEgp(exp.amount, locale)}
-            </span>
-            <button
-              type="button"
-              onClick={() => onDelete(exp)}
-              aria-label={`Delete ${exp.description}`}
-              className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 flex items-center justify-center"
-            >
-              <Trash2 size={15} />
-            </button>
-          </div>
-        </div>
-      ))}
+        );
+      })}
       {visible.hasMore && (
         <button
           type="button"
@@ -363,6 +350,21 @@ function AddExpenseSheet({
   onStaffChange: (v: string) => void;
   onSave: () => void;
 }) {
+  function handleOnDescriptionChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onDescriptionChange(e.target.value);
+  }
+  function handleOnAmountChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onAmountChange(e.target.value);
+  }
+  function handleOnDateChange(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return onDateChange(e.target.value);
+  }
+  function handleOnCategoryChange(e: React.ChangeEvent<HTMLSelectElement, HTMLSelectElement>) {
+    return onCategoryChange(e.target.value);
+  }
+  function handleOnStaffChange(e: React.ChangeEvent<HTMLSelectElement, HTMLSelectElement>) {
+    return onStaffChange(e.target.value);
+  }
   return (
     <BottomSheet
       open={open}
@@ -395,7 +397,7 @@ function AddExpenseSheet({
             id="exp-desc"
             type="text"
             value={description}
-            onChange={(e) => onDescriptionChange(e.target.value)}
+            onChange={handleOnDescriptionChange}
             placeholder={isAr ? 'مثال: بنزين سيارة توزيع أو إيجار مخزن' : 'e.g. Fuel or rent'}
             className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
           />
@@ -411,7 +413,7 @@ function AddExpenseSheet({
               min={0.01}
               step={0.01}
               value={amount}
-              onChange={(e) => onAmountChange(e.target.value)}
+              onChange={handleOnAmountChange}
               className="w-full h-11 px-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm font-bold m3-num"
             />
           </div>
@@ -423,7 +425,7 @@ function AddExpenseSheet({
               id="exp-date"
               type="date"
               value={expenseDate}
-              onChange={(e) => onDateChange(e.target.value)}
+              onChange={handleOnDateChange}
               className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-xs"
             />
           </div>
@@ -436,7 +438,7 @@ function AddExpenseSheet({
             <select
               id="exp-cat"
               value={category}
-              onChange={(e) => onCategoryChange(e.target.value)}
+              onChange={handleOnCategoryChange}
               className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
             >
               {EXPENSE_CATEGORIES.filter((c) => c.id !== 'ALL').map((c) => (
@@ -453,7 +455,7 @@ function AddExpenseSheet({
             <select
               id="exp-user"
               value={staffId}
-              onChange={(e) => onStaffChange(e.target.value)}
+              onChange={handleOnStaffChange}
               className="w-full h-11 px-3 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-sm"
             >
               {staff.map((s) => (
@@ -488,9 +490,7 @@ export default function MobileExpensesPage() {
   const [salaryTotal, setSalaryTotal] = useState(cachedExp?.salaryTotal ?? 0);
   const [nonSalaryTotal, setNonSalaryTotal] = useState(cachedExp?.nonSalaryTotal ?? 0);
   const [grandTotal, setGrandTotal] = useState(cachedExp?.grandTotal ?? 0);
-  const [staff, setStaff] = useState<StaffOption[]>(
-    () => mobileCache.peek<StaffOption[]>('staff:list') ?? [],
-  );
+  const [staff, setStaff] = useState<StaffOption[]>(() => mobileCache.peek<StaffOption[]>('staff:list') ?? []);
   const [loadedKey, setLoadedKey] = useState<string>(() => (cachedExp ? cacheKey : ''));
   const [refreshing, setRefreshing] = useState(false);
   const [printingSalary, setPrintingSalary] = useState(false);
@@ -501,9 +501,19 @@ export default function MobileExpensesPage() {
   const [category, setCategory] = useState('OPERATING');
   const [expenseDate, setExpenseDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [staffId, setStaffId] = useState('');
+  const [initialStaffId, setInitialStaffId] = useState('');
   const [saving, setSaving] = useState(false);
-  const confirmDiscard = useUnsavedChanges(sheetOpen && Boolean(description || amount || staffId || category !== 'OPERATING'
-    || expenseDate !== new Date().toISOString().split('T')[0]), locale);
+  const confirmDiscard = useUnsavedChanges(
+    sheetOpen &&
+      Boolean(
+        description ||
+        amount ||
+        staffId !== initialStaffId ||
+        category !== 'OPERATING' ||
+        expenseDate !== new Date().toISOString().split('T')[0],
+      ),
+    locale,
+  );
   const [confirmDelete, setConfirmDelete] = useState<ExpenseRow | null>(null);
 
   const refreshData = useCallback(async () => {
@@ -548,7 +558,7 @@ export default function MobileExpensesPage() {
     return expenses.filter((e) => (e.category || 'OTHER').toUpperCase() === catFilter);
   }, [expenses, catFilter]);
 
-  const expenseIntent=useIntent();
+  const expenseIntent = useIntent();
   const handleAdd = async () => {
     const val = Number(amount);
     const targetUserId = staffId || user?.id || staff[0]?.id;
@@ -559,7 +569,7 @@ export default function MobileExpensesPage() {
     setSaving(true);
     try {
       const res = await createExpense({
-        requestId:expenseIntent.id([description,val,category,expenseDate,targetUserId]),
+        requestId: expenseIntent.id([description, val, category, expenseDate, targetUserId]),
         description: description.trim(),
         amount: val,
         category,
@@ -607,8 +617,52 @@ export default function MobileExpensesPage() {
     }
   };
 
+  function handleSetShowDateFilter() {
+    return setShowDateFilter((v) => !v);
+  }
+  function handleRefreshData() {
+    return void refreshData();
+  }
+  function handleExpensesSummaryCardOpenAdd() {
+    const defaultStaff = user?.id || staff[0]?.id || '';
+    setInitialStaffId(defaultStaff);
+    setStaffId(defaultStaff);
+    setDescription('');
+    setAmount('');
+    setCategory('OPERATING');
+    setExpenseDate(new Date().toISOString().split('T')[0]);
+    setSheetOpen(true);
+  }
+  function triggerExportSalaryPdf() {
+    return void handleExportSalaryPdf();
+  }
+  function handleSetStartDate(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return setStartDate(e.target.value);
+  }
+  function handleSetEndDate(e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>) {
+    return setEndDate(e.target.value);
+  }
+  function clearDateRange() {
+    setStartDate('');
+    setEndDate('');
+  }
+  function handleSetVisibleCount() {
+    return setVisibleCount((prev) => prev + 40);
+  }
+  function handleAddExpenseSheetClose() {
+    if (!saving && confirmDiscard()) setSheetOpen(false);
+  }
+  function triggerAdd() {
+    return void handleAdd();
+  }
+  function handleSetConfirmDelete() {
+    return setConfirmDelete(null);
+  }
+  function triggerDeleteConfirmed() {
+    return void handleDeleteConfirmed();
+  }
   return (
-    <div className="space-y-4">
+    <div className="workspace-content space-y-4">
       <ExpensesSummaryCard
         grandTotal={grandTotal}
         salaryTotal={salaryTotal}
@@ -619,13 +673,10 @@ export default function MobileExpensesPage() {
         printingSalary={printingSalary}
         isAr={isAr}
         locale={locale}
-        onToggleDateFilter={() => setShowDateFilter((v) => !v)}
-        onRefresh={() => void refreshData()}
-        onOpenAdd={() => {
-          setStaffId(user?.id || staff[0]?.id || '');
-          setSheetOpen(true);
-        }}
-        onExportSalary={() => void handleExportSalaryPdf()}
+        onToggleDateFilter={handleSetShowDateFilter}
+        onRefresh={handleRefreshData}
+        onOpenAdd={handleExpensesSummaryCardOpenAdd}
+        onExportSalary={triggerExportSalaryPdf}
       />
 
       {showDateFilter && (
@@ -634,14 +685,14 @@ export default function MobileExpensesPage() {
             <input
               type="date"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              onChange={handleSetStartDate}
               aria-label={isAr ? 'من تاريخ' : 'From'}
               className="h-10 px-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-xs"
             />
             <input
               type="date"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+              onChange={handleSetEndDate}
               aria-label={isAr ? 'إلى تاريخ' : 'To'}
               className="h-10 px-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0F1115] border border-neutral-200 dark:border-neutral-700 text-xs"
             />
@@ -649,10 +700,7 @@ export default function MobileExpensesPage() {
           {(startDate || endDate) && (
             <button
               type="button"
-              onClick={() => {
-                setStartDate('');
-                setEndDate('');
-              }}
+              onClick={clearDateRange}
               className="text-xs font-bold text-red-700 dark:text-red-400 flex items-center gap-1"
             >
               <X size={13} />
@@ -662,25 +710,28 @@ export default function MobileExpensesPage() {
         </div>
       )}
 
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-        {EXPENSE_CATEGORIES.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            onClick={() => {
-              setCatFilter(c.id);
-              setVisibleCount(40);
-            }}
-            className={clsx(
-              'min-h-[38px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0',
-              catFilter === c.id
-                ? 'bg-brand text-white'
-                : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300',
-            )}
-          >
-            {isAr ? c.ar : c.en}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {EXPENSE_CATEGORIES.map((c) => {
+          function selectCategory() {
+            setCatFilter(c.id);
+            setVisibleCount(40);
+          }
+          return (
+            <button
+              key={c.id}
+              type="button"
+              onClick={selectCategory}
+              className={clsx(
+                'min-h-[46px] px-3.5 rounded-xl text-sm font-bold whitespace-nowrap shrink-0',
+                catFilter === c.id
+                  ? 'bg-brand text-white'
+                  : 'bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300',
+              )}
+            >
+              {isAr ? c.ar : c.en}
+            </button>
+          );
+        })}
       </div>
 
       <ExpensesListSection
@@ -690,7 +741,7 @@ export default function MobileExpensesPage() {
         isAr={isAr}
         locale={locale}
         onDelete={setConfirmDelete}
-        onLoadMore={() => setVisibleCount((prev) => prev + 40)}
+        onLoadMore={handleSetVisibleCount}
       />
 
       <AddExpenseSheet
@@ -703,31 +754,31 @@ export default function MobileExpensesPage() {
         staff={staff}
         saving={saving}
         isAr={isAr}
-        onClose={() => { if (!saving && confirmDiscard()) setSheetOpen(false); }}
+        onClose={handleAddExpenseSheetClose}
         onDescriptionChange={setDescription}
         onAmountChange={setAmount}
         onDateChange={setExpenseDate}
         onCategoryChange={setCategory}
         onStaffChange={setStaffId}
-        onSave={() => void handleAdd()}
+        onSave={triggerAdd}
       />
 
       <BottomSheet
         open={!!confirmDelete}
-        onClose={() => setConfirmDelete(null)}
+        onClose={handleSetConfirmDelete}
         title={isAr ? 'تأكيد حذف المصروف' : 'Confirm Expense Deletion'}
         footer={
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
-              onClick={() => setConfirmDelete(null)}
+              onClick={handleSetConfirmDelete}
               className="h-12 rounded-2xl bg-neutral-100 dark:bg-neutral-800 text-xs font-bold"
             >
               {isAr ? 'إلغاء' : 'Cancel'}
             </button>
             <button
               type="button"
-              onClick={() => void handleDeleteConfirmed()}
+              onClick={triggerDeleteConfirmed}
               className="h-12 rounded-2xl bg-red-600 text-white text-xs font-bold"
             >
               {isAr ? 'حذف' : 'Delete'}

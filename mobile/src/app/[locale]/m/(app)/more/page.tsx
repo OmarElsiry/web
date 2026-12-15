@@ -1,5 +1,6 @@
 'use client';
 
+import { localizedText } from '@/lib/localized-text';
 import React from 'react';
 import { Link, useRouter, usePathname } from '@/i18n/routing';
 import { useLocale } from 'next-intl';
@@ -68,8 +69,14 @@ export default function MobileMoreHubPage() {
   const rawWebsiteUrl = (process.env.NEXT_PUBLIC_WEBSITE_URL || '').trim();
   const websiteUrl = rawWebsiteUrl.endsWith('/') ? rawWebsiteUrl.slice(0, -1) : rawWebsiteUrl;
 
+  function handleRouterReplace() {
+    return router.replace(pathname, { locale: isAr ? 'en' : 'ar' });
+  }
+  function handleSignOut() {
+    return void signOut();
+  }
   return (
-    <div className="space-y-5">
+    <div className="workspace-content space-y-5">
       {/* User Identity Card */}
       <section className="p-4 rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 flex items-center gap-3.5">
         <div className="w-12 h-12 rounded-2xl bg-brand text-white font-extrabold text-lg flex items-center justify-center shrink-0">
@@ -94,9 +101,6 @@ export default function MobileMoreHubPage() {
         <ArrowIcon aria-hidden size={16} className="text-muted-foreground" />
       </Link>
 
-      {/* PWA Install Card */}
-      <PWAInstallCard />
-
       {/* Grouped ERP Modules */}
       {groups.map((grp) => {
         const items = navModel.moreModules.filter((m) => m.group === grp.key);
@@ -114,7 +118,7 @@ export default function MobileMoreHubPage() {
                 return (
                   <Link
                     key={mod.id}
-                    href={mod.href as any}
+                    href={mod.href}
                     className="min-h-[64px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -122,10 +126,10 @@ export default function MobileMoreHubPage() {
                         <Icon size={18} />
                       </span>
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-neutral-900 dark:text-neutral-50 truncate">
+                        <p className="text-base font-bold text-neutral-900 dark:text-neutral-50 wrap-anywhere">
                           {isAr ? mod.labelAr : mod.labelEn}
                         </p>
-                        <p className="text-xs text-muted-foreground dark:text-neutral-400 truncate">
+                        <p className="text-sm text-muted-foreground leading-relaxed wrap-anywhere">
                           {isAr ? mod.subtitleAr : mod.subtitleEn}
                         </p>
                       </div>
@@ -142,6 +146,8 @@ export default function MobileMoreHubPage() {
       {/* Reports & Exports Center */}
       <ReportsAndExportsSection isAr={isAr} ArrowIcon={ArrowIcon} showInventory={canViewInventoryReport(user)} />
 
+      <PWAInstallCard />
+
       {/* App Preferences & Sign Out */}
       <AppPreferencesSection
         isAr={isAr}
@@ -150,8 +156,8 @@ export default function MobileMoreHubPage() {
         websiteUrl={websiteUrl}
         ArrowIcon={ArrowIcon}
         onToggleTheme={toggleTheme}
-        onToggleLocale={() => router.replace(pathname, { locale: isAr ? 'en' : 'ar' })}
-        onSignOut={() => void signOut()}
+        onToggleLocale={handleRouterReplace}
+        onSignOut={handleSignOut}
       />
     </div>
   );
@@ -172,29 +178,31 @@ function ReportsAndExportsSection({
         {isAr ? 'مركز التقارير والتصدير' : 'Reports & Exports Center'}
       </h2>
       <div className="rounded-3xl bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800 overflow-hidden">
-        {showInventory && (<a
-          href="/api/reports/inventory/pdf"
-          download
-          className="min-h-[58px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-primary dark:text-[#FB923C] flex items-center justify-center shrink-0">
-              <FileText size={18} />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-bold truncate">
-                {isAr ? 'تقرير المخزون الكامل (PDF)' : 'Full Inventory Stock Report (PDF)'}
-              </p>
-              <p className="text-xs text-muted-foreground truncate">
-                {isAr ? 'تحميل كشف جرد المخازن جاهز للطباعة' : 'Download printable warehouse stock PDF'}
-              </p>
+        {showInventory && (
+          <a
+            href="/api/reports/inventory/pdf"
+            download
+            className="min-h-[58px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-primary dark:text-[#FB923C] flex items-center justify-center shrink-0">
+                <FileText size={18} />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-bold truncate">
+                  {isAr ? 'تقرير المخزون الكامل (PDF)' : 'Full Inventory Stock Report (PDF)'}
+                </p>
+                <p className="text-xs text-muted-foreground truncate">
+                  {isAr ? 'تحميل كشف جرد المخازن جاهز للطباعة' : 'Download printable warehouse stock PDF'}
+                </p>
+              </div>
             </div>
-          </div>
-          <Download size={16} className="text-muted-foreground shrink-0" />
-        </a>)}
+            <Download size={16} className="text-muted-foreground shrink-0" />
+          </a>
+        )}
 
         <Link
-          href={'/reports/debts' as any}
+          href={'/reports/debts'}
           className="min-h-[58px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
         >
           <div className="flex items-center gap-3 min-w-0">
@@ -279,10 +287,11 @@ function AppPreferencesSection({
   onSignOut: () => void;
 }) {
   const themeLabel =
-    theme === 'dark'
-      ? (isAr ? 'الوضع الليلي' : 'Dark')
-      : (isAr ? 'الوضع الفاتح' : 'Light');
+    theme === 'dark' ? localizedText(isAr, 'الوضع الليلي', 'Dark') : localizedText(isAr, 'الوضع الفاتح', 'Light');
 
+  function handleButtonClick() {
+    return window.location.assign(`${websiteUrl}/${locale}/dashboard`);
+  }
   return (
     <section className="space-y-2">
       <h2 className="text-xs font-bold text-muted-foreground dark:text-neutral-400 px-1">
@@ -296,18 +305,15 @@ function AppPreferencesSection({
         >
           <div className="flex items-center gap-3">
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-            <span className="text-sm font-bold">
-              {isAr ? 'مظهر التطبيق' : 'App Theme'}
-            </span>
+            <span className="text-sm font-bold">{isAr ? 'مظهر التطبيق' : 'App Theme'}</span>
           </div>
-          <span className="text-xs font-semibold text-muted-foreground dark:text-neutral-400">
-            {themeLabel}
-          </span>
+          <span className="text-xs font-semibold text-muted-foreground dark:text-neutral-400">{themeLabel}</span>
         </button>
 
         <button
           type="button"
-          data-leave onClick={onToggleLocale}
+          data-leave
+          onClick={onToggleLocale}
           className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between text-start hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
         >
           <div className="flex items-center gap-3">
@@ -322,14 +328,12 @@ function AppPreferencesSection({
         {websiteUrl && (
           <button
             type="button"
-            onClick={() => window.location.assign(`${websiteUrl}/${locale}/dashboard`)}
+            onClick={handleButtonClick}
             className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between text-start hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors"
           >
             <div className="flex items-center gap-3">
               <Monitor size={18} />
-              <span className="text-sm font-bold">
-                {isAr ? 'فتح واجهة سطح المكتب' : 'Switch to Desktop Web'}
-              </span>
+              <span className="text-sm font-bold">{isAr ? 'فتح واجهة سطح المكتب' : 'Switch to Desktop Web'}</span>
             </div>
             <ArrowIcon size={17} className="text-muted-foreground" />
           </button>
@@ -337,7 +341,8 @@ function AppPreferencesSection({
 
         <button
           type="button"
-          data-leave onClick={onSignOut}
+          data-leave
+          onClick={onSignOut}
           className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
         >
           <LogOut size={18} />

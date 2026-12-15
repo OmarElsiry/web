@@ -1,0 +1,53 @@
+.receipts {
+  container-type: inline-size;
+}
+
+@container (max-width: 740px) {
+  .receipts thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .receipts :is(table, tbody) {
+    display: block;
+  }
+
+  .receipts td[colspan] {
+    display: block;
+    text-align: center;
+  }
+
+  .receipts .entry {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    padding: 1rem;
+  }
+
+  .entry td[data-label] {
+    padding: 0;
+    max-width: none;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 1rem;
+  }
+
+  .entry td::before {
+    content: attr(data-label);
+    display: block;
+    margin-block-end: 0.25rem;
+    color: var(--color-muted-foreground);
+    font-size: max(14px, 0.9375rem);
+    font-weight: 500;
+  }
+}
+
+@container (max-width: 350px) {
+  .entry td:is(:first-child, :nth-child(3)) {
+    grid-column: 1 / -1;
+  }
+}
