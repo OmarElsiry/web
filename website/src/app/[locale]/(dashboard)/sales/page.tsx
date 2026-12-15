@@ -570,7 +570,7 @@ export default function SalesPage() {
 
   if (loading) {
     return (
-      <div className="flex h-[70vh] items-center justify-center bg-background">
+      <div className="pos-page flex h-[70vh] items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3 text-primary">
           <Loader2 className="animate-spin" size={36} />
           <p className="font-bold text-foreground">{pos('loading')}</p>
@@ -690,7 +690,7 @@ export default function SalesPage() {
   return (
     <>
       {checkout.locked && (
-        <div className="fixed inset-0 z-[210] grid place-items-center bg-black/50 p-4 print:hidden">
+        <div className="pos-page fixed inset-0 z-[210] grid place-items-center bg-black/50 p-4 print:hidden">
           <div className="max-w-sm rounded-xl bg-card p-4 text-foreground">
             <CheckoutStatus checkout={checkout} onRetry={triggerCheckoutAndPrint} />
           </div>
@@ -698,7 +698,7 @@ export default function SalesPage() {
       )}
       <div
         inert={checkout.locked}
-        className="bg-background flex flex-col lg:flex-row print:block rounded-2xl overflow-hidden border border-border max-w-full"
+        className="pos-page bg-background flex flex-col lg:flex-row print:block rounded-2xl overflow-hidden border border-border max-w-full"
         dir={localize('rtl', 'ltr')}
         data-print-invoice-wrapper
       >

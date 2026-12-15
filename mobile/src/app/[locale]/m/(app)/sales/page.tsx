@@ -1812,7 +1812,7 @@ export default function MobilePosSalesPage() {
     return setCompletedInvoice(null);
   }
   return (
-    <div className={clsx('space-y-4', cart.length > 0 ? 'pb-24' : 'pb-4')}>
+    <div className={clsx('pos-page space-y-4', cart.length > 0 ? 'pb-24' : 'pb-4')}>
       <div className="flex items-center gap-2">
         <SearchInput
           variant="mobile"

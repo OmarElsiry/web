@@ -409,7 +409,7 @@ html.zone-viewport-locked body {
 
 @media screen and (max-width: 767px), screen and (pointer: coarse) {
   input:not([type="checkbox"], [type="radio"], [type="file"]), textarea {
-    font-size: max(1rem, 16px);
+    font-size: calc(max(1rem, 16px) * var(--pos-scale, 1));
   }
 
   :is(dialog, [role="dialog"]) :is(button[type="submit"], input.border, select.border) {
@@ -447,7 +447,7 @@ html.zone-viewport-locked body {
 
 @media screen {
   :is(dialog, [role="dialog"]) label {
-    font-size: max(0.875rem, 13px);
+    font-size: calc(max(0.875rem, 13px) * var(--pos-scale, 1));
     line-height: 1.45;
   }
 
@@ -460,7 +460,7 @@ html.zone-viewport-locked body {
 /* Small Arabic captions need room for dots and diacritics. */
 @media screen {
   html[lang="ar"] :is(.text-xs, .text-\[10px\], .text-\[11px\], .text-\[12px\]) {
-    font-size: max(13px, 0.875rem);
+    font-size: calc(max(13px, 0.875rem) * var(--pos-scale, 1));
     line-height: 1.5;
     letter-spacing: normal;
   }
@@ -537,7 +537,7 @@ html.zone-viewport-locked body {
 
   :is(.workspace-content, .sidebar-scroll:where(html:has(.workspace-content) *)):lang(ar)
     :is(.text-xs, .text-sm, .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[14px\], th) {
-    font-size: max(15px, 1rem);
+    font-size: calc(max(15px, 1rem) * var(--pos-scale, 1));
     line-height: 1.55;
     letter-spacing: normal;
   }
@@ -547,18 +547,18 @@ html.zone-viewport-locked body {
   }
 
   .workspace-content:lang(ar) :is(h1, h2) {
-    font-size: max(19px, 1.25rem);
+    font-size: calc(max(19px, 1.25rem) * var(--pos-scale, 1));
     line-height: 1.5;
   }
 
   .workspace-content:lang(ar) :is(input, select) {
     min-width: 0;
-    font-size: max(16px, 1rem);
+    font-size: calc(max(16px, 1rem) * var(--pos-scale, 1));
   }
 
   .workspace-content:lang(ar) .staff-entry [data-caption]::before {
     color: inherit;
-    font-size: max(15px, 1rem);
+    font-size: calc(max(15px, 1rem) * var(--pos-scale, 1));
   }
 
   @container (max-width: 640px) {
@@ -566,5 +566,23 @@ html.zone-viewport-locked body {
       padding-inline: 0.5rem;
       white-space: normal;
     }
+  }
+}
+
+@media screen {
+  .pos-page {
+    --pos-scale: 0.8;
+    font-size: calc(1rem * var(--pos-scale));
+    --text-xs: calc(0.75rem * var(--pos-scale));
+    --text-sm: calc(0.875rem * var(--pos-scale));
+    --text-base: calc(1rem * var(--pos-scale));
+    --text-lg: calc(1.125rem * var(--pos-scale));
+    --text-xl: calc(1.25rem * var(--pos-scale));
+    --text-2xl: calc(1.5rem * var(--pos-scale));
+    --text-3xl: calc(1.875rem * var(--pos-scale));
+  }
+
+  .pos-page .text-\[11px\] {
+    font-size: calc(11px * var(--pos-scale));
   }
 }
